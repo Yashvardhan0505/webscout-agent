@@ -1,0 +1,74 @@
+"""Persist findings in SQLite so runs survive and can be compared later.
+
+One common store for every source (the built-in checks now; ZAP/Nuclei next).
+A scan is one row in `scans`; its findings reference it. (`check` is a SQL
+keyword, so the column is `check_name`.)
+"""
+from __future__ import annotations
+
+import os
+import sqlite3
+from datetime import datetime, timezone
+
+from .findings import Finding
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS scans (
+    id         INTEGER PRIMARY KEY,
+    target     TEXT NOT NULL,
+    started_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS findings (
+    id         INTEGER PRIMARY KEY,
+    scan_id    INTEGER NOT NULL REFERENCES scans(id),
+    check_name TEXT NOT NULL,
+    severity   TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    url        TEXT NOT NULL,
+    detail     TEXT NOT NULL,
+    evidence   TEXT NOT NULL
+);
+"""
+
+
+class FindingStore:
+    def __init__(self, path: str) -> None:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        self._conn = sqlite3.connect(path)
+        self._conn.executescript(_SCHEMA)
+
+    def save_scan(self, target: str, findings: list[Finding]) -> int:
+        """Store one scan and its findings; return the new scan id."""
+        cur = self._conn.execute(
+            "INSERT INTO scans (target, started_at) VALUES (?, ?)",
+            (target, datetime.now(timezone.utc).isoformat()),
+        )
+        scan_id = cur.lastrowid
+        self._conn.executemany(
+            "INSERT INTO findings"
+            " (scan_id, check_name, severity, title, url, detail, evidence)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                (scan_id, f.check, f.severity, f.title, f.url, f.detail, f.evidence)
+                for f in findings
+            ],
+        )
+        self._conn.commit()
+        return scan_id
+
+    def findings_for(self, scan_id: int) -> list[Finding]:
+        rows = self._conn.execute(
+            "SELECT check_name, severity, title, url, detail, evidence"
+            " FROM findings WHERE scan_id = ? ORDER BY id",
+            (scan_id,),
+        ).fetchall()
+        return [Finding(*row) for row in rows]
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> "FindingStore":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()

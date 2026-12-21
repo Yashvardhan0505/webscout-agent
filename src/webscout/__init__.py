@@ -7,6 +7,7 @@ from .findings import Finding
 from .ratelimit import RateLimiter
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target
+from .store import FindingStore
 from .verify import make_token, verify_ownership
 
 __version__ = "0.1.0"
@@ -14,6 +15,7 @@ __version__ = "0.1.0"
 __all__ = [
     "AuditLog",
     "Finding",
+    "FindingStore",
     "RateLimiter",
     "SafeClient",
     "ScopeError",

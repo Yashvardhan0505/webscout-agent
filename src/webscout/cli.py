@@ -7,6 +7,7 @@ import sys
 from .findings import Finding
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target
+from .store import FindingStore
 from .verify import verify_ownership
 
 _ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
@@ -34,6 +35,7 @@ def main(argv=None) -> int:
     scan.add_argument("target", help="e.g. http://127.0.0.1:3000 or https://example.com")
     scan.add_argument("--token", help="ownership token (required for non-local targets)")
     scan.add_argument("--rate", type=float, default=5.0, help="max requests per second")
+    scan.add_argument("--db", help="save findings to this SQLite file")
     args = parser.parse_args(argv)
 
     host = ScopeGuard(args.target).host
@@ -51,5 +53,10 @@ def main(argv=None) -> int:
             return 2
         verified = True
 
-    _print(run_scan(args.target, verified=verified, rate_per_second=args.rate), host)
+    findings = run_scan(args.target, verified=verified, rate_per_second=args.rate)
+    _print(findings, host)
+    if args.db:
+        with FindingStore(args.db) as store:
+            scan_id = store.save_scan(args.target, findings)
+        print(f"saved as scan #{scan_id} in {args.db}")
     return 0

@@ -104,11 +104,11 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - [x] First built-in check: security headers (`checks.security_headers_check` — CSP, X-Content-Type-Options, Referrer-Policy, HSTS on https, clickjacking, server-version disclosure). *TLS cert/protocol inspection deferred to its own check.*
 - [x] Ownership file-fetch wired (`verify.verify_via_file` / `verify_ownership`), used by the CLI for non-local targets
 - [x] One command: `python -m webscout scan <target>` (scans local; refuses a remote target without a verified `--token`)
+- [x] Save all findings in one common format (SQLite): `store.FindingStore` (scans + findings tables); CLI `--db` flag stores a run and returns its scan id
 - [ ] Wrap ZAP baseline (passive) scan
 - [ ] Wrap Nuclei with safe templates only (no dos/intrusive/fuzz)
-- [ ] Save all findings in one common format (SQLite)
 
-**Done when:** one command scans Juice Shop and stores all findings. *(Scans + prints today; SQLite store + ZAP/Nuclei still to come.)*
+**Done when:** one command scans Juice Shop and stores all findings. *(Done for the built-in check: `python -m webscout scan http://127.0.0.1:3000 --db scans/lab.db` scans and stores. ZAP/Nuclei still feed into the same store next.)*
 
 ### Phase 4: AI agent (week 3-4)
 - [ ] *Learn:* XSS, SQL injection and access control (PortSwigger labs), plus how prompt injection works
@@ -246,3 +246,8 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Wired ownership file verification (`verify.verify_via_file` / `verify_ownership`) with the CLI refusing non-local targets that lack a verified `--token`.
 - 31 tests pass. Ran the command live: Juice Shop returns 2 header findings (missing CSP, missing Referrer-Policy); `example.com` is refused without a token.
 - **Next (finish Phase 3):** SQLite store for findings, then wrap ZAP baseline and Nuclei (safe templates). Optional: push to GitHub.
+
+### Session 7: 2026-12-21
+- Added the SQLite store (`store.FindingStore`): `scans` + `findings` tables, `save_scan` / `findings_for`, parent-dir auto-created. Wired a `--db` flag into the scan CLI.
+- 33 tests pass (round-trip + isolation). Live: scanned Juice Shop with `--db`, confirmed 1 scan row + 2 finding rows stored and read back. DB files live under `scans/` (gitignored).
+- **Next (finish Phase 3):** wrap ZAP baseline and Nuclei (safe templates), feeding both into the same store. Optional: push to GitHub.
