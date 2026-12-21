@@ -7,6 +7,7 @@ from .client import SafeClient
 from .errors import ScopeError, VerificationError
 from .findings import Finding
 from .nuclei import parse_nuclei_jsonl, run_nuclei
+from .pipeline import Assessment, format_report, investigate
 from .ratelimit import RateLimiter
 from .roe import RoE, load_roe
 from .runner import run_scan
@@ -18,9 +19,12 @@ from .zap import parse_zap_json, run_zap_baseline
 __version__ = "0.1.0"
 
 __all__ = [
+    "Assessment",
     "AuditLog",
     "Done",
     "Finding",
+    "format_report",
+    "investigate",
     "FindingStore",
     "MockLLM",
     "ToolCall",
