@@ -58,11 +58,13 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 
 ## 2c. Safety gaps to close first (repo review 2026-12-21)
 - [x] Ownership check bypass: `token in resp.text` verified any 200 page. **Fixed** (exact well-formed token, exact line/record match; commit 5124763).
-- [ ] DNS verification never used: the CLI passes no resolver to `verify_ownership`. Fix: pass `dns.resolver`.
-- [ ] Audit log not connected: `run_scan` gets `audit=None` and the CLI creates no `AuditLog`. Fix: `--audit` path (default under `scans/`).
-- [ ] ZAP/Nuclei skip SafeClient: no rate limit, no audit, no Nuclei `-rl`. Fix: pass `--rate` through; write one audit line per tool run.
-- [ ] A failed scanner looks like a clean scan (`_run_scanner` returns `[]`; lab lesson #3). Fix: store each source's status in the DB and print it.
-- [ ] Smaller: ScopeGuard ignores the port; ZAP parser keeps only `instances[0]`; CI is 3.12-only with no ruff; no `webscout token` command.
+- [x] DNS verification never used: the CLI now passes `resolver=dns.resolver` to `verify_ownership`.
+- [x] Audit log not connected: CLI creates an `AuditLog` (default `scans/audit.jsonl`) and `run_scan` routes every request through it.
+- [x] ZAP/Nuclei through the rate/audit path: `--rate` becomes Nuclei `-rl`; one audit line is written per external tool run.
+- [x] A failed scanner no longer looks clean: `_run_scanner` returns an `ok`/`error:` status per source, printed and stored in a new `sources` table.
+- [x] Added `webscout token` command (prints a fresh ownership token).
+- [x] Clean error when the target is unreachable (sanity check #1) instead of a raw `httpx` traceback (exit 3).
+- [ ] Still open (defer to `roe.yaml`/CI work): ScopeGuard ignores the port; ZAP parser keeps only `instances[0]`; CI is 3.12-only with no ruff.
 
 ## 3. How we work together
 
@@ -294,3 +296,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Merged the token-verification-bypass fix to main (fast-forward, pushed): ownership now needs an exact, well-formed token on its own line / TXT record, not a substring. 51 tests pass. Branch deleted.
 - Recorded the new direction (Decepticon-style 3-agent scanner, safety enforced via `roe.yaml`) in section 1 and the decision log, and the repo-review safety gaps as section 2c.
 - **Next:** close section 2c gaps (DNS resolver, audit wiring, scanners through the rate/audit path, scanner status in the DB), then `roe.yaml` + the agent loop. The agent loop still needs: model choice + per-scan cost budget.
+
+### Session 12: 2026-12-21
+- Closed the section 2c safety gaps: CLI passes a DNS resolver; audit log wired in (default `scans/audit.jsonl`) so every request is recorded; `--rate` flows to Nuclei `-rl` and each external tool run writes an audit line; per-source `ok`/`error` status is now stored (new `sources` table) and printed, so a failed scanner is never mistaken for a clean scan.
+- Added `webscout token`, and a clean "could not reach" error (exit 3) when the target is down instead of a traceback.
+- 56 tests pass. Still open (small, deferred to roe.yaml/CI work): ScopeGuard port, ZAP `instances[0]`, CI matrix + ruff.
+- **Next:** `roe.yaml` (Rules of Engagement enforced by ScopeGuard/SafeClient), then the 3-agent loop. Agent loop still needs: model choice + per-scan cost budget.

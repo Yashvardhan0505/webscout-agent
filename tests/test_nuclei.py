@@ -24,3 +24,24 @@ def test_unknown_severity_falls_back_to_info():
 
 def test_unsafe_tags_are_the_dangerous_ones():
     assert set(UNSAFE_TAGS) == {"dos", "intrusive", "fuzz"}
+
+
+def test_run_nuclei_applies_rate_limit_and_keeps_safe_flags(monkeypatch):
+    from webscout import nuclei
+
+    captured = {}
+
+    class _P:
+        stdout = ""
+
+    def _run(cmd, **kw):
+        captured["cmd"] = cmd
+        return _P()
+
+    monkeypatch.setattr(nuclei.shutil, "which", lambda b: "/usr/bin/nuclei")
+    monkeypatch.setattr(nuclei.subprocess, "run", _run)
+    nuclei.run_nuclei("http://x", rate_per_second=5)
+
+    cmd = captured["cmd"]
+    assert "-rl" in cmd and cmd[cmd.index("-rl") + 1] == "5"
+    assert "-exclude-tags" in cmd  # unsafe-tag exclusion still enforced

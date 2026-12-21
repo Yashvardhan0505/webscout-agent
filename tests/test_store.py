@@ -20,3 +20,14 @@ def test_scans_are_isolated(tmp_path):
         assert a != b
         assert len(store.findings_for(a)) == 1
         assert store.findings_for(b) == []
+
+
+def test_sources_status_round_trip(tmp_path):
+    with FindingStore(str(tmp_path / "s.db")) as store:
+        sid = store.save_scan(
+            "http://x",
+            [Finding("c", "low", "A", "u")],
+            {"nuclei": "ok", "zap": "error: no docker"},
+        )
+        assert store.sources_for(sid) == {"nuclei": "ok", "zap": "error: no docker"}
+        assert store.sources_for(sid + 1) == {}  # unknown scan -> empty

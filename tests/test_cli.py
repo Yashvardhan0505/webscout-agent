@@ -26,3 +26,31 @@ def test_cli_rejects_malformed_token_before_any_request(capsys):
     # a guessable token like "html" used to verify any SPA that returns 200 for every path
     assert main(["scan", "http://example.com", "--token", "html"]) == 2
     assert "malformed --token" in capsys.readouterr().err
+
+
+def test_run_scanner_reports_ok_and_error():
+    from webscout.cli import _run_scanner
+
+    assert _run_scanner(lambda t: ["f"], "http://x", "nuclei") == (["f"], "ok")
+    findings, status = _run_scanner(lambda t: 1 / 0, "http://x", "zap")
+    assert findings == [] and status.startswith("error:")
+
+
+def test_token_command_prints_a_valid_token(capsys):
+    from webscout.verify import is_valid_token
+
+    assert main(["token"]) == 0
+    assert is_valid_token(capsys.readouterr().out.strip())
+
+
+def test_scan_reports_unreachable_target(monkeypatch, capsys):
+    import httpx
+
+    import webscout.cli as cli
+
+    def _boom(*a, **k):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(cli, "run_scan", _boom)
+    assert cli.main(["scan", "http://127.0.0.1:3000"]) == 3
+    assert "could not reach" in capsys.readouterr().err

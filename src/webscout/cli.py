@@ -1,28 +1,35 @@
-"""`python -m webscout scan <target>` -- the one command."""
+"""`python -m webscout scan <target>` and `python -m webscout token`."""
 from __future__ import annotations
 
 import argparse
 import sys
 
+import dns.resolver
+import httpx
+
+from .audit import AuditLog
 from .findings import SEVERITIES, Finding
 from .nuclei import run_nuclei
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target, root_url
 from .store import FindingStore
-from .verify import is_valid_token, verify_ownership
+from .verify import WELL_KNOWN_PATH, is_valid_token, make_token, verify_ownership
 from .zap import run_zap_baseline
 
 # print most severe first; derived from SEVERITIES so it can't drift out of sync
 _ORDER = {sev: i for i, sev in enumerate(reversed(SEVERITIES))}
 
 
-def _run_scanner(fn, target: str, name: str) -> list[Finding]:
-    """Run an external scanner, but keep going (with a note) if it is missing or fails."""
+def _run_scanner(fn, target: str, name: str, *, audit: AuditLog | None = None, **kwargs):
+    """Run an external scanner. Returns (findings, status); on failure returns
+    ([], "error: ...") so a scan that did not run is never shown as clean."""
+    if audit is not None:
+        audit.record(target=target, tool=name, action="external-scan")
     try:
-        return fn(target)
-    except Exception as exc:  # external tool orchestration: many failure modes, degrade gracefully
+        return fn(target, **kwargs), "ok"
+    except Exception as exc:  # external tool orchestration: many failure modes
         print(f"{name} did not run: {exc}", file=sys.stderr)
-        return []
+        return [], f"error: {exc}"
 
 
 def _print(findings: list[Finding], host: str) -> None:
@@ -38,20 +45,7 @@ def _print(findings: list[Finding], host: str) -> None:
     print(f"\n{len(findings)} finding(s) for {host}.")
 
 
-def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="webscout", description="Scan a website you own for security issues."
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
-    scan = sub.add_parser("scan", help="scan a target you own")
-    scan.add_argument("target", help="e.g. http://127.0.0.1:3000 or https://example.com")
-    scan.add_argument("--token", help="ownership token (required for non-local targets)")
-    scan.add_argument("--rate", type=float, default=5.0, help="max requests per second")
-    scan.add_argument("--db", help="save findings to this SQLite file")
-    scan.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
-    scan.add_argument("--zap", action="store_true", help="also run the ZAP baseline (passive) scan")
-    args = parser.parse_args(argv)
-
+def _scan(args) -> int:
     try:
         host = ScopeGuard(args.target).host
     except ValueError as exc:
@@ -62,30 +56,76 @@ def main(argv=None) -> int:
     if not is_local_target(host):
         if not args.token:
             print(
-                f"refusing to scan {host}: prove ownership with --token (see SECURITY.md)",
+                f"refusing to scan {host}: prove ownership with --token "
+                "(run `webscout token`, see SECURITY.md)",
                 file=sys.stderr,
             )
             return 2
         if not is_valid_token(args.token):
-            print(
-                "malformed --token: generate one with webscout.make_token()",
-                file=sys.stderr,
-            )
+            print("malformed --token: generate one with `webscout token`", file=sys.stderr)
             return 2
-        if not verify_ownership(args.target, args.token):
+        if not verify_ownership(args.target, args.token, resolver=dns.resolver):
             print(f"ownership of {host} could not be verified", file=sys.stderr)
             return 2
         verified = True
 
-    findings = run_scan(args.target, verified=verified, rate_per_second=args.rate)
+    audit = AuditLog(args.audit)
+    try:
+        findings = run_scan(
+            args.target, verified=verified, rate_per_second=args.rate, audit=audit
+        )
+    except httpx.HTTPError as exc:  # target down/unreachable: report, don't crash
+        print(f"could not reach {host}: {exc}", file=sys.stderr)
+        return 3
+    sources = {"security-headers": "ok"}
+
     scan_url = root_url(args.target)
     if args.nuclei:
-        findings += _run_scanner(run_nuclei, scan_url, "nuclei")
+        found, sources["nuclei"] = _run_scanner(
+            run_nuclei, scan_url, "nuclei", audit=audit, rate_per_second=args.rate
+        )
+        findings += found
     if args.zap:
-        findings += _run_scanner(run_zap_baseline, scan_url, "zap")
+        found, sources["zap"] = _run_scanner(run_zap_baseline, scan_url, "zap", audit=audit)
+        findings += found
+
     _print(findings, host)
+    print("scanners: " + ", ".join(f"{k}={v}" for k, v in sources.items()))
     if args.db:
         with FindingStore(args.db) as store:
-            scan_id = store.save_scan(args.target, findings)
+            scan_id = store.save_scan(args.target, findings, sources)
         print(f"saved as scan #{scan_id} in {args.db}")
     return 0
+
+
+def _token() -> int:
+    print(make_token())
+    print(
+        f"Put this on its own line at {WELL_KNOWN_PATH} on the target, "
+        "or in a DNS TXT record for the host, then pass it with --token.",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="webscout", description="Scan a website you own for security issues."
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    scan = sub.add_parser("scan", help="scan a target you own")
+    scan.add_argument("target", help="e.g. http://127.0.0.1:3000 or https://example.com")
+    scan.add_argument("--token", help="ownership token (required for non-local targets)")
+    scan.add_argument("--rate", type=float, default=5.0, help="max requests per second")
+    scan.add_argument("--db", help="save findings to this SQLite file")
+    scan.add_argument("--audit", default="scans/audit.jsonl", help="request audit log path")
+    scan.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
+    scan.add_argument("--zap", action="store_true", help="also run the ZAP baseline (passive) scan")
+
+    sub.add_parser("token", help="print a fresh ownership token")
+
+    args = parser.parse_args(argv)
+    if args.command == "token":
+        return _token()
+    return _scan(args)

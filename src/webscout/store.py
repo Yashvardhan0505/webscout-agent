@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS findings (
     detail     TEXT NOT NULL,
     evidence   TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sources (
+    id      INTEGER PRIMARY KEY,
+    scan_id INTEGER NOT NULL REFERENCES scans(id),
+    name    TEXT NOT NULL,
+    status  TEXT NOT NULL
+);
 """
 
 
@@ -37,8 +43,14 @@ class FindingStore:
         self._conn = sqlite3.connect(path)
         self._conn.executescript(_SCHEMA)
 
-    def save_scan(self, target: str, findings: list[Finding]) -> int:
-        """Store one scan and its findings; return the new scan id."""
+    def save_scan(
+        self, target: str, findings: list[Finding], sources: dict[str, str] | None = None
+    ) -> int:
+        """Store one scan, its findings, and each source's status; return the scan id.
+
+        `sources` maps a scanner name to its status (e.g. "ok" / "error: ...") so a
+        scan that failed is never mistaken for a clean one.
+        """
         cur = self._conn.execute(
             "INSERT INTO scans (target, started_at) VALUES (?, ?)",
             (target, datetime.now(timezone.utc).isoformat()),
@@ -53,8 +65,19 @@ class FindingStore:
                 for f in findings
             ],
         )
+        if sources:
+            self._conn.executemany(
+                "INSERT INTO sources (scan_id, name, status) VALUES (?, ?, ?)",
+                [(scan_id, name, status) for name, status in sources.items()],
+            )
         self._conn.commit()
         return scan_id
+
+    def sources_for(self, scan_id: int) -> dict[str, str]:
+        rows = self._conn.execute(
+            "SELECT name, status FROM sources WHERE scan_id = ? ORDER BY id", (scan_id,)
+        ).fetchall()
+        return dict(rows)
 
     def findings_for(self, scan_id: int) -> list[Finding]:
         rows = self._conn.execute(

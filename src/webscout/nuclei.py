@@ -48,6 +48,7 @@ def run_nuclei(
     *,
     binary: str = "nuclei",
     severities=("low", "medium", "high", "critical"),
+    rate_per_second: float | None = None,
     timeout: float = 600,
 ) -> list[Finding]:
     """Run Nuclei against a target with unsafe template tags excluded."""
@@ -59,5 +60,7 @@ def run_nuclei(
         "-severity", ",".join(severities),
         "-exclude-tags", ",".join(UNSAFE_TAGS),
     ]
+    if rate_per_second:
+        cmd += ["-rl", str(max(1, int(rate_per_second)))]  # cap requests/sec like SafeClient
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     return parse_nuclei_jsonl(proc.stdout)
