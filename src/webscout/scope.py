@@ -1,0 +1,52 @@
+"""Scope guard: the single chokepoint that keeps every request on the target.
+
+Every outgoing request is checked here. If a URL is not the exact verified host
+over http/https, it is refused -- including off-site redirects. This is what
+stops the tool (or a crafted redirect, or a prompt-injected instruction) from
+ever touching a site you did not ask it to.
+"""
+from __future__ import annotations
+
+import ipaddress
+from urllib.parse import urlsplit
+
+from .errors import ScopeError
+
+
+def is_local_target(host: str) -> bool:
+    """True for loopback / local-dev hosts, which need no ownership proof."""
+    host = host.rstrip(".").lower()
+    if host == "localhost" or host.endswith(".localhost") or host.endswith(".test"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _host_of(url: str) -> str:
+    return (urlsplit(url).hostname or "").rstrip(".").lower()
+
+
+class ScopeGuard:
+    """Decides whether a URL is inside the verified target's scope."""
+
+    def __init__(self, target: str) -> None:
+        if "://" not in target:
+            target = "http://" + target
+        host = _host_of(target)
+        if not host:
+            raise ValueError(f"target has no host: {target!r}")
+        self.host = host
+        self.is_local = is_local_target(host)
+
+    def in_scope(self, url: str) -> bool:
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            return False
+        return _host_of(url) == self.host
+
+    def check(self, url: str) -> None:
+        """Raise ScopeError if the URL is outside scope."""
+        if not self.in_scope(url):
+            raise ScopeError(f"{url!r} is outside the allowed scope ({self.host})")

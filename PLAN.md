@@ -89,17 +89,14 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - [x] Create the repo (local), README, `.gitignore` (with `.env`/`.session`), MIT license, `SECURITY.md`, `.gitattributes`. Project: `webscout-agent` in `D:\Projects\webscout-agent`. **Push to GitHub pending (needs your account; it's a publish step).**
 - [x] GitHub Actions workflow runs the tests on every push (`.github/workflows/ci.yml`) — will run once pushed
 - [x] Project setup: Python package `src/webscout`, `pyproject.toml`, `tests/`, a passing smoke test
-- [ ] Domain verification (DNS TXT record or file on the site); local lab targets allowed without it
-- [ ] Scope lock: every request goes through one guard that blocks other hosts and redirects to them
-- [ ] Rate limit: max requests per second and per scan
-- [ ] Audit log: who scanned what, when, every request
-- [ ] Domain verification (DNS TXT record or file on the site); local lab targets allowed without it
-- [ ] Scope lock: every request goes through one guard that blocks other hosts and redirects to them
-- [ ] Rate limit: max requests per second and per scan
-- [ ] Audit log: who scanned what, when, every request
-- [ ] Tests proving the scanner **refuses** unverified domains, other hosts and off-site redirects
+- [x] Domain verification: `verify.py` (token + DNS TXT check; local lab targets exempt via `scope.is_local_target`). File-on-site fetch flow and a CLI come when we wire the scan runner.
+- [x] Scope lock: `scope.ScopeGuard` — one guard; blocks other hosts, subdomains, userinfo tricks, non-http schemes, and off-site redirects (`SafeClient.location_in_scope`)
+- [x] Rate limit: `ratelimit.RateLimiter` (min interval between requests)
+- [x] Audit log: `audit.AuditLog` (JSON line per request)
+- [x] `SafeClient` routes every request through scope -> rate limit -> audit; a remote target must be verified first
+- [x] Tests proving the scanner **refuses** unverified domains, other hosts and off-site redirects (20 tests pass; verified live against the Juice Shop lab)
 
-**Done when:** all safety tests pass on GitHub Actions.
+**Done when:** all safety tests pass on GitHub Actions. *(Pass locally; will run on GitHub once pushed.)*
 
 ### Phase 3: Scanners (week 2-3)
 - [ ] *Learn:* security headers and TLS, then how ZAP and Nuclei work
@@ -234,3 +231,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Scaffolded: README, MIT license, SECURITY.md, .gitignore, .gitattributes, `pyproject.toml`, `src/webscout` package, a passing smoke test, GitHub Actions CI. Two commits on `main`.
 - Moved PLAN.md and the `lab/` test setup into the repo and committed them.
 - **Next:** build the safety core (domain verification, scope lock, rate limit, audit log) with tests, explained step by step. Optional: push to GitHub (your account).
+
+### Session 5: 2026-12-21
+- Built the safety core in `src/webscout/`: `errors`, `scope` (ScopeGuard + is_local_target), `verify` (token + DNS check), `ratelimit`, `audit`, and `client.SafeClient` tying them together (scope -> rate limit -> audit; remote targets must be verified).
+- 20 tests pass, incl. the key ones: off-scope URL refused before any request leaves the process; unverified remote target refused; off-site redirect not followed. Live-checked against the Juice Shop lab.
+- Removed a stray copy of the old seller-project PDF that followed the move.
+- **Next:** wire a scan runner that uses SafeClient + the first real check (security headers / TLS), then the ZAP and Nuclei wrappers (Phase 3). Optional: push to GitHub.
