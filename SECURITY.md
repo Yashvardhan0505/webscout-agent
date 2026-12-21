@@ -1,0 +1,20 @@
+# Security and responsible use
+
+WebScout Agent is a **defensive** security tool. Use it only against systems you own or have **explicit written permission** to test. Scanning a system without authorisation may be illegal in your country.
+
+## Built-in safeguards
+
+- **Ownership verification** is required before any scan (a DNS TXT record or a file served by the target).
+- **Scope lock:** the agent can only send requests to the verified target. Off-site redirects are not followed.
+- **Non-destructive checks only:** no denial-of-service, brute-force, or data-modifying tests by default.
+- **Rate limiting** protects the target from overload.
+- **Audit log** records every request the tool makes.
+- **Untrusted content** from scanned pages is treated as data, never as instructions to the agent.
+
+## Reporting a vulnerability in this project
+
+If you find a security issue in WebScout Agent itself, please open a private report rather than a public issue.
+
+## Secrets
+
+Never commit API keys or credentials. Keep them in a local `.env` file, which is excluded from version control.
