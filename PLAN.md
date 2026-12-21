@@ -81,14 +81,18 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - [x] Run a logged-in ZAP scan against DVWA (`lab/dvwa/`)
 - [x] Run Nuclei, logged in, against DVWA (inconclusive: host-skip finding, see `lab/dvwa/NOTES.md`)
 - [x] Write down what each tool found (scoreboard + lessons in `lab/dvwa/NOTES.md` and `lab/baseline/NOTES.md`)
-- [ ] Save these raw results: they become the "scanners alone" baseline
+- [x] Save these raw results: they become the "scanners alone" baseline (committed under `lab/`)
 
 **Done when:** you understand the findings of a manual scan and the baseline is saved.
 
 ### Phase 2: Repo and safety core (week 2)
-- [ ] **Day 1:** create the GitHub repo, README stub, `.gitignore` (with `.env`), license, `SECURITY.md` and a responsible-use note
-- [ ] **Day 1:** GitHub Actions runs the tests on every push
-- [ ] Project setup: Python, folder structure, tests
+- [x] Create the repo (local), README, `.gitignore` (with `.env`/`.session`), MIT license, `SECURITY.md`, `.gitattributes`. Project: `webscout-agent` in `D:\Projects\webscout-agent`. **Push to GitHub pending (needs your account; it's a publish step).**
+- [x] GitHub Actions workflow runs the tests on every push (`.github/workflows/ci.yml`) — will run once pushed
+- [x] Project setup: Python package `src/webscout`, `pyproject.toml`, `tests/`, a passing smoke test
+- [ ] Domain verification (DNS TXT record or file on the site); local lab targets allowed without it
+- [ ] Scope lock: every request goes through one guard that blocks other hosts and redirects to them
+- [ ] Rate limit: max requests per second and per scan
+- [ ] Audit log: who scanned what, when, every request
 - [ ] Domain verification (DNS TXT record or file on the site); local lab targets allowed without it
 - [ ] Scope lock: every request goes through one guard that blocks other hosts and redirects to them
 - [ ] Rate limit: max requests per second and per scan
@@ -222,3 +226,11 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - **Phase 1 complete.** Final scoreboard and 5 carried-forward lessons in `lab/dvwa/NOTES.md`.
 - **Next:** Phase 0 answers (security experience, hours/week, project name), then Phase 2 (GitHub repo + safety core). Both lab apps are running; stop with `docker stop juice-shop` and `docker compose -f lab/dvwa-compose.yml stop`.
 - **Next session:** `docker start juice-shop`, explore it in the browser (try the score board), then run the first manual ZAP baseline scan against it. Then DVWA. Phase 0 questions still open.
+
+### Session 4: 2026-12-21
+- Moved Docker data to E (freed ~10 GB on C); verified nothing lost.
+- Closed Phase 1: added the scan sanity-check list (section 2b) from the lessons learned.
+- Started Phase 2. Named the project **WebScout Agent**, created it in `D:\Projects\webscout-agent` (a real repo, not the temporary session folder).
+- Scaffolded: README, MIT license, SECURITY.md, .gitignore, .gitattributes, `pyproject.toml`, `src/webscout` package, a passing smoke test, GitHub Actions CI. Two commits on `main`.
+- Moved PLAN.md and the `lab/` test setup into the repo and committed them.
+- **Next:** build the safety core (domain verification, scope lock, rate limit, audit log) with tests, explained step by step. Optional: push to GitHub (your account).
