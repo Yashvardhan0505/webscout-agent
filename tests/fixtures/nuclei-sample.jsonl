@@ -1,0 +1,5 @@
+{"template-id":"swagger-api","info":{"name":"Public Swagger API - Detect","severity":"info","description":"Public Swagger API was detected."},"host":"juice-shop","matched-at":"http://juice-shop:3000/api-docs/swagger.yaml","type":"http"}
+{"template-id":"tls-version","info":{"name":"TLS Version - Detect","severity":"medium","description":"TLS version detection."},"host":"example.com","matched-at":"example.com:443","type":"ssl"}
+{"template-id":"CVE-2021-1234","info":{"name":"Example Critical RCE","severity":"critical","description":"Remote code execution."},"host":"example.com","matched-at":"https://example.com/vuln","type":"http"}
+
+not-json-should-be-skipped

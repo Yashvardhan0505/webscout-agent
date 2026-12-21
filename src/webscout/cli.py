@@ -5,12 +5,23 @@ import argparse
 import sys
 
 from .findings import Finding
+from .nuclei import run_nuclei
 from .runner import run_scan
-from .scope import ScopeGuard, is_local_target
+from .scope import ScopeGuard, is_local_target, root_url
 from .store import FindingStore
 from .verify import verify_ownership
+from .zap import run_zap_baseline
 
 _ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
+
+
+def _run_scanner(fn, target: str, name: str) -> list[Finding]:
+    """Run an external scanner, but keep going (with a note) if it is missing or fails."""
+    try:
+        return fn(target)
+    except Exception as exc:  # external tool orchestration: many failure modes, degrade gracefully
+        print(f"{name} did not run: {exc}", file=sys.stderr)
+        return []
 
 
 def _print(findings: list[Finding], host: str) -> None:
@@ -36,6 +47,8 @@ def main(argv=None) -> int:
     scan.add_argument("--token", help="ownership token (required for non-local targets)")
     scan.add_argument("--rate", type=float, default=5.0, help="max requests per second")
     scan.add_argument("--db", help="save findings to this SQLite file")
+    scan.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
+    scan.add_argument("--zap", action="store_true", help="also run the ZAP baseline (passive) scan")
     args = parser.parse_args(argv)
 
     host = ScopeGuard(args.target).host
@@ -54,6 +67,11 @@ def main(argv=None) -> int:
         verified = True
 
     findings = run_scan(args.target, verified=verified, rate_per_second=args.rate)
+    scan_url = root_url(args.target)
+    if args.nuclei:
+        findings += _run_scanner(run_nuclei, scan_url, "nuclei")
+    if args.zap:
+        findings += _run_scanner(run_zap_baseline, scan_url, "zap")
     _print(findings, host)
     if args.db:
         with FindingStore(args.db) as store:

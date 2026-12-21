@@ -105,10 +105,10 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - [x] Ownership file-fetch wired (`verify.verify_via_file` / `verify_ownership`), used by the CLI for non-local targets
 - [x] One command: `python -m webscout scan <target>` (scans local; refuses a remote target without a verified `--token`)
 - [x] Save all findings in one common format (SQLite): `store.FindingStore` (scans + findings tables); CLI `--db` flag stores a run and returns its scan id
-- [ ] Wrap ZAP baseline (passive) scan
-- [ ] Wrap Nuclei with safe templates only (no dos/intrusive/fuzz)
+- [x] Wrap ZAP baseline (passive) scan: `zap.parse_zap_json` (tested vs the real DVWA report) + `zap.run_zap_baseline` (Docker, passive). CLI `--zap`.
+- [x] Wrap Nuclei with safe templates only: `nuclei.parse_nuclei_jsonl` (tested vs a committed fixture + the real 16-finding lab run) + `nuclei.run_nuclei` (forces `-exclude-tags dos,intrusive,fuzz`). CLI `--nuclei`.
 
-**Done when:** one command scans Juice Shop and stores all findings. *(Done for the built-in check: `python -m webscout scan http://127.0.0.1:3000 --db scans/lab.db` scans and stores. ZAP/Nuclei still feed into the same store next.)*
+**Done when:** one command scans Juice Shop and stores all findings. **DONE** — `python -m webscout scan http://127.0.0.1:3000 --nuclei --zap --db scans/lab.db` runs the built-in check plus both external scanners (each degrades gracefully if its tool is missing) and stores everything in one SQLite file. Phase 3 complete.
 
 ### Phase 4: AI agent (week 3-4)
 - [ ] *Learn:* XSS, SQL injection and access control (PortSwigger labs), plus how prompt injection works
@@ -251,3 +251,10 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Added the SQLite store (`store.FindingStore`): `scans` + `findings` tables, `save_scan` / `findings_for`, parent-dir auto-created. Wired a `--db` flag into the scan CLI.
 - 33 tests pass (round-trip + isolation). Live: scanned Juice Shop with `--db`, confirmed 1 scan row + 2 finding rows stored and read back. DB files live under `scans/` (gitignored).
 - **Next (finish Phase 3):** wrap ZAP baseline and Nuclei (safe templates), feeding both into the same store. Optional: push to GitHub.
+
+### Session 8: 2026-12-21
+- Wrapped ZAP and Nuclei into the common Finding format. Added `critical` to the severity scale and a shared `clean_text` (strips HTML from ZAP descriptions).
+- `zap.parse_zap_json` tested against the real DVWA report (27 alerts, reflected XSS = high). `nuclei.parse_nuclei_jsonl` tested against a committed fixture and verified on the real 16-finding lab run. `run_nuclei` enforces `-exclude-tags dos,intrusive,fuzz`; `run_zap_baseline` is passive.
+- CLI `--nuclei` / `--zap` flags run the external scanners after the verify gate and merge their findings; each degrades gracefully (warns, continues) if its tool is absent. Confirmed: `--nuclei` with no binary still returns the built-in findings, exit 0.
+- 38 tests pass. Phase 3 complete.
+- **Next:** Phase 4 (AI agent: dedupe, re-check findings with evidence inside the scope lock, rank, explain, prompt-injection defence). Optional: push to GitHub.

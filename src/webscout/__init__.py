@@ -4,11 +4,13 @@ from .audit import AuditLog
 from .client import SafeClient
 from .errors import ScopeError, VerificationError
 from .findings import Finding
+from .nuclei import parse_nuclei_jsonl, run_nuclei
 from .ratelimit import RateLimiter
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target
 from .store import FindingStore
 from .verify import make_token, verify_ownership
+from .zap import parse_zap_json, run_zap_baseline
 
 __version__ = "0.1.0"
 
@@ -23,7 +25,11 @@ __all__ = [
     "VerificationError",
     "is_local_target",
     "make_token",
+    "parse_nuclei_jsonl",
+    "parse_zap_json",
+    "run_nuclei",
     "run_scan",
+    "run_zap_baseline",
     "verify_ownership",
     "__version__",
 ]

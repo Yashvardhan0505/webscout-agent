@@ -22,3 +22,4 @@ venv/
 # Scan outputs (large, regenerated)
 *.jsonl
 scans/
+!tests/fixtures/*.jsonl
