@@ -1,0 +1,55 @@
+# ZAP Automation Framework plan: logged-in scan of the local DVWA lab only.
+# Run it with run-zap.sh: it logs in and replaces ${DVWA_COOKIE} with the session
+# in a temporary copy (ZAP doesn't expand environment variables in replacer rules).
+env:
+  contexts:
+    - name: dvwa
+      urls:
+        - http://dvwa-dvwa-1/
+      includePaths:
+        - "http://dvwa-dvwa-1/.*"
+      excludePaths:
+        - ".*logout\\.php.*"            # would end our session
+        - ".*setup\\.php.*"             # resets the database
+        - ".*security\\.php.*"          # changes the difficulty level
+        - ".*/vulnerabilities/csrf.*"   # changes the admin password via GET
+        - ".*/vulnerabilities/captcha.*"
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: replacer
+    rules:
+      - description: dvwa-session
+        matchType: req_header
+        matchString: Cookie
+        matchRegex: false
+        replacementString: "${DVWA_COOKIE}"
+
+  - type: spider
+    parameters:
+      context: dvwa
+      maxDuration: 2
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: activeScan
+    parameters:
+      context: dvwa
+      maxScanDurationInMins: 10
+      maxRuleDurationInMins: 2
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: zap-dvwa
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap-dvwa

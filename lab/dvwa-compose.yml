@@ -1,0 +1,38 @@
+# DVWA practice lab. Deliberately vulnerable: never expose it beyond this PC.
+# Start:  docker compose -f lab/dvwa-compose.yml up -d
+# Stop:   docker compose -f lab/dvwa-compose.yml stop
+name: dvwa
+
+services:
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest
+    environment:
+      DB_SERVER: db
+    ports:
+      - "127.0.0.1:4280:80"   # reachable only from this PC
+    networks: [web, lab, db]
+    depends_on: [db]
+    restart: unless-stopped
+
+  db:
+    image: docker.io/library/mariadb:10
+    environment:
+      # Lab-only defaults from the DVWA project's own compose file
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
+    volumes:
+      - dvwa-db:/var/lib/mysql
+    networks: [db]
+    restart: unless-stopped
+
+networks:
+  web: {}            # only for the 127.0.0.1 port mapping
+  db:
+    internal: true   # database never reachable from outside
+  lab:
+    external: true   # shared no-internet scanner network
+
+volumes:
+  dvwa-db:
