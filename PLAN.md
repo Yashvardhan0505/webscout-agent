@@ -322,3 +322,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - End-to-end demo (no API, no key): raw findings -> triaged HIGH-first -> each CONFIRMED with evidence -> printed report. 77 tests pass.
 - recon = existing `run_scan`/scanners; confirm = `investigate`; report = `format_report`. The brain is a drop-in: swap MockLLM for a real model later.
 - **Next:** the real Anthropic adapter + specialist prompts (needs model + key), then the planted-instruction injection test and CLI wiring (`webscout scan ... --agent`). Small items still open: ZAP `instances[0]`, CI matrix + ruff.
+
+### Session 16: 2026-12-21
+- Wired the agent into the CLI: `webscout scan <target> --agent` runs the built-in scan, then confirms each finding (scope-locked evidence re-fetch) and prints a report. Runs free with no key via a new `StubBrain` (fetches once for evidence, returns an honest "no AI model set" placeholder). Swap StubBrain for a real LLM to get real verdicts.
+- Fixed a latent bug: `--db` save now uses the resolved `target` (was `args.target`, which is None under `--roe`).
+- 79 tests pass. Verified `--agent` on a down target exits cleanly (3), no crash.
+- **Next:** the real Anthropic adapter + specialist prompts (needs model + key), then the planted-instruction injection test. Small items still open: ZAP `instances[0]`, CI matrix + ruff.

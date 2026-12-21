@@ -75,3 +75,17 @@ def test_agent_cannot_leave_scope_via_its_tool():
 
     assert "127.0.0.1" in requested
     assert "evil.com" not in requested  # the off-scope call never left the process
+
+
+def test_stub_brain_fetches_then_reports():
+    from webscout.agentloop import StubBrain
+
+    brain = StubBrain()
+    goal = "Confirm this: [high] XSS at http://127.0.0.1:3000/x. Use fetch(url)."
+    first = brain.decide(goal, [])
+    assert isinstance(first, ToolCall)
+    assert first.arguments["url"] == "http://127.0.0.1:3000/x"  # trailing period stripped
+
+    done = brain.decide(goal, [{"tool": "fetch", "result": "HTTP 200\nbody"}])
+    assert isinstance(done, Done)
+    assert "no AI model" in done.result

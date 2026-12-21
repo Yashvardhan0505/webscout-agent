@@ -9,6 +9,7 @@ tries to go off-scope gets an error, never an escape.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
@@ -50,6 +51,22 @@ class MockLLM:
     def decide(self, goal: str, transcript: list[dict]) -> ToolCall | Done:
         self.cost_usd += self._cost_per_step
         return self._script.pop(0) if self._script else Done("(script exhausted)")
+
+
+class StubBrain:
+    """A free, model-free brain for `--agent` without an API key: fetch the
+    finding's URL once for scope-locked evidence, then return a placeholder
+    verdict. Swap for a real LLM to get an actual judgement."""
+
+    cost_usd = 0.0
+
+    def decide(self, goal: str, transcript: list[dict]) -> ToolCall | Done:
+        if not transcript:
+            m = re.search(r"https?://\S+", goal)
+            if m:
+                return ToolCall("fetch", {"url": m.group(0).rstrip(".")})
+        saw = (transcript[-1].get("result", "") if transcript else "")[:80]
+        return Done(f"unconfirmed - no AI model set (evidence only). saw: {saw}")
 
 
 def run_agent(

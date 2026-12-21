@@ -76,3 +76,21 @@ def test_roe_rejects_mismatched_positional_target(tmp_path, capsys):
 def test_scan_needs_target_or_roe(capsys):
     assert main(["scan"]) == 2
     assert "give a target" in capsys.readouterr().err
+
+
+def test_cli_agent_flag_prints_report(monkeypatch, capsys):
+    import contextlib
+
+    import webscout.cli as cli
+    from webscout.findings import Finding
+    from webscout.pipeline import Assessment
+
+    monkeypatch.setattr(cli, "run_scan", lambda *a, **k: [Finding("c", "high", "X", "http://127.0.0.1:3000/")])
+    monkeypatch.setattr(cli, "SafeClient", lambda *a, **k: contextlib.nullcontext(object()))
+    monkeypatch.setattr(
+        cli, "investigate",
+        lambda findings, client, brain, **k: [Assessment(findings[0], "CONFIRMED (stub)")],
+    )
+    assert cli.main(["scan", "http://127.0.0.1:3000", "--agent"]) == 0
+    out = capsys.readouterr().out
+    assert "WebScout report" in out and "CONFIRMED (stub)" in out

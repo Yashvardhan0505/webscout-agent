@@ -8,9 +8,12 @@ import dns.resolver
 import httpx
 import yaml
 
+from .agentloop import StubBrain
 from .audit import AuditLog
+from .client import SafeClient
 from .findings import SEVERITIES, Finding
 from .nuclei import run_nuclei
+from .pipeline import format_report, investigate
 from .roe import load_roe
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target, root_url
@@ -56,6 +59,7 @@ def _scan(args) -> int:
             return 2
         target, rate = roe.target, roe.rate_per_second
         allowed_ports, allowed_checks = roe.allowed_ports, set(roe.checks)
+        budget = roe.max_cost_usd
         if args.target and ScopeGuard(args.target).host != ScopeGuard(target).host:
             print("target does not match the roe; refusing", file=sys.stderr)
             return 2
@@ -65,6 +69,7 @@ def _scan(args) -> int:
             return 2
         target, rate = args.target, args.rate
         allowed_ports, allowed_checks = (), {"security-headers", "nuclei", "zap"}
+        budget = 0.50
 
     try:
         guard = ScopeGuard(target, allowed_ports=allowed_ports)
@@ -126,8 +131,17 @@ def _scan(args) -> int:
     print("scanners: " + ", ".join(f"{k}={v}" for k, v in sources.items()))
     if args.db:
         with FindingStore(args.db) as store:
-            scan_id = store.save_scan(args.target, findings, sources)
+            scan_id = store.save_scan(target, findings, sources)
         print(f"saved as scan #{scan_id} in {args.db}")
+
+    if args.agent:
+        with SafeClient(
+            target, verified=verified, rate_per_second=rate, audit=audit,
+            allowed_ports=allowed_ports,
+        ) as client:
+            assessments = investigate(findings, client, StubBrain(), max_cost_usd=budget)
+        print()
+        print(format_report(target, assessments))
     return 0
 
 
@@ -158,6 +172,11 @@ def main(argv=None) -> int:
     scan.add_argument("--audit", default="scans/audit.jsonl", help="request audit log path")
     scan.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
     scan.add_argument("--zap", action="store_true", help="also run the ZAP baseline (passive) scan")
+    scan.add_argument(
+        "--agent",
+        action="store_true",
+        help="confirm findings with evidence and print a report (free stub brain until a model is set)",
+    )
 
     sub.add_parser("token", help="print a fresh ownership token")
 

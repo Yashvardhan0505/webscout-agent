@@ -1,7 +1,7 @@
 """WebScout Agent: scan websites you own, confirm findings, propose reviewed fixes."""
 
 from .agent import dedupe, rank, triage
-from .agentloop import Done, MockLLM, ToolCall, fetch_tool, run_agent
+from .agentloop import Done, MockLLM, StubBrain, ToolCall, fetch_tool, run_agent
 from .audit import AuditLog
 from .client import SafeClient
 from .errors import ScopeError, VerificationError
@@ -27,6 +27,7 @@ __all__ = [
     "investigate",
     "FindingStore",
     "MockLLM",
+    "StubBrain",
     "ToolCall",
     "fetch_tool",
     "run_agent",
