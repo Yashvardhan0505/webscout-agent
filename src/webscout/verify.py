@@ -7,10 +7,13 @@ Local-dev targets (loopback, *.localhost, *.test) skip this; see scope.is_local_
 """
 from __future__ import annotations
 
+import re
 import secrets
 
 WELL_KNOWN_PATH = "/.well-known/webscout-verify.txt"
 _PREFIX = "webscout-verify="
+# exactly what make_token() produces: token_urlsafe(24) is 32 url-safe chars
+_TOKEN_RE = re.compile(re.escape(_PREFIX) + r"[A-Za-z0-9_-]{32}")
 
 
 def make_token() -> str:
@@ -18,12 +21,23 @@ def make_token() -> str:
     return _PREFIX + secrets.token_urlsafe(24)
 
 
+def is_valid_token(token: str) -> bool:
+    """Only tokens shaped like make_token() count; a short guessable token
+    (e.g. "html") would otherwise match pages the scanner does not own."""
+    return bool(_TOKEN_RE.fullmatch(token or ""))
+
+
 def text_contains_token(text: str, token: str) -> bool:
-    return bool(token) and token in (text or "")
+    """True if a line of the file is exactly the token. Substring matching
+    let any catch-all page (an SPA serving index.html with 200) verify."""
+    if not is_valid_token(token):
+        return False
+    return any(line.strip() == token for line in (text or "").splitlines())
 
 
 def dns_contains_token(records: list[str], token: str) -> bool:
-    return any(token in record for record in records)
+    """True if a TXT record is exactly the token."""
+    return is_valid_token(token) and any(r.strip() == token for r in records)
 
 
 def verify_via_dns(host: str, token: str, resolver) -> bool:

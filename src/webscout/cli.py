@@ -9,7 +9,7 @@ from .nuclei import run_nuclei
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target, root_url
 from .store import FindingStore
-from .verify import verify_ownership
+from .verify import is_valid_token, verify_ownership
 from .zap import run_zap_baseline
 
 # print most severe first; derived from SEVERITIES so it can't drift out of sync
@@ -63,6 +63,12 @@ def main(argv=None) -> int:
         if not args.token:
             print(
                 f"refusing to scan {host}: prove ownership with --token (see SECURITY.md)",
+                file=sys.stderr,
+            )
+            return 2
+        if not is_valid_token(args.token):
+            print(
+                "malformed --token: generate one with webscout.make_token()",
                 file=sys.stderr,
             )
             return 2

@@ -264,3 +264,8 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Bug pass before Phase 4: fixed critical findings sorting to the bottom (CLI `_ORDER` now derived from `SEVERITIES`), hardened CLI against a malformed target. +2 regression tests.
 - Started Phase 4 with the LLM-free foundation: `agent.py` with `dedupe` (merge same title+URL, keep worst severity, record sources), `rank` (most severe first), `triage` (dedupe then rank). 6 tests. 46 total pass.
 - **Next (needs your decisions):** choose the LLM/model and a per-scan cost budget, then wire the LLM stages — confirm each finding with fresh evidence inside the scope lock, write plain-language fixes, and the prompt-injection defence + test.
+
+### Session 10: 2026-12-21
+- Security fix: ownership verification could be bypassed. The file check used substring matching on any user-supplied `--token`, so a guessable token (e.g. `html`) "verified" any SPA that serves `index.html` with 200 at every path. Now only `make_token()`-shaped tokens are accepted (`verify.is_valid_token`), and the file (one line) or DNS TXT record must equal the token exactly. CLI refuses a malformed token before any request.
+- +5 regression tests (all fail on the old code). 51 pass. Branch `fix/token-verification-bypass`.
+- **Still open from the review:** CLI never passes a DNS resolver (DNS path unused), audit log not wired into the CLI, ZAP/Nuclei bypass rate limit + audit, failed scanners look like clean scans, scope ignores port.

@@ -20,3 +20,9 @@ def test_severity_order_covers_every_severity():
 def test_cli_rejects_malformed_target(capsys):
     assert main(["scan", "http://"]) == 2
     assert "invalid target" in capsys.readouterr().err
+
+
+def test_cli_rejects_malformed_token_before_any_request(capsys):
+    # a guessable token like "html" used to verify any SPA that returns 200 for every path
+    assert main(["scan", "http://example.com", "--token", "html"]) == 2
+    assert "malformed --token" in capsys.readouterr().err
