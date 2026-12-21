@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .findings import Finding
+from .findings import SEVERITIES, Finding
 from .nuclei import run_nuclei
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target, root_url
@@ -12,7 +12,8 @@ from .store import FindingStore
 from .verify import verify_ownership
 from .zap import run_zap_baseline
 
-_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
+# print most severe first; derived from SEVERITIES so it can't drift out of sync
+_ORDER = {sev: i for i, sev in enumerate(reversed(SEVERITIES))}
 
 
 def _run_scanner(fn, target: str, name: str) -> list[Finding]:
@@ -51,7 +52,11 @@ def main(argv=None) -> int:
     scan.add_argument("--zap", action="store_true", help="also run the ZAP baseline (passive) scan")
     args = parser.parse_args(argv)
 
-    host = ScopeGuard(args.target).host
+    try:
+        host = ScopeGuard(args.target).host
+    except ValueError as exc:
+        print(f"invalid target: {exc}", file=sys.stderr)
+        return 2
 
     verified = False
     if not is_local_target(host):
