@@ -100,12 +100,15 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 
 ### Phase 3: Scanners (week 2-3)
 - [ ] *Learn:* security headers and TLS, then how ZAP and Nuclei work
-- [ ] First built-in check: security headers and SSL/TLS
+- [x] Common finding format (`findings.Finding`) and a scan runner (`runner.run_scan`): verify -> SafeClient -> run checks -> collect findings
+- [x] First built-in check: security headers (`checks.security_headers_check` — CSP, X-Content-Type-Options, Referrer-Policy, HSTS on https, clickjacking, server-version disclosure). *TLS cert/protocol inspection deferred to its own check.*
+- [x] Ownership file-fetch wired (`verify.verify_via_file` / `verify_ownership`), used by the CLI for non-local targets
+- [x] One command: `python -m webscout scan <target>` (scans local; refuses a remote target without a verified `--token`)
 - [ ] Wrap ZAP baseline (passive) scan
 - [ ] Wrap Nuclei with safe templates only (no dos/intrusive/fuzz)
 - [ ] Save all findings in one common format (SQLite)
 
-**Done when:** one command scans Juice Shop and stores all findings.
+**Done when:** one command scans Juice Shop and stores all findings. *(Scans + prints today; SQLite store + ZAP/Nuclei still to come.)*
 
 ### Phase 4: AI agent (week 3-4)
 - [ ] *Learn:* XSS, SQL injection and access control (PortSwigger labs), plus how prompt injection works
@@ -237,3 +240,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - 20 tests pass, incl. the key ones: off-scope URL refused before any request leaves the process; unverified remote target refused; off-site redirect not followed. Live-checked against the Juice Shop lab.
 - Removed a stray copy of the old seller-project PDF that followed the move.
 - **Next:** wire a scan runner that uses SafeClient + the first real check (security headers / TLS), then the ZAP and Nuclei wrappers (Phase 3). Optional: push to GitHub.
+
+### Session 6: 2026-12-21
+- Built the scan runner vertical slice: `findings.Finding` (common format), `checks.security_headers_check` (first real check), `runner.run_scan` (verify -> SafeClient -> checks -> findings), and a CLI `python -m webscout scan <target>`.
+- Wired ownership file verification (`verify.verify_via_file` / `verify_ownership`) with the CLI refusing non-local targets that lack a verified `--token`.
+- 31 tests pass. Ran the command live: Juice Shop returns 2 header findings (missing CSP, missing Referrer-Policy); `example.com` is refused without a token.
+- **Next (finish Phase 3):** SQLite store for findings, then wrap ZAP baseline and Nuclei (safe templates). Optional: push to GitHub.

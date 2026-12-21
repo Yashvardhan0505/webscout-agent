@@ -1,0 +1,38 @@
+"""The scan runner: open a SafeClient, run every check, collect findings.
+
+A remote target must already be verified (SafeClient enforces it); local-dev
+targets are exempt. Every request still goes through scope -> rate limit -> audit.
+"""
+from __future__ import annotations
+
+import httpx
+
+from .audit import AuditLog
+from .checks import security_headers_check
+from .client import SafeClient
+from .findings import Finding
+from .scope import root_url
+
+CHECKS = [security_headers_check]
+
+
+def run_scan(
+    target: str,
+    *,
+    verified: bool = False,
+    rate_per_second: float = 5.0,
+    audit: AuditLog | None = None,
+    transport: httpx.BaseTransport | None = None,
+) -> list[Finding]:
+    root = root_url(target)
+    findings: list[Finding] = []
+    with SafeClient(
+        target,
+        verified=verified,
+        rate_per_second=rate_per_second,
+        audit=audit,
+        transport=transport,
+    ) as client:
+        for check in CHECKS:
+            findings.extend(check(client, root))
+    return findings

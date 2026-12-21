@@ -50,3 +50,11 @@ class ScopeGuard:
         """Raise ScopeError if the URL is outside scope."""
         if not self.in_scope(url):
             raise ScopeError(f"{url!r} is outside the allowed scope ({self.host})")
+
+
+def root_url(target: str) -> str:
+    """The scheme://host[:port]/ root of a target, defaulting to http."""
+    if "://" not in target:
+        target = "http://" + target
+    parts = urlsplit(target)
+    return f"{parts.scheme}://{parts.netloc}/"
