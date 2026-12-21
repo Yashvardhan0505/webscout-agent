@@ -1,5 +1,6 @@
 """WebScout Agent: scan websites you own, confirm findings, propose reviewed fixes."""
 
+from .agent import dedupe, rank, triage
 from .audit import AuditLog
 from .client import SafeClient
 from .errors import ScopeError, VerificationError
@@ -19,6 +20,9 @@ __all__ = [
     "Finding",
     "FindingStore",
     "RateLimiter",
+    "dedupe",
+    "rank",
+    "triage",
     "SafeClient",
     "ScopeError",
     "ScopeGuard",
