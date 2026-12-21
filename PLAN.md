@@ -24,6 +24,17 @@ An AI agent that checks **websites you own** for security problems, **confirms e
 
 This table is the centrepiece of the README.
 
+### Direction (proposed 2026-12-21): autonomous agent, safety enforced in code
+
+Grow WebScout into a small autonomous scanning agent in the spirit of Decepticon (PurpleAILAB, Apache-2.0), **adapted and narrowed** for this project:
+- **Web apps only.** No C2, privilege escalation or lateral movement. "Safety enforced in code" stays the selling point.
+- **Rules of Engagement as code:** a `roe.yaml` (target, ports, allowed checks, rate, cost budget) loaded by ScopeGuard/SafeClient so the rules are *enforced*, not just written; a plan step drafts the RoE for you to approve before any scan.
+- **Three specialist agents** (not Decepticon's 16): recon (crawl/list endpoints), confirm (one harmless test per finding, keep the evidence), report/fix (plain-language + PR).
+- **Tools = hands:** the agent's only network access is `SafeClient`, so a prompt-injected agent still cannot leave scope.
+- **Loop:** a hand-written tool-use loop (no LangGraph) with a per-scan token/cost budget and a planted-instruction injection test.
+- **Benchmark:** run the XBOW validation benchmarks locally (104 web challenges in Docker) for the Phase 5 numbers.
+- **Order:** close the safety gaps in section 2c *first* — the agent is only as safe as the gate it runs through.
+
 ## 2. Ground rules (never broken)
 
 1. **Only scan sites we own or have written permission to test.** Practice only on local labs (OWASP Juice Shop, DVWA) and PortSwigger Web Security Academy.
@@ -44,6 +55,14 @@ Before trusting any scan result, confirm:
 5. **Load was safe** — rate limit on; watch for the target throwing many 5xx errors (sign we are hitting it too hard).
 
 Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); they are now pre-flight checks so we don't lose time to them again, and they become built-in features of the agent.
+
+## 2c. Safety gaps to close first (repo review 2026-12-21)
+- [x] Ownership check bypass: `token in resp.text` verified any 200 page. **Fixed** (exact well-formed token, exact line/record match; commit 5124763).
+- [ ] DNS verification never used: the CLI passes no resolver to `verify_ownership`. Fix: pass `dns.resolver`.
+- [ ] Audit log not connected: `run_scan` gets `audit=None` and the CLI creates no `AuditLog`. Fix: `--audit` path (default under `scans/`).
+- [ ] ZAP/Nuclei skip SafeClient: no rate limit, no audit, no Nuclei `-rl`. Fix: pass `--rate` through; write one audit line per tool run.
+- [ ] A failed scanner looks like a clean scan (`_run_scanner` returns `[]`; lab lesson #3). Fix: store each source's status in the DB and print it.
+- [ ] Smaller: ScopeGuard ignores the port; ZAP parser keeps only `instances[0]`; CI is 3.12-only with no ruff; no `webscout token` command.
 
 ## 3. How we work together
 
@@ -185,6 +204,7 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 | 2026-12-20 | Practice apps bound to 127.0.0.1 only | Deliberately vulnerable apps must not be reachable from the network |
 | 2026-12-21 | Scanners run on an internal `lab` Docker network with no internet | Scope lock at network level: the scanner physically can't reach anything but the lab apps |
 | 2026-12-21 | Use the official DVWA image (ghcr.io/digininja/dvwa) with a separate database | The older single-container image is unmaintained |
+| 2026-12-21 | Direction: grow into a 3-agent autonomous scanner, Decepticon-style but web-only, with Rules of Engagement enforced in code (`roe.yaml`) | Stronger portfolio story (autonomous agent + safety-in-code); narrowed scope keeps it legal and explainable |
 
 ## 7. Open questions
 - What is your security experience level?
@@ -269,3 +289,8 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Security fix: ownership verification could be bypassed. The file check used substring matching on any user-supplied `--token`, so a guessable token (e.g. `html`) "verified" any SPA that serves `index.html` with 200 at every path. Now only `make_token()`-shaped tokens are accepted (`verify.is_valid_token`), and the file (one line) or DNS TXT record must equal the token exactly. CLI refuses a malformed token before any request.
 - +5 regression tests (all fail on the old code). 51 pass. Branch `fix/token-verification-bypass`.
 - **Still open from the review:** CLI never passes a DNS resolver (DNS path unused), audit log not wired into the CLI, ZAP/Nuclei bypass rate limit + audit, failed scanners look like clean scans, scope ignores port.
+
+### Session 11: 2026-12-21
+- Merged the token-verification-bypass fix to main (fast-forward, pushed): ownership now needs an exact, well-formed token on its own line / TXT record, not a substring. 51 tests pass. Branch deleted.
+- Recorded the new direction (Decepticon-style 3-agent scanner, safety enforced via `roe.yaml`) in section 1 and the decision log, and the repo-review safety gaps as section 2c.
+- **Next:** close section 2c gaps (DNS resolver, audit wiring, scanners through the rate/audit path, scanner status in the DB), then `roe.yaml` + the agent loop. The agent loop still needs: model choice + per-scan cost budget.
