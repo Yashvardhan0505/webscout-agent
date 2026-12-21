@@ -54,3 +54,25 @@ def test_scan_reports_unreachable_target(monkeypatch, capsys):
     monkeypatch.setattr(cli, "run_scan", _boom)
     assert cli.main(["scan", "http://127.0.0.1:3000"]) == 3
     assert "could not reach" in capsys.readouterr().err
+
+
+def test_roe_rejects_scanner_not_in_checks(tmp_path, capsys):
+    roe = tmp_path / "roe.yaml"
+    roe.write_text(
+        "target: http://127.0.0.1:3000\nchecks: [security-headers]\n", encoding="utf-8"
+    )
+    # --nuclei requested but the roe does not allow it -> refuse before scanning
+    assert main(["scan", "--roe", str(roe), "--nuclei"]) == 2
+    assert "not in the roe allowed checks" in capsys.readouterr().err
+
+
+def test_roe_rejects_mismatched_positional_target(tmp_path, capsys):
+    roe = tmp_path / "roe.yaml"
+    roe.write_text("target: http://127.0.0.1:3000\n", encoding="utf-8")
+    assert main(["scan", "http://evil.com", "--roe", str(roe)]) == 2
+    assert "does not match the roe" in capsys.readouterr().err
+
+
+def test_scan_needs_target_or_roe(capsys):
+    assert main(["scan"]) == 2
+    assert "give a target" in capsys.readouterr().err

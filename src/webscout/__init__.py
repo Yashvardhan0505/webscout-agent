@@ -7,6 +7,7 @@ from .errors import ScopeError, VerificationError
 from .findings import Finding
 from .nuclei import parse_nuclei_jsonl, run_nuclei
 from .ratelimit import RateLimiter
+from .roe import RoE, load_roe
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target
 from .store import FindingStore
@@ -20,6 +21,8 @@ __all__ = [
     "Finding",
     "FindingStore",
     "RateLimiter",
+    "RoE",
+    "load_roe",
     "dedupe",
     "rank",
     "triage",

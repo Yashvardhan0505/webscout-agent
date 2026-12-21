@@ -22,6 +22,7 @@ def run_scan(
     verified: bool = False,
     rate_per_second: float = 5.0,
     audit: AuditLog | None = None,
+    allowed_ports=(),
     transport: httpx.BaseTransport | None = None,
 ) -> list[Finding]:
     root = root_url(target)
@@ -31,6 +32,7 @@ def run_scan(
         verified=verified,
         rate_per_second=rate_per_second,
         audit=audit,
+        allowed_ports=allowed_ports,
         transport=transport,
     ) as client:
         for check in CHECKS:

@@ -27,10 +27,11 @@ class SafeClient:
         verified: bool = False,
         rate_per_second: float = 5.0,
         audit: AuditLog | None = None,
+        allowed_ports=(),
         transport: httpx.BaseTransport | None = None,
         timeout: float = 10.0,
     ) -> None:
-        self.scope = ScopeGuard(target)
+        self.scope = ScopeGuard(target, allowed_ports=allowed_ports)
         if not (verified or self.scope.is_local):
             raise VerificationError(
                 f"{self.scope.host} is not verified as owned; "

@@ -42,3 +42,21 @@ def test_local_target_detection():
         assert not is_local_target(host), host
     assert ScopeGuard("http://127.0.0.1:3000").is_local
     assert not ScopeGuard("http://example.com").is_local
+
+
+def test_allowed_ports_restrict_scope():
+    g = ScopeGuard("http://example.com:8080", allowed_ports=(8080,))
+    assert g.in_scope("http://example.com:8080/a")
+    assert not g.in_scope("http://example.com:9090/a")  # wrong port
+    assert not g.in_scope("http://example.com/a")  # default port 80 not allowed
+
+
+def test_empty_allowed_ports_means_any():
+    g = ScopeGuard("http://example.com", allowed_ports=())
+    assert g.in_scope("http://example.com:8080/a")
+    assert g.in_scope("http://example.com/a")
+
+
+def test_https_default_port_matches_443():
+    g = ScopeGuard("https://example.com", allowed_ports=(443,))
+    assert g.in_scope("https://example.com/a")  # implicit 443

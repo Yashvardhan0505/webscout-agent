@@ -64,7 +64,8 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - [x] A failed scanner no longer looks clean: `_run_scanner` returns an `ok`/`error:` status per source, printed and stored in a new `sources` table.
 - [x] Added `webscout token` command (prints a fresh ownership token).
 - [x] Clean error when the target is unreachable (sanity check #1) instead of a raw `httpx` traceback (exit 3).
-- [ ] Still open (defer to `roe.yaml`/CI work): ScopeGuard ignores the port; ZAP parser keeps only `instances[0]`; CI is 3.12-only with no ruff.
+- [x] ScopeGuard now enforces ports via RoE `allowed_ports`.
+- [ ] Still open: ZAP parser keeps only `instances[0]`; CI is 3.12-only with no ruff.
 
 ## 3. How we work together
 
@@ -302,3 +303,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Added `webscout token`, and a clean "could not reach" error (exit 3) when the target is down instead of a traceback.
 - 56 tests pass. Still open (small, deferred to roe.yaml/CI work): ScopeGuard port, ZAP `instances[0]`, CI matrix + ruff.
 - **Next:** `roe.yaml` (Rules of Engagement enforced by ScopeGuard/SafeClient), then the 3-agent loop. Agent loop still needs: model choice + per-scan cost budget.
+
+### Session 13: 2026-12-21
+- Built Rules of Engagement as code: `roe.py` (`RoE` + `load_roe`, PyYAML) and `roe.example.yaml`. A `webscout scan --roe roe.yaml` takes target, rate, allowed ports, allowed checks and per-scan budget from the file.
+- Enforcement (not just config): ScopeGuard/SafeClient/run_scan honour `allowed_ports` (closes the port gap); the CLI refuses a positional target that mismatches the RoE, refuses a port outside `allowed_ports`, and refuses a requested scanner not in `checks`. `max_cost_usd` is stored for the agent stage.
+- 66 tests pass. Live: `scan --roe roe.example.yaml` loads the RoE, enforces the port, and fails cleanly when the target is down.
+- **Next:** draft-RoE plan step + the 3-agent loop (recon / confirm-with-evidence / report+fix). Still needs: model choice + per-scan cost budget. Remaining small items: ZAP `instances[0]`, CI matrix + ruff.

@@ -6,10 +6,12 @@ import sys
 
 import dns.resolver
 import httpx
+import yaml
 
 from .audit import AuditLog
 from .findings import SEVERITIES, Finding
 from .nuclei import run_nuclei
+from .roe import load_roe
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target, root_url
 from .store import FindingStore
@@ -46,11 +48,41 @@ def _print(findings: list[Finding], host: str) -> None:
 
 
 def _scan(args) -> int:
+    if args.roe:
+        try:
+            roe = load_roe(args.roe)
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            print(f"roe error: {exc}", file=sys.stderr)
+            return 2
+        target, rate = roe.target, roe.rate_per_second
+        allowed_ports, allowed_checks = roe.allowed_ports, set(roe.checks)
+        if args.target and ScopeGuard(args.target).host != ScopeGuard(target).host:
+            print("target does not match the roe; refusing", file=sys.stderr)
+            return 2
+    else:
+        if not args.target:
+            print("give a target, or --roe <file>", file=sys.stderr)
+            return 2
+        target, rate = args.target, args.rate
+        allowed_ports, allowed_checks = (), {"security-headers", "nuclei", "zap"}
+
     try:
-        host = ScopeGuard(args.target).host
+        guard = ScopeGuard(target, allowed_ports=allowed_ports)
     except ValueError as exc:
         print(f"invalid target: {exc}", file=sys.stderr)
         return 2
+    host = guard.host
+
+    if allowed_ports and not guard.in_scope(root_url(target)):
+        print(
+            f"{target}'s port is not in the roe allowed_ports {list(allowed_ports)}; refusing",
+            file=sys.stderr,
+        )
+        return 2
+    for name, requested in (("nuclei", args.nuclei), ("zap", args.zap)):
+        if requested and name not in allowed_checks:
+            print(f"{name} is not in the roe allowed checks; refusing", file=sys.stderr)
+            return 2
 
     verified = False
     if not is_local_target(host):
@@ -64,7 +96,7 @@ def _scan(args) -> int:
         if not is_valid_token(args.token):
             print("malformed --token: generate one with `webscout token`", file=sys.stderr)
             return 2
-        if not verify_ownership(args.target, args.token, resolver=dns.resolver):
+        if not verify_ownership(target, args.token, resolver=dns.resolver):
             print(f"ownership of {host} could not be verified", file=sys.stderr)
             return 2
         verified = True
@@ -72,17 +104,18 @@ def _scan(args) -> int:
     audit = AuditLog(args.audit)
     try:
         findings = run_scan(
-            args.target, verified=verified, rate_per_second=args.rate, audit=audit
+            target, verified=verified, rate_per_second=rate, audit=audit,
+            allowed_ports=allowed_ports,
         )
     except httpx.HTTPError as exc:  # target down/unreachable: report, don't crash
         print(f"could not reach {host}: {exc}", file=sys.stderr)
         return 3
     sources = {"security-headers": "ok"}
 
-    scan_url = root_url(args.target)
+    scan_url = root_url(target)
     if args.nuclei:
         found, sources["nuclei"] = _run_scanner(
-            run_nuclei, scan_url, "nuclei", audit=audit, rate_per_second=args.rate
+            run_nuclei, scan_url, "nuclei", audit=audit, rate_per_second=rate
         )
         findings += found
     if args.zap:
@@ -115,7 +148,10 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     scan = sub.add_parser("scan", help="scan a target you own")
-    scan.add_argument("target", help="e.g. http://127.0.0.1:3000 or https://example.com")
+    scan.add_argument(
+        "target", nargs="?", help="e.g. http://127.0.0.1:3000 (omit if --roe sets it)"
+    )
+    scan.add_argument("--roe", help="Rules of Engagement YAML (sets target/ports/rate/checks)")
     scan.add_argument("--token", help="ownership token (required for non-local targets)")
     scan.add_argument("--rate", type=float, default=5.0, help="max requests per second")
     scan.add_argument("--db", help="save findings to this SQLite file")

@@ -31,7 +31,7 @@ def _host_of(url: str) -> str:
 class ScopeGuard:
     """Decides whether a URL is inside the verified target's scope."""
 
-    def __init__(self, target: str) -> None:
+    def __init__(self, target: str, *, allowed_ports=()) -> None:
         if "://" not in target:
             target = "http://" + target
         host = _host_of(target)
@@ -39,12 +39,19 @@ class ScopeGuard:
             raise ValueError(f"target has no host: {target!r}")
         self.host = host
         self.is_local = is_local_target(host)
+        self.allowed_ports = tuple(allowed_ports)  # empty = any port
 
     def in_scope(self, url: str) -> bool:
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https"):
             return False
-        return _host_of(url) == self.host
+        if _host_of(url) != self.host:
+            return False
+        if self.allowed_ports:
+            port = parts.port or (443 if parts.scheme == "https" else 80)
+            if port not in self.allowed_ports:
+                return False
+        return True
 
     def check(self, url: str) -> None:
         """Raise ScopeError if the URL is outside scope."""
