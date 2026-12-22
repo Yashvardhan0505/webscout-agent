@@ -1,6 +1,6 @@
 [project]
 name = "webscout-agent"
-version = "0.1.2"
+version = "0.1.3"
 description = "AI agent that scans websites you own for security issues and proposes reviewed fixes"
 readme = "README.md"
 requires-python = ">=3.11"

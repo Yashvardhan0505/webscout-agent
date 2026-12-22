@@ -4,6 +4,28 @@ All notable changes to WebScout Agent are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-23
+
+### Added
+
+- **Windows app**: `WebScout-Setup.exe` installs WebScout with everything it needs, no
+  Python required. It opens in its own window and stops when you close it.
+- WebScout has its own icon.
+
+### Changed
+
+- **New web app look**: a dark glass workspace, inspired by Decepticon's, with the
+  scan plan and activity updating live beside the findings.
+- The app now needs Streamlit 1.50 or newer.
+
+### Fixed
+
+- The web app said "No issues were confirmed" when checks had failed to run, for
+  example because the site was down. It now says the scan is incomplete.
+- Findings from one site stayed on screen after you typed another target.
+- `webscout serve` accepted connections from the whole network. It now listens on
+  this computer only, and no longer asks for an email on first run.
+
 ## [0.1.2] - 2026-12-22
 
 ### Added

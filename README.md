@@ -80,6 +80,12 @@ What it does not confirm mostly goes on a check-by-hand list. In two rounds on e
 
 See [SECURITY.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/SECURITY.md) for responsible use.
 
+## Windows app
+
+**[Download WebScout-Setup.exe](https://github.com/Yashvardhan0505/webscout-agent/releases/latest/download/WebScout-Setup.exe)** (74 MB, Windows 10 or 11, 64-bit). It includes everything it needs, so you don't have to install Python. Run it, then open **WebScout** from the Start menu.
+
+The file isn't signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**. It installs for your account only, needs Microsoft Edge or Google Chrome, and uninstalls from Windows Settings like any other app.
+
 ## Quick start
 
 Try it against a practice site first — the fastest way to see it work:

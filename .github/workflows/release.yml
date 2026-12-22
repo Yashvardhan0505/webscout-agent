@@ -11,7 +11,31 @@ on:
     tags: ["v*"]
 
 jobs:
+  # first, so a broken installer stops the release before anything is published
+  installer:
+    runs-on: windows-latest   # has Inno Setup 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python installer/build.py
+      - name: Install it and check that it loads
+        run: |
+          $setup = Start-Process build\windows\WebScout-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed: $($setup.ExitCode)" }
+          & "$env:LOCALAPPDATA\Programs\WebScout\python\python.exe" -c "import webscout.desktop, streamlit.web.cli"
+          if ($LASTEXITCODE) { throw "The installed app does not load" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: build/windows/WebScout-Setup.exe
+          if-no-files-found: error
+
   publish:
+    needs: installer
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -24,9 +48,14 @@ jobs:
           python-version: "3.12"
       - run: pip install build
       - run: python -m build
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: installer-out   # not dist/, which all goes to PyPI
       - uses: pypa/gh-action-pypi-publish@release/v1
       - name: GitHub Release
         run: gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz
+          installer-out/WebScout-Setup.exe
           --title "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
