@@ -78,3 +78,12 @@ def test_engagement_runs_sqli_only_when_asked():
         return any(f.check == "sqli" for f in e.findings)
 
     assert found(True) and not found(False)
+
+
+def test_a_page_that_only_mentions_sql_errors_is_not_reported():
+    def handler(request):  # any unknown value falls back to a help page about SQL errors
+        known = request.url.params.get("id", "1") == "1"
+        return httpx.Response(200, html=FORM + ("ok" if known else "How to fix SQL syntax errors"))
+
+    client = _client(handler)
+    assert sqli_check(client, [_page(client)]) == []

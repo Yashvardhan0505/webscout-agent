@@ -1,39 +1,78 @@
 # WebScout Agent
 
-An AI agent that checks **websites you own** for security problems, confirms each finding with evidence, explains the fix in plain language, and proposes the fix as a reviewable change you approve.
+WebScout checks **websites you own** for security problems from your terminal. It tests safely, shows the evidence for each finding, and writes fixes for you to review. The AI can run free on your own PC, and the rules that keep it safe are in code, not in a prompt.
 
-> **Status:** early development. This is a portfolio project.
+> A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
 
-## What makes it different: "Proof, not guesses"
+```mermaid
+flowchart LR
+    A[Prove you own the site] --> B[Approve the plan]
+    B --> C[Log in and map pages]
+    C --> D[Test headers, XSS and SQL injection, plus ZAP if wanted]
+    D --> E{Can code settle it?}
+    E -- yes --> G[Report with evidence]
+    E -- no --> F[AI re-checks the page]
+    F --> G
+    G --> H[Header fixes you review]
+```
 
-Ordinary scanners raise many false alarms and miss issues that need a follow-up step. WebScout runs proven open-source scanners (OWASP ZAP, Nuclei) plus its own checks, then an AI agent **re-tests each finding safely and attaches evidence**, so it reports confirmed issues, not guesses, with the exact fix for the site's stack.
+## Demo
 
-## Safety first
+A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 49 seconds with a local model (`qwen3:8b`). Some lines are left out, and long ones are shortened with `...`.
 
-This is a defensive tool. It only runs against targets you own or have written permission to test.
+```text
+webscout> /run
+[x] logged in, landed on http://127.0.0.1:4280/index.php
+[x] 28 page(s) found, 2 risky link(s) skipped, stopped at the 30-request limit ...
+[x] 139 finding(s) on 28 page(s)
+[x] 1 reflected-XSS finding(s)
+[x] 1 SQL-injection finding(s)
+[>] Confirm [high] Reflected cross-site scripting (XSS) at .../vulnerabilities/xss_r/?name=wscabdddc0%3Cx%3E
+[x] INCONCLUSIVE: the model saw only the start of the page. It said: FALSE ALARM ...
+[>] Confirm [high] SQL injection (error-based) at .../vulnerabilities/sqli/?id=1%27&Submit=Submit
+[x] CONFIRMED SQL injection via error-based response showing syntax error near injected quote. ...
+[>] Confirm [medium] Missing Content-Security-Policy at http://127.0.0.1:4280/ (and 26 more page(s))
+[x] CONFIRMED (checked in code): a fresh response has this problem. ...
+```
 
-- **Ownership check** before any scan (DNS record or a file on the site).
-- **Scope lock:** every request is restricted to the verified target; off-site redirects are blocked.
-- **Safe checks only:** no denial-of-service, no destructive tests.
-- **Rate limiting** so a target is never overwhelmed.
-- **Audit log** of every request.
-- **Website content is treated as data, never as instructions** (prompt-injection defence).
+Look at the XSS result. The bug is real: WebScout's own test got its marker back unescaped, and the report shows it. The AI still called it a false alarm, so a rule in code overruled it, because the AI had not seen the whole page.
+
+## Does the AI help?
+
+The AI judged 23 findings from a real ZAP scan of DVWA. Each was labelled real or false from its page before the AI saw it. Another 16 test pages were written for this project, so the result does not rest on one site.
+
+| | Findings | ZAP reports | WebScout + `qwen3:8b` confirms |
+|---|---|---|---|
+| DVWA | 15 real, 8 false | all 23 | 12 real, 0 to 1 false |
+| New test pages | 8 real, 8 false | all 16 (by design) | 5 real, 2 false |
+
+What it does not confirm mostly goes on a check-by-hand list. In two rounds on each set, it wrongly dismissed one real issue once. So the AI sorts findings well enough to save time, but it does not replace a person. These are small tests of one 8B model, scored by applying the final rules to saved answers. [Method, raw answers and failed attempts](lab/dvwa/ai-judgement/NOTES.md).
+
+## What I learned
+
+- **Code beats the AI where code can decide.** Missing headers are now checked in code: 8 of 8 right every time, where the model got 7.
+- **Two of my improvements failed.** I set a pass mark before each test. Showing the AI more of the page found more real issues, but it missed the mark both times, so I took it out.
+- **Ollama can hide lost text.** When a page is too big for the model's memory, it drops part of it and answers anyway. WebScout now refuses to trust that answer.
+- **My own scanner cried wolf.** While recording this demo, it reported SQL injection on a help page that only mentions database errors. It now tries a harmless control value before reporting anything.
+
+## Safety
+
+- **Ownership check** before any scan (DNS record or a file on the site); local targets are exempt.
+- **Scope lock:** requests only go to the approved site; off-site redirects are blocked.
+- **Safe checks only:** no denial-of-service, no destructive tests, and a request rate limit.
+- **Audit log** of requests.
+- **Website content is data, never instructions** (prompt-injection defence): the AI can only fetch pages the scan already found.
 
 See [SECURITY.md](SECURITY.md) for responsible use.
 
-## How it works
+## Quick start
 
+```bash
+pip install -e .
+python -m webscout engage http://127.0.0.1:3000 --ollama qwen3:8b
 ```
-verify ownership -> scope guard -> scanners (ZAP, Nuclei, own checks)
-                                -> AI agent: dedupe, re-test with evidence, rank, explain
-                                -> report + fix proposed as a pull request you approve
-```
 
-## Pre-flight checks on every scan
-
-Learned from building the test lab, every scan is verified before its results are trusted:
-1. target is up, 2. authenticated if it should be, 3. the scan actually completed,
-4. the output was written, 5. the load stayed safe.
+Leave out `--ollama` to run without AI.
 
 ## The app
 
@@ -61,7 +100,7 @@ On DVWA it finds the reflected-XSS bug at the "low" security level and reports n
 
 Reflected XSS runs under `engage` when `xss` is in the RoE `checks` list (it is by default).
 
-It also tests those inputs for **SQL injection**, safely: a single quote that triggers a database error, or a `'1'='1'` / `'1'='2'` pair where the true condition reproduces the page and the false one changes it. No `UNION`, stacked queries, time delays or data-changing payloads. On DVWA it flags the SQL-injection page at "low" and stays silent at "impossible". Both active checks run under `engage` when `xss`/`sqli` are in the RoE `checks` (they are by default).
+It also tests those inputs for **SQL injection**, safely: a single quote that triggers a database error which a harmless value does not, or a `'1'='1'` / `'1'='2'` pair where the true condition reproduces the page and the false one changes it. No `UNION`, stacked queries, time delays or data-changing payloads. On DVWA it flags the SQL-injection page at "low". At "impossible" it reports nothing, but that level needs a one-time token the probe does not renew, so this does not show the page is safe. Both active checks run under `engage` when `xss`/`sqli` are in the RoE `checks` (they are by default).
 
 ## Fix proposals
 
@@ -83,7 +122,7 @@ python -m webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges ea
 python -m webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a model on your own PC
 ```
 
-`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 easy findings right with thinking and 3 of 10 without. On 23 harder ones from a real ZAP scan (15 real, 8 false), it confirmed 12 of the real ones and at most 1 false one in each of two rounds. The model sees only the start of a page, so on longer pages WebScout reports "inconclusive" instead of "false alarm": treat the AI as a way to sort findings into confirmed and check-by-hand ([results](lab/dvwa/ai-judgement/NOTES.md)). It fits an 8 GB graphics card. `--live` and `--ollama` work with both `scan` and `engage`.
+`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 easy findings right with thinking and 3 of 10 without. It sees only the start of a page, so on longer pages WebScout reports "inconclusive" instead of "false alarm". It fits an 8 GB graphics card. `--live` and `--ollama` work with both `scan` and `engage`.
 
 `--live` costs money and sends the findings and fetched page text to the Claude API. Put `ANTHROPIC_API_KEY=...` in a local `.env` (gitignored). `max_cost_usd` in the RoE file stops the scan (default $0.50).
 
@@ -95,7 +134,7 @@ From the app, save a self-contained HTML report (prints to PDF):
 webscout> /report report.html
 ```
 
-It lists every confirmed issue with its evidence and fix, most severe first, and says plainly when a run was incomplete. All page and model text is HTML-escaped, so a report about an XSS bug can't run that script when you open it.
+It lists every issue with its verdict, evidence and fix, most severe first, and says plainly when a run was incomplete. All page and model text is HTML-escaped, so a report about an XSS bug can't run that script when you open it.
 
 ## Development
 

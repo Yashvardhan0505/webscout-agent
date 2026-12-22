@@ -2,7 +2,7 @@
 
 Two signals, neither of which changes data:
   - error-based: a single quote makes an injectable query fail, so a database
-    error appears that a benign value did not produce;
+    error appears that neither the normal value nor another harmless one produced;
   - boolean-based: `... AND '1'='1'` reproduces the normal page while
     `... AND '1'='2'` changes it, which only happens if the input reaches a query.
 Every probe is a SELECT-shaped read; no UNION, stacked query, time delay or
@@ -34,7 +34,7 @@ def sqli_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
     sent = 0
     for page_url, response in pages:
         for where, action, fields, param in _targets(page_url, response.text):
-            if sent + 2 > max_requests:  # need at least the error pair
+            if sent + 3 > max_requests:  # need at least the error pair and its control
                 return findings
             key = (action, param)
             if key in seen:
@@ -50,9 +50,12 @@ def sqli_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
             try:
                 base = probe(base_val)
                 quote = probe(base_val + "'")
+                error = _ERROR.search(quote)
+                # any unknown value may lead to a page that merely mentions SQL errors
+                if error and _ERROR.search(probe(base_val + "x")):
+                    error = None
             except Exception:  # off-scope/risky/unreachable: skip this input
                 continue
-            error = _ERROR.search(quote)
             if error and not _ERROR.search(base):
                 findings.append(Finding(
                     "sqli", "high", "SQL injection (error-based)",

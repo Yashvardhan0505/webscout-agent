@@ -440,3 +440,11 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Found and fixed on the way: Ollama silently drops text that does not fit in the model's memory. That is now "inconclusive".
 - 159 tests pass.
 - **Next:** the README showcase (Phase 7). No more tuning on these 39 findings: a bigger gain needs a stronger model and fresh findings.
+
+### Session 29: 2026-12-22
+- Phase 7: rewrote the top of the README as a one-minute showcase: diagram, a real DVWA run, results, lessons.
+- Recording the demo exposed a bug: the SQL-injection check reported 3 DVWA help pages that only mention database errors. It now also sends a harmless control value.
+- Correction to earlier sessions: SQL injection "stays silent at impossible" proved nothing, because the probe's one-time token had expired and the query was never reached. For XSS the claim holds: the probe reached the page and came back escaped.
+- The AI does not confirm the XSS bug that WebScout's own probe proves, because the proof is past the part of the page it sees.
+- 160 tests pass.
+- **Next:** let code confirm what its own probes have already proven.
