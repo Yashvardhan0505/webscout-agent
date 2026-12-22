@@ -55,3 +55,19 @@ def test_loopback_target_is_reachable_from_the_container(monkeypatch, tmp_path):
     [finding] = run_zap_baseline("http://127.0.0.1:3000/app/", workdir=str(tmp_path))
     assert "http://host.docker.internal:3000/app/" in commands[0]
     assert finding.url == "http://127.0.0.1:3000/app/"  # in scope for the confirm step
+
+
+def test_an_issue_both_zap_and_webscout_report_is_listed_once():
+    import httpx
+
+    from webscout.agent import triage
+    from webscout.checks import _DECIDABLE, evaluate_headers
+    from webscout.zap import _SAME_AS
+
+    assert set(_SAME_AS.values()) <= _DECIDABLE
+    alert = {"alert": "Content Security Policy (CSP) Header Not Set", "riskcode": "2",
+             "instances": [{"uri": "http://x/"}]}
+    response = httpx.Response(200, request=httpx.Request("GET", "http://x/"))
+    both = evaluate_headers(response, "http://x/") + parse_zap_json({"site": [{"alerts": [alert]}]})
+    csp = [f for f in triage(both) if "Content-Security-Policy" in f.title]
+    assert [f.check for f in csp] == ["security-headers+zap"]

@@ -36,13 +36,16 @@ def investigate(
     allowed: set[str] | None = None,
 ) -> list[Assessment]:
     """Triage, settle header findings and WebScout's own proofs in code, then let
-    the brain confirm the rest using the scope-locked fetch tool. A finding that can't be settled in
+    the brain confirm the rest (but not information notes) using the scope-locked fetch tool. A finding that can't be settled in
     max_steps is marked inconclusive; the cost ceiling (BudgetExceeded) stops the whole scan."""
     assessments: list[Assessment] = []
     for f in triage(findings):
         verdict = header_verdict(client, f) or proof_verdict(client, f)
         if verdict is not None:
             assessments.append(Assessment(f, verdict))
+            continue
+        if f.severity == "info":
+            assessments.append(Assessment(f, "NOTE: for information only, so it was not judged."))
             continue
         fetch, lengths = fetch_tool(client, allowed, f.url), []
 

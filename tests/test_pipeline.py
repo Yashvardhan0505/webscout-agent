@@ -57,10 +57,14 @@ def test_format_report():
     assert "XSS" in report and "CONFIRMED" in report
 
 
-@pytest.mark.parametrize("title", [
-    "Missing Content-Security-Policy", "Content Security Policy (CSP) Header Not Set",
+@pytest.mark.parametrize("title, header, good, bad", [
+    ("Missing Content-Security-Policy", "content-security-policy", "default-src 'self'", None),
+    ("Cross-Origin-Opener-Policy Header Missing or Invalid",
+     "cross-origin-opener-policy", 'same-origin; report-to="x"', "sameorigin"),
+    ("Cross-Origin-Embedder-Policy Header Missing or Invalid",
+     "cross-origin-embedder-policy", "require-corp", "strict-origin-when-cross-origin"),
 ])
-def test_header_findings_are_settled_in_code_without_the_brain(title):
+def test_header_findings_are_settled_in_code_without_the_brain(title, header, good, bad):
     def verdict(headers):
         site = httpx.MockTransport(lambda r: httpx.Response(200, headers=headers, text="x"))
         brain = MockLLM([], cost_per_step=1)
@@ -70,8 +74,16 @@ def test_header_findings_are_settled_in_code_without_the_brain(title):
         assert brain.cost_usd == 0
         return out
 
-    assert verdict({}).startswith("CONFIRMED")
-    assert verdict({"content-security-policy": "default-src 'self'"}).startswith("FALSE ALARM")
+    assert verdict({header: bad} if bad else {}).startswith("CONFIRMED")
+    assert verdict({header: good}).startswith("FALSE ALARM")
+
+
+def test_information_notes_are_kept_but_never_sent_to_the_brain():
+    brain = MockLLM([Done("CONFIRMED")], cost_per_step=1)
+    note = Finding("zap", "info", "Modern Web Application", "http://127.0.0.1:3000/")
+    with _client() as c:
+        out = investigate([note], c, brain)
+    assert out[0].verdict.startswith("NOTE") and brain.cost_usd == 0
 
 
 def test_every_renamed_header_finding_is_one_the_code_can_report():

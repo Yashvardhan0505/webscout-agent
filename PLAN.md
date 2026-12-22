@@ -449,4 +449,10 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Fixed that: when an XSS or SQL-injection proof comes back in a fresh response, code confirms it. The AI now only judges what code cannot, mostly ZAP and Nuclei findings. The earlier AI measurements are ZAP-style findings, so they are unchanged.
 - Demo recorded again: 19 seconds, 7 issues, all settled in code.
 - 163 tests pass.
-- **Next:** a demo with ZAP findings, where the AI does have work to do.
+- Ran `engage --zap --ollama qwen3:8b` on Juice Shop (451 s; report in `lab/baseline/webscout-juice-shop.md`). Rule set before any verdict: it goes in the README only if the AI judges at least two findings and gets them right. **It did not.** Of 10 issues, code settled 3. All 7 left to the AI were true as reported: it confirmed 3 (one for a wrong reason), wrongly dismissed 1 and could not settle 3.
+- Found: the AI's fix advice can be wrong. It suggested `Cross-Origin-Opener-Policy: sameorigin` (valid: `same-origin`) and gave Cross-Origin-Embedder-Policy a Referrer-Policy value.
+- Found: ZAP's info notes ("Modern Web Application", caching) are not security problems, and asking the AI to confirm them only adds noise. The missing CSP was also listed twice, under ZAP's name and WebScout's.
+- Fixed all three: information notes are listed but not judged, ZAP's names for five header problems become WebScout's names (so they merge, and `fix` can use them), and the two Cross-Origin headers are checked in code with valid advice.
+- Juice Shop again (`webscout-juice-shop-after.md`): 9 issues instead of 10, 4 settled in code, 3 notes, 2 left to the AI instead of 7. It got one right and could not settle the other. The 39 earlier findings score the same.
+- 166 tests pass.
+- **Next:** WebScout only finds 1 page on Juice Shop, because it cannot read pages built by JavaScript.

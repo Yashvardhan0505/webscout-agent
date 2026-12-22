@@ -111,32 +111,47 @@ def evaluate_headers(response: httpx.Response, url: str) -> list[Finding]:
     return findings
 
 
-# ZAP's names for problems evaluate_headers can also decide
-_SAME_AS = {
-    "content security policy (csp) header not set": "Missing Content-Security-Policy",
-    "x-content-type-options header missing": "Missing X-Content-Type-Options: nosniff",
-    "missing anti-clickjacking header": "No clickjacking protection",
-    "strict-transport-security header not set": "Missing Strict-Transport-Security (HSTS)",
-    'server leaks version information via "server" http response header field':
-        "Server version disclosed",
+_DECIDABLE = {title for _, _, title, _, _ in _HEADER_RULES} | {
+    "No clickjacking protection", "Server version disclosed",
 }
-_DECIDABLE = {*_SAME_AS.values(), "Missing Referrer-Policy"}
+
+# only ZAP reports these: (header, values that protect, advice). The model made up values.
+_CROSS_ORIGIN = {
+    "cross-origin-opener-policy header missing or invalid": (
+        "cross-origin-opener-policy",
+        {"same-origin", "same-origin-allow-popups", "noopener-allow-popups"},
+        "Fix: Cross-Origin-Opener-Policy: same-origin "
+        "(same-origin-allow-popups if the site opens login or payment pop-ups).",
+    ),
+    "cross-origin-embedder-policy header missing or invalid": (
+        "cross-origin-embedder-policy",
+        {"require-corp", "credentialless"},
+        "Fix: Cross-Origin-Embedder-Policy: require-corp. Test it first: it blocks files "
+        "from other sites that do not allow it.",
+    ),
+}
 
 
 def header_verdict(client: SafeClient, finding: Finding) -> str | None:
     """Settle a header finding by looking, or None if it is not one. A model can
     see that a header is missing and still pick the wrong label; code cannot."""
-    title = _SAME_AS.get(finding.title.casefold(), finding.title)
-    if title not in _DECIDABLE:
+    cross_origin = _CROSS_ORIGIN.get(finding.title.casefold())
+    if finding.title not in _DECIDABLE and not cross_origin:
         return None
     try:
-        found = evaluate_headers(client.get(finding.url), finding.url)
+        response = client.get(finding.url)
     except (httpx.HTTPError, ScopeError) as exc:
         return f"INCONCLUSIVE: could not fetch the page again ({exc})"
-    match = next((f for f in found if f.title == title), None)
-    if match is None:
+    if cross_origin:
+        header, protects, advice = cross_origin
+        value = response.headers.get(header, "").split(";")[0].strip().lower()
+        detail = None if value in protects else advice
+    else:
+        found = evaluate_headers(response, finding.url)
+        detail = next((f.detail for f in found if f.title == finding.title), None)
+    if detail is None:
         return "FALSE ALARM (checked in code): a fresh response does not have this problem."
-    return f"CONFIRMED (checked in code): a fresh response has this problem. {match.detail}"
+    return f"CONFIRMED (checked in code): a fresh response has this problem. {detail}"
 
 
 def proof_verdict(client: SafeClient, finding: Finding) -> str | None:

@@ -18,6 +18,16 @@ _DOCKER_HOST = "host.docker.internal"
 # ZAP riskcode: 0 info, 1 low, 2 medium, 3 high
 _RISK = {"0": "info", "1": "low", "2": "medium", "3": "high"}
 
+# ZAP's names for problems WebScout's own header check also reports
+_SAME_AS = {
+    "content security policy (csp) header not set": "Missing Content-Security-Policy",
+    "x-content-type-options header missing": "Missing X-Content-Type-Options: nosniff",
+    "missing anti-clickjacking header": "No clickjacking protection",
+    "strict-transport-security header not set": "Missing Strict-Transport-Security (HSTS)",
+    'server leaks version information via "server" http response header field':
+        "Server version disclosed",
+}
+
 
 def parse_zap_json(data) -> list[Finding]:
     """One Finding per alert instance, so every affected URL is kept."""
@@ -29,6 +39,7 @@ def parse_zap_json(data) -> list[Finding]:
         for alert in site.get("alerts", []):
             severity = _RISK.get(str(alert.get("riskcode", "0")), "info")
             title = alert.get("alert") or alert.get("name") or "ZAP alert"
+            title = _SAME_AS.get(title.casefold(), title)
             detail = clean_text(alert.get("solution") or alert.get("desc", ""))
             findings += [
                 Finding(
