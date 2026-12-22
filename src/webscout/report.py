@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from html import escape
 
 from .findings import SEVERITIES
-from .fixes import fix_hint
+from .fixes import fix_config, fix_hint
 
 _COLOR = {"critical": "#7b1fa2", "high": "#d32f2f", "medium": "#f57c00",
           "low": "#fbc02d", "info": "#0277bd"}
@@ -110,6 +110,8 @@ def html_report(engagement) -> str:
         if f.evidence:
             out.append(f"<p>Evidence:</p><pre>{_esc(f.evidence)}</pre>")
         out.append(f'<p class="fix"><strong>Fix:</strong> {_esc(fix_hint(f.title))}</p>')
+        if (cfg := fix_config(f.title)):
+            out.append(f"<pre>{_esc(cfg)}</pre>")
         out.append(f"<p>Checked at <code>{_esc(f.url)}</code></p>")
         others = [u for u in pages if u != f.url]
         if others:

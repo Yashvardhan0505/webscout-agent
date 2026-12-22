@@ -122,3 +122,17 @@ def test_fix_hint_covers_headers_guidance_and_unknown():
     assert "X-Frame-Options" in fix_hint("No clickjacking protection")
     assert "parameterised" in fix_hint("SQL injection (error-based, login)")
     assert fix_hint("Something brand new") == "needs a person to look at it"
+
+
+def test_fix_config_gives_nginx_and_apache_for_headers():
+    from webscout.fixes import fix_config
+    cfg = fix_config("Missing Content-Security-Policy")
+    assert cfg is not None
+    assert 'nginx:   add_header Content-Security-Policy "default-src \'self\'" always;' in cfg
+    assert 'Apache:  Header always set Content-Security-Policy "default-src \'self\'"' in cfg
+
+
+def test_fix_config_is_none_when_the_fix_is_code():
+    from webscout.fixes import fix_config
+    assert fix_config("Reflected cross-site scripting (XSS)") is None
+    assert fix_config("Something brand new") is None

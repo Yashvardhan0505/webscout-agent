@@ -19,7 +19,7 @@ from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
 from .findings import SEVERITIES, Finding
-from .fixes import APPLY, FILENAME, fix_hint, propose_fixes
+from .fixes import APPLY, FILENAME, fix_config, fix_hint, propose_fixes
 from .login import PASSWORD_VARIABLE
 from .nuclei import run_nuclei
 from .ollama import OllamaBrain
@@ -69,6 +69,9 @@ def _print(findings: list[Finding], host: str) -> None:
             if f.detail:
                 print(f"         {f.detail}")
             print(f"         fix: {fix_hint(f.title)}")
+            if (cfg := fix_config(f.title)):
+                for line in cfg.splitlines():
+                    print(f"           {line}")
             previous = heading
         print(f"         at {f.url}")
         if f.evidence:
@@ -86,6 +89,8 @@ def _json_report(target, host, findings, sources, verdicts) -> str:
     for f in sorted(findings, key=lambda f: (_ORDER.get(f.severity, 9), f.title)):
         item = {"severity": f.severity, "title": f.title, "url": f.url,
                 "detail": f.detail, "evidence": f.evidence, "fix": fix_hint(f.title)}
+        if (cfg := fix_config(f.title)):
+            item["config"] = cfg
         if (f.title, f.url) in verdicts:
             item["verdict"] = verdicts[(f.title, f.url)]
         items.append(item)

@@ -15,7 +15,7 @@ from .agent import triage
 from .agentloop import RESULT_LIMIT, StepLimitReached, fetch_tool, run_agent
 from .checks import header_verdict, proof_verdict
 from .findings import Finding
-from .fixes import fix_hint
+from .fixes import fix_config, fix_hint
 
 _CONTRADICTION = re.compile(r"\W*(CONFIRMED\W+FALSE ALARM|FALSE ALARM\W+CONFIRMED)\b", re.IGNORECASE)
 _FALSE_ALARM = re.compile(r"\W*FALSE ALARM\b", re.IGNORECASE)
@@ -80,4 +80,6 @@ def format_report(target: str, assessments: list[Assessment]) -> str:
         lines.append(f"[{a.finding.severity.upper()}] {a.finding.title}  ({a.finding.url})")
         lines.append(f"  {a.verdict}")
         lines.append(f"  fix: {fix_hint(a.finding.title)}")
+        if (cfg := fix_config(a.finding.title)):
+            lines += [f"    {line}" for line in cfg.splitlines()]
     return "\n".join(lines)

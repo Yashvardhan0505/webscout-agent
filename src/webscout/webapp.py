@@ -12,7 +12,7 @@ import streamlit as st
 
 # absolute imports: Streamlit execs this file as a loose script, with no package
 from webscout.cli import _json_report, _ownership_steps
-from webscout.fixes import fix_hint
+from webscout.fixes import fix_config, fix_hint
 from webscout.report import html_report
 from webscout.scope import ScopeGuard, is_local_target
 from webscout.verify import make_token, verify_ownership
@@ -39,6 +39,8 @@ def _show_results(engagement, host: str) -> None:
             if f.evidence:
                 st.code(f.evidence)
             st.markdown(f"**Fix:** {fix_hint(f.title)}")
+            if (cfg := fix_config(f.title)):
+                st.code(cfg)
             st.caption(f"Checked at {f.url}")
     verdicts = {(a.finding.title, a.finding.url): a.verdict for a in assessments}
     sources = {"security-headers": "ok"}

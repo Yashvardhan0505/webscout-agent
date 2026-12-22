@@ -66,6 +66,16 @@ def fix_hint(title: str) -> str:
         return f"set the {header} header (e.g. {value})"
     return GUIDANCE.get(title, "needs a person to look at it")
 
+
+def fix_config(title: str) -> str | None:
+    """Paste-ready server config for a missing-header finding (nginx + Apache),
+    or None when the fix is code rather than configuration."""
+    if title not in _HEADERS:
+        return None
+    header, value = _HEADERS[title]
+    return (f'nginx:   add_header {header} "{value}" always;\n'
+            f'Apache:  Header always set {header} "{value}"')
+
 FILENAME = {"apache": ".htaccess", "nginx": "webscout-headers.conf", "static": "webscout-headers.html"}
 
 APPLY = {
