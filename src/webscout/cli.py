@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+from pathlib import Path
 
 import dns.resolver
 import httpx
 import yaml
 
-from .agentloop import StubBrain
+from .agentloop import BudgetExceeded, StubBrain
 from .audit import AuditLog
+from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .findings import SEVERITIES, Finding
 from .nuclei import run_nuclei
@@ -35,6 +38,16 @@ def _run_scanner(fn, target: str, name: str, *, audit: AuditLog | None = None, *
     except Exception as exc:  # external tool orchestration: many failure modes
         print(f"{name} did not run: {exc}", file=sys.stderr)
         return [], f"error: {exc}"
+
+
+def _load_env(path: str = ".env") -> None:
+    """Read KEY=value lines into the environment; variables already set win."""
+    if not Path(path).is_file():
+        return
+    for line in Path(path).read_text(encoding="utf-8-sig").splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and not key.startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
 def _print(findings: list[Finding], host: str) -> None:
@@ -106,6 +119,15 @@ def _scan(args) -> int:
             return 2
         verified = True
 
+    brain = StubBrain()
+    if args.live:  # before the scan, so a missing setup fails at once
+        _load_env()
+        try:
+            brain = ClaudeBrain()
+        except ImportError:
+            print('--live needs the Claude SDK: pip install -e ".[live]"', file=sys.stderr)
+            return 2
+
     audit = AuditLog(args.audit)
     try:
         findings = run_scan(
@@ -134,14 +156,20 @@ def _scan(args) -> int:
             scan_id = store.save_scan(target, findings, sources)
         print(f"saved as scan #{scan_id} in {args.db}")
 
-    if args.agent:
+    if args.agent or args.live:
         with SafeClient(
             target, verified=verified, rate_per_second=rate, audit=audit,
             allowed_ports=allowed_ports,
         ) as client:
-            assessments = investigate(findings, client, StubBrain(), max_cost_usd=budget)
+            try:
+                assessments = investigate(findings, client, brain, max_cost_usd=budget)
+            except (BrainError, BudgetExceeded) as exc:
+                print(f"agent stopped: {exc} (spent ${brain.cost_usd:.4f})", file=sys.stderr)
+                return 4
         print()
         print(format_report(target, assessments))
+        if args.live:
+            print(f"\nAI cost: ${brain.cost_usd:.4f}")
     return 0
 
 
@@ -175,7 +203,13 @@ def main(argv=None) -> int:
     scan.add_argument(
         "--agent",
         action="store_true",
-        help="confirm findings with evidence and print a report (free stub brain until a model is set)",
+        help="confirm findings with evidence and print a report (free stub brain, no AI)",
+    )
+    scan.add_argument(
+        "--live",
+        action="store_true",
+        help="like --agent, but Claude Haiku judges each finding; costs money and "
+        "sends findings and fetched pages to the Claude API",
     )
 
     sub.add_parser("token", help="print a fresh ownership token")

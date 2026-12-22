@@ -103,10 +103,11 @@ def run_agent(
 
 def fetch_tool(client) -> Callable[[str], str]:
     """The agent's only network tool: a scoped GET through SafeClient. Returns
-    the status and a slice of the body as text evidence."""
+    the status, headers and a slice of the body as text evidence."""
 
     def fetch(url: str) -> str:
         resp = client.get(url)
-        return f"HTTP {resp.status_code}\n{resp.text[:2000]}"
+        headers = "\n".join(f"{k}: {v}" for k, v in resp.headers.items())
+        return f"HTTP {resp.status_code}\n{headers}\n\n{resp.text[:2000]}"
 
     return fetch

@@ -35,6 +35,16 @@ Learned from building the test lab, every scan is verified before its results ar
 1. target is up, 2. authenticated if it should be, 3. the scan actually completed,
 4. the output was written, 5. the load stayed safe.
 
+## AI verdicts
+
+```bash
+python -m webscout scan http://127.0.0.1:3000 --agent   # free: re-fetches evidence, no AI
+pip install -e ".[live]"                      # once, for the Claude SDK
+python -m webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges each finding
+```
+
+`--live` costs money and sends the findings and fetched page text to the Claude API. Put `ANTHROPIC_API_KEY=...` in a local `.env` (gitignored). `max_cost_usd` in the RoE file stops the scan (default $0.50).
+
 ## Development
 
 ```bash

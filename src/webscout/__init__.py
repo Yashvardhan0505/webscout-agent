@@ -3,6 +3,7 @@
 from .agent import dedupe, rank, triage
 from .agentloop import Done, MockLLM, StubBrain, ToolCall, fetch_tool, run_agent
 from .audit import AuditLog
+from .claude import ClaudeBrain
 from .client import SafeClient
 from .errors import ScopeError, VerificationError
 from .findings import Finding
@@ -21,6 +22,7 @@ __version__ = "0.1.0"
 __all__ = [
     "Assessment",
     "AuditLog",
+    "ClaudeBrain",
     "Done",
     "Finding",
     "format_report",
