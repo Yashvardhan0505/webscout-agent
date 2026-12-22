@@ -462,4 +462,6 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
   - [x] Open redirects (`redirectcheck.py`): 2 of 3 real ones found, 0 false alarms; two hardened DVWA levels correctly left alone.
   - [x] Cookie settings (`cookies.py`): 1 real finding, 0 false alarms; the weakest on these labs, which set cookies well. 184 tests pass.
   - Bug score raised 4 -> ~6. Still GET-only; labs are easy and partly known in advance.
+- Tried to raise "usefulness of the AI" by having it guess parameters, measured it against a plain word-list baseline first (`lab/bug-checks/NOTES.md`): the baseline found no real bug on Juice Shop, so the AI could not beat it. Not built. The honest finding stands: on these labs code and scanners do the real work, and the AI's judging role is where its value is.
+- Fixed a latent false positive the measurement exposed: the reflected-XSS check now ignores non-HTML (e.g. JSON) responses, since a payload echoed in JSON cannot run. Test added; 185 tests pass.
 - **Later:** this is GET-only. Login, checkout and other POST bugs still need the opt-in POST work or a real browser (Option B).

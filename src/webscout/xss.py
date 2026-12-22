@@ -71,11 +71,14 @@ def reflected_xss_check(client, pages, *, max_requests: int = 40) -> list[Findin
             payload = f"{needle}<x>"  # raw < and > come back only if nothing escapes them
             url = _build(action, {**fields, param: payload})
             try:
-                body = client.get(url).text
+                reply = client.get(url)
             except Exception:  # off-scope/risky/unreachable: skip this input, keep going
                 continue
             sent += 1
-            if payload in body:  # reflected AND not HTML-escaped
+            body = reply.text
+            # a payload echoed in JSON or another non-HTML body can't run as script
+            is_html = "html" in reply.headers.get("content-type", "").lower()
+            if payload in body and is_html:  # reflected, not escaped, in an HTML page
                 findings.append(Finding(
                     "xss", "high", "Reflected cross-site scripting (XSS)", url,
                     f"The {where} is reflected into the page without escaping, so a crafted "

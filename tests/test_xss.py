@@ -100,3 +100,13 @@ def test_engagement_runs_xss_only_when_asked():
 
     assert any(f.check == "xss" for f in run_all(True).findings)
     assert not any(f.check == "xss" for f in run_all(False).findings)
+
+
+def test_a_payload_reflected_in_json_is_not_reported_as_xss():
+    # a JSON API that echoes the query (like Juice Shop's "sort" error) can't run script
+    def handler(request):
+        return httpx.Response(200, json={"searched": request.url.params.get("q", "")})
+
+    client = _client(handler)
+    page = (URL + "search?q=x", client.get(URL + "search?q=x"))
+    assert reflected_xss_check(client, [page]) == []

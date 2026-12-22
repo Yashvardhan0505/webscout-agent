@@ -86,3 +86,25 @@ After: about 6/10. Three new GET-only checks that find real, proven instances:
 exposed files, open redirects, cookie settings. Still GET-only (no login/checkout
 POST bugs), and the practice sites are easy and were partly known in advance, so
 this is a floor, not a ceiling.
+
+## AI parameter-guessing: measured, not built
+
+Idea: let the AI suggest parameters for the API endpoints whose parameter is not
+written in the scripts, to widen what the XSS/SQL checks reach. Pass mark: the AI
+must find a real bug that a plain list of common parameter names misses.
+
+Measured on Juice Shop first (the baseline the AI had to beat): 51 endpoints, a
+list of 16 common parameter names, 528 request-pairs.
+- Real bugs found by the plain list: **none** (no SQL error).
+- The only reflections were 7 JSON endpoints echoing `sort` into an
+  `application/json` error body (`{"errors":["ws<x>test"]}`) with `nosniff` —
+  not executable, so **not XSS**.
+
+So the plain list finds nothing real here, and the AI has nothing to beat it on.
+**Decision: not built.** The one injectable parameter (`products/search?q`) is
+already found because it is written in the scripts.
+
+**Bug found while measuring, and fixed:** the reflected-XSS check did not look at
+the response content-type, so a payload echoed in a JSON body would have been
+reported as XSS. It now reports only when the response is HTML. Latent before
+(the endpoints it tested were HTML), but real. Test added. 185 tests pass.
