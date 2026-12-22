@@ -70,14 +70,16 @@ class SafeClient:
             (self._logged_in or unlinked) and _RISKY.search(path) is not None
         )
 
-    def request(self, method: str, url: str, *, data: dict | None = None) -> httpx.Response:
+    def request(
+        self, method: str, url: str, *, data: dict | None = None, json: dict | None = None
+    ) -> httpx.Response:
         self.scope.check(url)  # raises before any byte leaves the process
         if self.is_risky(url):
             raise ScopeError(f"{url!r} could change something on the target; refusing")
         self._rl.wait()
         if self._audit is not None:
             self._audit.record(target=self.scope.host, method=method, url=url)
-        return self._client.request(method, url, data=data)
+        return self._client.request(method, url, data=data, json=json)
 
     def get(self, url: str) -> httpx.Response:
         return self.request("GET", url)

@@ -1,0 +1,73 @@
+import json
+from urllib.parse import parse_qs
+
+import httpx
+
+from webscout import SafeClient
+from webscout.authsqli import auth_sqli_check
+
+URL = "http://127.0.0.1:3000/"
+
+
+def _client(handler):
+    return SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+
+
+def _vals(request):
+    raw = request.content.decode() if request.content else ""
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return {k: v[0] for k, v in parse_qs(raw).items()}
+
+
+def _injected(request):
+    return " ".join(str(v) for v in _vals(request).values())
+
+
+def _any_value_ends_with_quote(request):
+    return any(str(v).rstrip().endswith("'") for v in _vals(request).values())
+
+
+def test_detects_login_authentication_bypass():
+    def handler(request):
+        if "or 1=1" in _injected(request).lower():
+            return httpx.Response(200, json={"authentication": {"token": "s3cret-token"}})
+        return httpx.Response(401, json={"message": "Invalid email or password"})
+
+    findings = auth_sqli_check(_client(handler), [], URL, script_text='q("/rest/user/login")')
+    assert len(findings) == 1
+    assert "authentication bypass" in findings[0].title
+    assert "s3cret-token" not in findings[0].evidence  # the token is never put in a finding
+
+
+def test_detects_error_based_login():
+    def handler(request):
+        if _any_value_ends_with_quote(request):
+            return httpx.Response(500, text="near \"'\": syntax error (sqlite3)")
+        return httpx.Response(401, text="Invalid email or password")
+
+    findings = auth_sqli_check(_client(handler), [], URL, script_text='"/api/login"')
+    assert findings and "error-based" in findings[0].title
+
+
+def test_no_false_positive_on_a_sound_login():
+    def handler(request):
+        return httpx.Response(401, json={"message": "Invalid email or password"})
+
+    assert auth_sqli_check(_client(handler), [], URL, script_text='"/rest/user/login"') == []
+
+
+def test_discovers_and_tests_a_post_login_form():
+    html = ('<form method="post" action="/login">'
+            '<input name="user"><input name="pw" type="password"></form>')
+    page = (URL + "login",
+            httpx.Response(200, html=html, request=httpx.Request("GET", URL + "login")))
+
+    def handler(request):
+        if "or 1=1" in _injected(request).lower():
+            return httpx.Response(200, text="Welcome back")
+        return httpx.Response(401, text="bad login")
+
+    findings = auth_sqli_check(_client(handler), [page], URL)
+    assert len(findings) == 1 and "login form field user" in findings[0].detail

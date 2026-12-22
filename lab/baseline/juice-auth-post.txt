@@ -1,0 +1,36 @@
+WebScout
+
+Target  http://127.0.0.1:3000
+Rules   this host only, ports: any on this host, up to 20 requests/s, AI budget $0.50
+AI      none (collects evidence, cannot judge it)
+Login   none, public pages only
+
+[ ] Map the site
+[ ] Check security headers on every page
+[ ] Look for login SQL injection (active POST, opt-in)
+    ...then confirm each issue that turns up
+
+Nothing has been sent yet. /run approves this plan, /help lists the commands.
+
+webscout> [>] Map the site
+[x] 1 page(s) found
+[>] Check security headers on every page
+[x] 2 finding(s) on 1 page(s)
+[>] Look for login SQL injection (active POST, opt-in)
+[x] 1 login SQL-injection finding(s)
+[>] Confirm [high] SQL injection (login authentication bypass) at http://127.0.0.1:3000/rest/user/login
+[x] unconfirmed - no AI model set (evidence only). saw: HTTP 500 access-control-allow-origin: * x-content-type-options: nosniff x-frame-
+[>] Confirm [medium] Missing Content-Security-Policy at http://127.0.0.1:3000/
+[x] CONFIRMED (checked in code): a fresh response has this problem. A CSP greatly reduces the impact of cross-site scripting (XSS).
+[>] Confirm [low] Missing Referrer-Policy at http://127.0.0.1:3000/
+[x] CONFIRMED (checked in code): a fresh response has this problem. Set a Referrer-Policy so full URLs are not leaked to other sites.
+Finished. /report shows the result.
+
+webscout> Saved to C:/Users/yashv/AppData/Local/Temp/claude/s/456254616539/scratchpad/juice-authpost-report.html
+
+webscout> ===== v1 auth-POST SQLi: proof on Juice Shop (2026-12-22) =====
+Enabled with checks: [auth-post]. WebScout read the SPA bundle, found /rest/user/login,
+and reported the auth-bypass SQLi it misses today (login is a POST):
+  SQL injection (login authentication bypass) at /rest/user/login
+  evidence: benign login HTTP 401; "' OR 1=1--" HTTP 200 (accepted)
+Limit: evidence-only verdict (proof_verdict re-confirms with GET, can't replay the POST).

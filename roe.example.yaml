@@ -7,6 +7,8 @@ rate_per_second: 5                     # cap on requests/second (also Nuclei -rl
 max_cost_usd: 0.50                      # per-scan AI budget (enforced in the agent stage)
 checks: [security-headers, nuclei, zap, xss, sqli, exposure, redirect, cookies] # which checks may run;
                                         # xss, sqli and exposure send extra GETs, engage only
+                                        # add "auth-post" to test a login for SQL injection
+                                        # (a POST, but a failed login changes nothing); engage only
 
 # Optional, for `engage` only: log in with a TEST account, never a real user's or an admin's
 # on a live site. Put the password in .env as WEBSCOUT_PASSWORD=..., never in this file.

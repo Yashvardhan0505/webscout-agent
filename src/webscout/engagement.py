@@ -16,6 +16,7 @@ import httpx
 
 from .agent import rank
 from .agentloop import BudgetExceeded
+from .authsqli import auth_sqli_check
 from .checks import evaluate_headers
 from .claude import BrainError
 from .cookies import cookies_check
@@ -100,17 +101,8 @@ _API_CALL = re.compile(r"(/(?:rest|api)/[\w/.-]+\?[\w.-]+=)")
 _SCRIPT_SRC = re.compile(r"""(?:src|href)=["']([^"']+\.js)["']""")
 
 
-def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 20):
-    """Read the site's own script files to find the API addresses a JavaScript
-    app calls, so the XSS and SQL-injection checks can reach pages that have no
-    plain <a> link. Returns (url, response) pairs for endpoints that take a
-    query parameter, skipping anything out of scope or risky.
-
-    shortcut: a regex over scripts, so it finds GET endpoints with a literal
-    query parameter only and misses URLs built at runtime; drive a real browser
-    (Playwright) when that matters.
-    """
-    base = pages[0][0] if pages else ""
+def _read_scripts(client, pages, max_scripts: int = 15) -> str:
+    """The concatenated text of the site's own in-scope script files."""
     scripts, seen_s, text = [], set(), ""
     for url, response in pages:
         if "html" not in response.headers.get("content-type", ""):
@@ -127,6 +119,22 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
             text += client.get(absu).text
         except httpx.HTTPError:
             continue
+    return text
+
+
+def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 20,
+                 script_text: str | None = None):
+    """Read the site's own script files to find the API addresses a JavaScript
+    app calls, so the XSS and SQL-injection checks can reach pages that have no
+    plain <a> link. Returns (url, response) pairs for endpoints that take a
+    query parameter, skipping anything out of scope or risky.
+
+    shortcut: a regex over scripts, so it finds GET endpoints with a literal
+    query parameter only and misses URLs built at runtime; drive a real browser
+    (Playwright) when that matters.
+    """
+    base = pages[0][0] if pages else ""
+    text = _read_scripts(client, pages, max_scripts) if script_text is None else script_text
     found, seen_u = [], set()
     for path in sorted(set(_API_CALL.findall(text))):
         if len(found) >= max_endpoints:
@@ -150,7 +158,7 @@ class Engagement:
         self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50,
         login: Login | None = None, password: str = "", test_xss: bool = False,
         test_sqli: bool = False, test_exposure: bool = False, test_redirect: bool = False,
-        test_cookies: bool = False,
+        test_cookies: bool = False, test_auth_post: bool = False,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
@@ -165,6 +173,8 @@ class Engagement:
         self.login = login
         self._password = password
         self._test_xss, self._test_sqli = test_xss, test_sqli
+        self._test_auth_post = test_auth_post
+        self._script_text = ""
         self.coverage = "no pages mapped"
         self._home = ""  # the first logged-in page; empty until logged in
         self.objectives = [
@@ -178,6 +188,8 @@ class Engagement:
               if test_xss else []),
             *([Objective("Look for SQL injection (active, safe GET probes)", self._sqli)]
               if test_sqli else []),
+            *([Objective("Look for login SQL injection (active POST, opt-in)", self._auth_sqli)]
+              if test_auth_post else []),
             *([Objective("Look for open redirects (safe GET probes)", self._redirect)]
               if test_redirect else []),
             *([Objective("Check how cookies are set", self._cookies)]
@@ -229,8 +241,10 @@ class Engagement:
             raise LoginError("the session ended while mapping, so the pages can't be trusted")
         if not self._pages:
             raise RuntimeError("the target returned no HTML page")
+        if self._test_xss or self._test_sqli or self._test_auth_post:
+            self._script_text = _read_scripts(self._client, self._pages)
         if self._test_xss or self._test_sqli:
-            self._api = discover_api(self._client, self._pages)
+            self._api = discover_api(self._client, self._pages, script_text=self._script_text)
             if self._api:
                 note += f", {len(self._api)} API endpoint(s) from scripts"
         self.coverage = f"{len(self._pages)} page(s) found{note}"
@@ -259,6 +273,13 @@ class Engagement:
         found = sqli_check(self._client, self._pages + self._api)
         self.findings += found
         return f"{len(found)} SQL-injection finding(s)"
+
+    def _auth_sqli(self) -> str:
+        found = auth_sqli_check(
+            self._client, self._pages, page_url(self.target), script_text=self._script_text
+        )
+        self.findings += found
+        return f"{len(found)} login SQL-injection finding(s)"
 
     def _redirect(self) -> str:
         if not self._pages:

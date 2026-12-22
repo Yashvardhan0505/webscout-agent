@@ -198,6 +198,7 @@ def _engage(args) -> int:
             test_exposure="exposure" in roe.checks,
             test_redirect="redirect" in roe.checks,
             test_cookies="cookies" in roe.checks,
+            test_auth_post="auth-post" in roe.checks,
         )
         run_app(engagement, roe)
     if args.db and engagement.findings:
