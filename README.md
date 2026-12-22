@@ -25,6 +25,20 @@ webscout> /run
 
 WebScout's own tests leave proof that code can check again, so the AI was not needed here. It judges what code cannot, mostly findings from outside scanners such as ZAP.
 
+## Single-page apps
+
+Many modern sites build their pages with JavaScript, so there may be no plain links to follow. WebScout also reads the site's own script files for API addresses, then tests those. Here it is on [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), another practice site, with no outside scanner and no address given by hand. Some lines are left out.
+
+```text
+webscout> /run
+[x] 1 page(s) found, 3 API endpoint(s) from scripts
+[x] 1 SQL-injection finding(s)
+[>] Confirm [high] SQL injection (error-based) at .../rest/products/search?q=1%27
+[x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query ...
+```
+
+It started with one page, and reading the scripts led it to a real SQL injection in 7 seconds. For now it only finds addresses under `/rest/` or `/api/` with a parameter written out in the script, and it does not test forms that submit with POST.
+
 ## How it works
 
 ```mermaid
