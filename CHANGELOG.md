@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to WebScout Agent are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/), and the project uses
+[semantic versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-22
+
+First public release: a terminal agent that scans a website you own for security
+problems, confirms them with evidence, explains the fix, and never edits a live
+site itself.
+
+### Added
+
+- **Ownership gate** before any scan of a remote target - a DNS TXT record or a
+  file at `/.well-known/webscout-verify.txt`; local targets are exempt.
+  `webscout token` mints a token and `webscout verify` checks it is live.
+- **Rules of Engagement** (YAML): one host and its ports, a request rate cap, the
+  checks allowed to run, an AI budget, an optional test login, and paths to avoid.
+- **Safe HTTP client**: scope lock, refusal of risky links (logout/delete/reset),
+  rate limiting, no redirect following, and an audit log of every request.
+- **Passive checks** (`scan`): missing/weak security headers, with Nuclei and the
+  ZAP baseline as optional external scanners.
+- **Active checks** (`engage`): reflected XSS, error- and boolean-based SQL
+  injection, exposed files, open redirects, and cookie flags - all safe GET probes.
+- **Login SQL injection** (opt-in `auth-post`): probes a login POST for an auth
+  bypass or error, and confirms it in code by replaying the request.
+- **POST-form checks** (opt-in `post-write`, double gated by `allow_state_changing`):
+  stored/reflected XSS and create-time SQL errors; never PUT/DELETE, payloads
+  marked, submissions capped - for a disposable test copy only.
+- **API/SPA discovery**: reads the site's own script files for `/rest` and `/api`
+  endpoints when there are no plain links to follow.
+- **Verdicts**: confirmed in code where possible, otherwise judged by a pluggable
+  brain - a free stub, Claude (`--live`), or a local Ollama model (`--ollama`).
+- **Reports**: a self-contained HTML report with a fix for every finding, terminal
+  output, and `scan --json` for scripts and CI.
+- **Fix proposals** (`fix`): writes reviewable security-header fixes into a repo
+  and prints the git/PR steps - it never pushes or merges.
+- **Install**: `pip install webscout-agent`, exposing the `webscout` command.
+
+[0.1.0]: https://github.com/Yashvardhan0505/webscout-agent/releases/tag/v0.1.0

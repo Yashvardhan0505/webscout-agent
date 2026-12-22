@@ -15,7 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      id-token: write  # required for Trusted Publishing; no PyPI token needed
+      id-token: write   # required for Trusted Publishing; no PyPI token needed
+      contents: write   # to create the GitHub Release
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,3 +25,8 @@ jobs:
       - run: pip install build
       - run: python -m build
       - uses: pypa/gh-action-pypi-publish@release/v1
+      - name: GitHub Release
+        run: gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz
+          --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
