@@ -217,3 +217,18 @@ def test_discover_api_returns_nothing_when_scripts_have_no_api_calls():
     client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
     pages, _ = map_site(client, URL)
     assert discover_api(client, pages) == []
+
+
+def test_discover_api_never_requests_a_risky_address_even_logged_out():
+    from webscout.engagement import discover_api
+
+    sent = []
+    client = _client(sent, {
+        "/": '<script src="/app.js"></script>',
+        "/app.js": 'get("/rest/user/change-password?current="); get("/api/items?id=")',
+        "/rest/user/change-password": "changed",
+        "/api/items": "[]",
+    })
+    pages, _ = map_site(client, URL)
+    assert [u for u, _ in discover_api(client, pages)] == [URL + "api/items?id="]
+    assert not any("change-password" in u for u in sent)

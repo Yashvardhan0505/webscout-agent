@@ -129,7 +129,8 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
         if len(found) >= max_endpoints:
             break
         absu = urldefrag(urljoin(base, path)).url
-        if absu in seen_u or not client.scope.in_scope(absu) or client.is_risky(absu):
+        if (absu in seen_u or not client.scope.in_scope(absu)
+                or client.is_risky(absu, from_script=True)):
             continue
         seen_u.add(absu)
         try:
