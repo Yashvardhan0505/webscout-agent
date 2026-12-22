@@ -1,0 +1,86 @@
+[MEDIUM] Missing Content-Security-Policy
+         A CSP greatly reduces the impact of cross-site scripting (XSS).
+         at http://127.0.0.1:5000/
+[   LOW] Missing Referrer-Policy
+         Set a Referrer-Policy so full URLs are not leaked to other sites.
+         at http://127.0.0.1:5000/
+[   LOW] Missing X-Content-Type-Options: nosniff
+         Without nosniff, a browser may guess a response's type and run it unexpectedly.
+         at http://127.0.0.1:5000/
+[   LOW] No clickjacking protection
+         Set X-Frame-Options or a CSP frame-ancestors directive.
+         at http://127.0.0.1:5000/
+
+4 finding(s) for 127.0.0.1.
+scanners: security-headers=ok
+
+WebScout report for http://127.0.0.1:5000
+4 finding(s) assessed
+
+[MEDIUM] Missing Content-Security-Policy  (http://127.0.0.1:5000/)
+  CONFIRMED (checked in code): a fresh response has this problem. A CSP greatly reduces the impact of cross-site scripting (XSS).
+[LOW] Missing Referrer-Policy  (http://127.0.0.1:5000/)
+  CONFIRMED (checked in code): a fresh response has this problem. Set a Referrer-Policy so full URLs are not leaked to other sites.
+[LOW] Missing X-Content-Type-Options: nosniff  (http://127.0.0.1:5000/)
+  CONFIRMED (checked in code): a fresh response has this problem. Without nosniff, a browser may guess a response's type and run it unexpectedly.
+[LOW] No clickjacking protection  (http://127.0.0.1:5000/)
+  CONFIRMED (checked in code): a fresh response has this problem. Set X-Frame-Options or a CSP frame-ancestors directive.
+
+
+===== engage (full active checks) =====
+WebScout
+
+Target  http://127.0.0.1:5000
+Rules   this host only, ports: any on this host, up to 5 requests/s, AI budget $0.50
+AI      none (collects evidence, cannot judge it)
+Login   none, public pages only
+
+[ ] Look for exposed files and folders
+[ ] Map the site
+[ ] Check security headers on every page
+[ ] Look for reflected XSS (active, safe GET probes)
+[ ] Look for SQL injection (active, safe GET probes)
+[ ] Look for open redirects (safe GET probes)
+[ ] Check how cookies are set
+    ...then confirm each issue that turns up
+
+Nothing has been sent yet. /run approves this plan, /help lists the commands.
+
+webscout> [>] Look for exposed files and folders
+[x] 0 exposed file(s) or folder(s)
+[>] Map the site
+[!] the target returned no HTML page
+[>] Check security headers on every page
+[!] no pages to check
+[>] Look for reflected XSS (active, safe GET probes)
+[!] no pages to test
+[>] Look for SQL injection (active, safe GET probes)
+[!] no pages to test
+[>] Look for open redirects (safe GET probes)
+[!] no pages to test
+[>] Check how cookies are set
+[x] 0 cookie finding(s)
+Finished. /report shows the result.
+
+webscout> 
+===== Takeaways (real-world run, 2026-12-22) =====
+Target: user's own TaskManagement app (MERN), backend run locally at 127.0.0.1:5000.
+
+What WebScout found:
+- scan: 4 real missing-security-header findings on the API (no CSP, no Referrer-Policy,
+  no nosniff, no clickjacking protection). All true; 0 false positives.
+- engage: "the target returned no HTML page" -> mapped nothing -> headers/XSS/SQLi/redirect
+  all "no pages to test"; exposure 0; cookies 0. 0 false positives.
+
+Product takeaways (the point of the exercise):
+1. COVERAGE BOUNDARY: WebScout needs an HTML entry point. A pure JSON REST API returns no
+   HTML, so engage maps nothing and tests nothing. The app's real surface (auth, task CRUD,
+   NoSQL $or query in sign-in, JWT) is all POST bodies and path params (/update-task/:id),
+   which WebScout can't discover (it is GET + link/form/script-written-param only).
+   => A user scanning a REST API today gets a near-empty result that is NOT a clean bill.
+2. BUG/INCONSISTENCY in WebScout: scan found the missing-header issues; engage did not,
+   because engage ties header checks to mapped HTML pages and the root is JSON. Same target,
+   two commands, different results. engage (the recommended flow) misses real header findings
+   on non-HTML roots. This is concrete and fixable.
+3. Frontend hardcodes the production backend URL (task-backend-...onrender.com), so scanning
+   the SPA would discover the live prod API (correctly scope-blocked). Minor, but noted.

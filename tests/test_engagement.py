@@ -232,3 +232,15 @@ def test_discover_api_never_requests_a_risky_address_even_logged_out():
     pages, _ = map_site(client, URL)
     assert [u for u, _ in discover_api(client, pages)] == [URL + "api/items?id="]
     assert not any("change-password" in u for u in sent)
+
+
+def test_headers_are_checked_on_a_json_root_with_no_html_pages():
+    # regression: a REST API returns JSON (no HTML), so the crawler maps nothing;
+    # `engage` must still report missing security headers, like `scan` does.
+    def handler(request):
+        return httpx.Response(404, json={"message": "Route not found"})
+
+    client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+    out = _drive(Engagement(URL, client, StubBrain()), "/run", "/report")
+    assert "the root response" in out
+    assert "Content-Security-Policy" in out

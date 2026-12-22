@@ -237,11 +237,14 @@ class Engagement:
         return self.coverage
 
     def _check_headers(self) -> str:
-        if not self._pages:
-            raise RuntimeError("no pages to check")
-        found = [f for url, response in self._pages for f in evaluate_headers(response, url)]
+        # even with no HTML pages (e.g. a JSON API), the root response still carries
+        # headers worth checking - the same ones `scan` reports on the same target.
+        home = page_url(self.target)
+        pages = self._pages or [(home, self._client.get(home))]
+        found = [f for url, response in pages for f in evaluate_headers(response, url)]
         self.findings += found
-        return f"{len(found)} finding(s) on {len(self._pages)} page(s)"
+        where = f"{len(self._pages)} page(s)" if self._pages else "the root response"
+        return f"{len(found)} finding(s) on {where}"
 
     def _xss(self) -> str:
         if not self._pages:
