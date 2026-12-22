@@ -25,3 +25,18 @@ def test_run_scan_fetches_the_root_in_scope():
         rate_per_second=1000,
     )
     assert seen == ["http://127.0.0.1:3000/"]
+
+
+def test_run_scan_keeps_the_target_path():
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(200)
+
+    run_scan(
+        "http://127.0.0.1:3000/app/web/?a=1#top",
+        transport=httpx.MockTransport(handler),
+        rate_per_second=1000,
+    )
+    assert seen == ["http://127.0.0.1:3000/app/web/?a=1"]

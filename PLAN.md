@@ -65,7 +65,7 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - [x] Added `webscout token` command (prints a fresh ownership token).
 - [x] Clean error when the target is unreachable (sanity check #1) instead of a raw `httpx` traceback (exit 3).
 - [x] ScopeGuard now enforces ports via RoE `allowed_ports`.
-- [ ] Still open: ZAP parser keeps only `instances[0]`; CI is 3.12-only with no ruff.
+- [x] ZAP parser keeps every alert instance; CI runs ruff and the tests on Python 3.11, 3.12 and 3.13.
 
 ## 3. How we work together
 
@@ -344,3 +344,20 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - 90 tests pass, all with a fake client. Also ran the real SDK against a pretend API on localhost. **Never run against the real API.**
 - Known limit: if the agent stops early, verdicts already paid for in that scan are not printed.
 - **Next:** one live scan of the Juice Shop lab to check verdict quality and real cost.
+
+### Session 19: 2026-12-22
+- `parse_zap_json` now returns one Finding per alert instance. On the DVWA report that is 115 findings instead of 27 (102 after `triage`). The scan output explains each issue once, then lists every URL.
+- CI runs `ruff check` and pytest on Python 3.11, 3.12 and 3.13. The ruff rules are listed in `pyproject.toml`.
+- Effect on cost: `--live` judges each issue at each URL, so a big ZAP scan now means more model calls (102 instead of at most 27 on DVWA). The `max_cost_usd` cap still applies.
+- Known limit: `dedupe` merges on title + URL, so one URL with two vulnerable parameters shows once in the agent report. The scan output and `--db` keep both.
+- 91 tests pass.
+- **Next:** README demo output (free), or the first live scan once there is API credit.
+
+### Session 20: 2026-12-22
+- First real target: a local copy of our own `twinfer` web demo (same `index.html` as the live GitHub Pages site), scanned with the built-in checks and the ZAP baseline. Never pointed ZAP or Nuclei at github.io: those are GitHub's servers.
+- Fixed: the target's path was dropped, so a site below the root (`/twinfer/web/`) was judged by whatever sits at `/`. `page_url` keeps the path.
+- Fixed: `--zap` could never reach a loopback target, because 127.0.0.1 inside the container is the container. It now goes through `host.docker.internal` (Docker Desktop) and maps the URLs back. The default image is now `zaproxy/zap-stable`, the one the lab uses.
+- The header check now accepts CSP and referrer policies set in `<meta>` tags. Clickjacking still needs a real header.
+- Known limits: a target that answers 404 or redirects is still judged as if it were the page; ZAP and the built-in check word the same issue differently, so it is reported twice.
+- 95 tests pass.
+- **Next:** add CSP and referrer `<meta>` tags to twinfer in a pull request, then re-scan.

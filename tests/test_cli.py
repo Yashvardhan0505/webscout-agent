@@ -94,3 +94,13 @@ def test_cli_agent_flag_prints_report(monkeypatch, capsys):
     assert cli.main(["scan", "http://127.0.0.1:3000", "--agent"]) == 0
     out = capsys.readouterr().out
     assert "WebScout report" in out and "CONFIRMED (stub)" in out
+
+
+def test_print_explains_an_issue_once_but_lists_every_url(capsys):
+    from webscout.cli import _print
+    from webscout.findings import Finding
+
+    _print([Finding("zap", "low", "X", f"http://x/{p}", "why") for p in "ab"], "x")
+    out = capsys.readouterr().out
+    assert out.count("why") == 1
+    assert "at http://x/a" in out and "at http://x/b" in out and "2 finding(s)" in out

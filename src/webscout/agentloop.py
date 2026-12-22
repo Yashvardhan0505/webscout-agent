@@ -10,8 +10,9 @@ tries to go off-scope gets an error, never an escape.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Protocol
+from typing import Protocol
 
 
 @dataclass(frozen=True)
@@ -65,7 +66,7 @@ class StubBrain:
             m = re.search(r"https?://\S+", goal)
             if m:
                 return ToolCall("fetch", {"url": m.group(0).rstrip(".")})
-        saw = (transcript[-1].get("result", "") if transcript else "")[:80]
+        saw = " ".join(transcript[-1].get("result", "").split())[:80] if transcript else ""
         return Done(f"unconfirmed - no AI model set (evidence only). saw: {saw}")
 
 

@@ -8,7 +8,7 @@ ever touching a site you did not ask it to.
 from __future__ import annotations
 
 import ipaddress
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from .errors import ScopeError
 
@@ -65,3 +65,12 @@ def root_url(target: str) -> str:
         target = "http://" + target
     parts = urlsplit(target)
     return f"{parts.scheme}://{parts.netloc}/"
+
+
+def page_url(target: str) -> str:
+    """The exact page to scan: the target with its path kept (a site may live
+    below the root), defaulting to http and dropping any #fragment."""
+    if "://" not in target:
+        target = "http://" + target
+    parts = urlsplit(target)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", parts.query, ""))

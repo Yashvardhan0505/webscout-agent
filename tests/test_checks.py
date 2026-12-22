@@ -39,3 +39,26 @@ def test_server_version_disclosure():
     # a server banner with no version should not be flagged
     f2 = evaluate_headers(_resp("http://example.com/", {"server": "cloudflare"}), "u")
     assert not any(x.title == "Server version disclosed" for x in f2)
+
+
+def _titles_for_page(html):
+    request = httpx.Request("GET", "http://example.com/")
+    return {f.title for f in evaluate_headers(httpx.Response(200, html=html, request=request), "u")}
+
+
+def test_meta_policies_count_but_not_for_clickjacking():
+    titles = _titles_for_page(
+        """<META http-equiv="Content-Security-Policy" content="frame-ancestors 'none'">
+        <meta name="referrer" content="no-referrer">"""
+    )
+    assert "Missing Content-Security-Policy" not in titles
+    assert "Missing Referrer-Policy" not in titles
+    assert "No clickjacking protection" in titles  # browsers ignore it in <meta>
+
+
+def test_commented_out_or_empty_meta_does_not_count():
+    titles = _titles_for_page(
+        """<!-- <meta http-equiv="Content-Security-Policy" content="default-src 'self'"> -->
+        <meta name="referrer" content="">"""
+    )
+    assert {"Missing Content-Security-Policy", "Missing Referrer-Policy"} <= titles

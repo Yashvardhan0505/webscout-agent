@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .findings import Finding
 
@@ -53,7 +53,7 @@ class FindingStore:
         """
         cur = self._conn.execute(
             "INSERT INTO scans (target, started_at) VALUES (?, ?)",
-            (target, datetime.now(timezone.utc).isoformat()),
+            (target, datetime.now(UTC).isoformat()),
         )
         scan_id = cur.lastrowid
         self._conn.executemany(
@@ -90,7 +90,7 @@ class FindingStore:
     def close(self) -> None:
         self._conn.close()
 
-    def __enter__(self) -> "FindingStore":
+    def __enter__(self) -> FindingStore:
         return self
 
     def __exit__(self, *exc) -> None:

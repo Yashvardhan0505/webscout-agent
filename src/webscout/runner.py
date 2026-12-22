@@ -11,7 +11,7 @@ from .audit import AuditLog
 from .checks import security_headers_check
 from .client import SafeClient
 from .findings import Finding
-from .scope import root_url
+from .scope import page_url
 
 CHECKS = [security_headers_check]
 
@@ -25,7 +25,7 @@ def run_scan(
     allowed_ports=(),
     transport: httpx.BaseTransport | None = None,
 ) -> list[Finding]:
-    root = root_url(target)
+    url = page_url(target)
     findings: list[Finding] = []
     with SafeClient(
         target,
@@ -36,5 +36,5 @@ def run_scan(
         transport=transport,
     ) as client:
         for check in CHECKS:
-            findings.extend(check(client, root))
+            findings.extend(check(client, url))
     return findings

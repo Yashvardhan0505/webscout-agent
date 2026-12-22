@@ -64,7 +64,7 @@ class SafeClient:
     def close(self) -> None:
         self._client.close()
 
-    def __enter__(self) -> "SafeClient":
+    def __enter__(self) -> SafeClient:
         return self
 
     def __exit__(self, *exc) -> None:

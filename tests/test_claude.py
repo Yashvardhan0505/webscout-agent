@@ -7,7 +7,7 @@ import pytest
 import webscout.cli as cli
 from webscout import SafeClient
 from webscout.agentloop import BudgetExceeded, fetch_tool, run_agent
-from webscout.claude import MODEL, BrainError, ClaudeBrain
+from webscout.claude import MODEL, ClaudeBrain
 from webscout.findings import Finding
 
 URL = "http://127.0.0.1:3000/"

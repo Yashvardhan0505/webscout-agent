@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ruff>=0.17"]
 live = ["anthropic>=2.0"]  # only for `scan --live`
 
 [build-system]
@@ -24,3 +24,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# listed so a ruff upgrade cannot change what CI enforces
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

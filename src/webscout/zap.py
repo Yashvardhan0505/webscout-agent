@@ -9,15 +9,18 @@ import json
 import os
 import subprocess
 import tempfile
+from urllib.parse import urlsplit
 
 from .findings import Finding, clean_text
+
+_DOCKER_HOST = "host.docker.internal"
 
 # ZAP riskcode: 0 info, 1 low, 2 medium, 3 high
 _RISK = {"0": "info", "1": "low", "2": "medium", "3": "high"}
 
 
 def parse_zap_json(data) -> list[Finding]:
-    """One Finding per ZAP alert (dedup/expansion is the agent's job later)."""
+    """One Finding per alert instance, so every affected URL is kept."""
     if isinstance(data, (str, bytes)):
         data = json.loads(data)
     findings: list[Finding] = []
@@ -25,24 +28,26 @@ def parse_zap_json(data) -> list[Finding]:
         site_name = site.get("@name", "")
         for alert in site.get("alerts", []):
             severity = _RISK.get(str(alert.get("riskcode", "0")), "info")
-            first = (alert.get("instances") or [{}])[0]
-            findings.append(
+            title = alert.get("alert") or alert.get("name") or "ZAP alert"
+            detail = clean_text(alert.get("solution") or alert.get("desc", ""))
+            findings += [
                 Finding(
                     "zap",
                     severity,
-                    alert.get("alert") or alert.get("name") or "ZAP alert",
-                    first.get("uri") or site_name,
-                    clean_text(alert.get("solution") or alert.get("desc", "")),
-                    first.get("evidence", "") or "",
+                    title,
+                    instance.get("uri") or site_name,
+                    detail,
+                    instance.get("evidence", "") or "",
                 )
-            )
+                for instance in alert.get("instances") or [{}]
+            ]
     return findings
 
 
 def run_zap_baseline(
     target: str,
     *,
-    image: str = "ghcr.io/zaproxy/zaproxy:stable",
+    image: str = "zaproxy/zap-stable",
     docker: str = "docker",
     timeout: float = 900,
     workdir: str | None = None,
@@ -50,6 +55,12 @@ def run_zap_baseline(
     """Run ZAP's passive baseline scan in Docker and parse its JSON report."""
     workdir = workdir or tempfile.mkdtemp(prefix="webscout-zap-")
     report = "report.json"
+    # inside the container, loopback is the container itself
+    # shortcut: needs Docker Desktop, add --add-host when Linux hosts matter
+    host = urlsplit(target).hostname or ""
+    loopback = host in ("127.0.0.1", "localhost")
+    if loopback:
+        target = target.replace(host, _DOCKER_HOST, 1)
     cmd = [
         docker, "run", "--rm",
         "-v", f"{workdir}:/zap/wrk:rw",
@@ -58,4 +69,5 @@ def run_zap_baseline(
     # zap-baseline.py exits non-zero when it reports warnings/fails: don't check=True
     subprocess.run(cmd, timeout=timeout)
     with open(os.path.join(workdir, report), encoding="utf-8") as f:
-        return parse_zap_json(f.read())
+        text = f.read()
+    return parse_zap_json(text.replace(_DOCKER_HOST, host) if loopback else text)

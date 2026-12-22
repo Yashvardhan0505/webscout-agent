@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 class AuditLog:
@@ -13,7 +13,7 @@ class AuditLog:
         os.makedirs(parent, exist_ok=True)
 
     def record(self, **fields) -> dict:
-        record = {"ts": datetime.now(timezone.utc).isoformat()}
+        record = {"ts": datetime.now(UTC).isoformat()}
         record.update(fields)
         with open(self.path, "a", encoding="utf-8") as f:
             f.write(json.dumps(record) + "\n")

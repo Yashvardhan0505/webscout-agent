@@ -19,7 +19,7 @@ from .nuclei import run_nuclei
 from .pipeline import format_report, investigate
 from .roe import load_roe
 from .runner import run_scan
-from .scope import ScopeGuard, is_local_target, root_url
+from .scope import ScopeGuard, is_local_target, page_url, root_url
 from .store import FindingStore
 from .verify import WELL_KNOWN_PATH, is_valid_token, make_token, verify_ownership
 from .zap import run_zap_baseline
@@ -54,10 +54,15 @@ def _print(findings: list[Finding], host: str) -> None:
     if not findings:
         print(f"{host}: no issues from the built-in checks.")
         return
-    for f in sorted(findings, key=lambda f: _ORDER.get(f.severity, 9)):
-        print(f"[{f.severity.upper():>6}] {f.title}")
-        if f.detail:
-            print(f"         {f.detail}")
+    previous = None
+    for f in sorted(findings, key=lambda f: (_ORDER.get(f.severity, 9), f.title)):
+        heading = (f.severity, f.title, f.detail)
+        if heading != previous:  # one issue on many pages: explain it once
+            print(f"[{f.severity.upper():>6}] {f.title}")
+            if f.detail:
+                print(f"         {f.detail}")
+            previous = heading
+        print(f"         at {f.url}")
         if f.evidence:
             print(f"         evidence: {f.evidence}")
     print(f"\n{len(findings)} finding(s) for {host}.")
@@ -139,7 +144,7 @@ def _scan(args) -> int:
         return 3
     sources = {"security-headers": "ok"}
 
-    scan_url = root_url(target)
+    scan_url = page_url(target)
     if args.nuclei:
         found, sources["nuclei"] = _run_scanner(
             run_nuclei, scan_url, "nuclei", audit=audit, rate_per_second=rate
