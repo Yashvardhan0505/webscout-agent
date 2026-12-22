@@ -61,7 +61,7 @@ The AI judged 23 findings from a real ZAP scan of DVWA. Each was labelled real o
 | DVWA | 15 real, 8 false | all 23 | 12 real, 0 to 1 false |
 | New test pages | 8 real, 8 false | all 16 (by design) | 5 real, 2 false |
 
-What it does not confirm mostly goes on a check-by-hand list. In two rounds on each set, it wrongly dismissed one real issue once. So the AI sorts findings well enough to save time, but it does not replace a person. These are small tests of one 8B model, scored by applying the final rules to saved answers. [Method, raw answers and failed attempts](lab/dvwa/ai-judgement/NOTES.md).
+What it does not confirm mostly goes on a check-by-hand list. In two rounds on each set, it wrongly dismissed one real issue once. So the AI sorts findings well enough to save time, but it does not replace a person. These are small tests of one 8B model, scored by applying the final rules to saved answers. [Method, raw answers and failed attempts](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/NOTES.md).
 
 ## What I learned
 
@@ -78,14 +78,14 @@ What it does not confirm mostly goes on a check-by-hand list. In two rounds on e
 - **Audit log** of requests.
 - **Website content is data, never instructions** (prompt-injection defence): the AI can only fetch pages the scan already found.
 
-See [SECURITY.md](SECURITY.md) for responsible use.
+See [SECURITY.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/SECURITY.md) for responsible use.
 
 ## Quick start
 
 Try it against a practice site first — the fastest way to see it work:
 
 ```bash
-pip install -e .          # needs Python 3.11+; installs the `webscout` command
+pip install webscout-agent   # needs Python 3.11+; installs the `webscout` command
 webscout engage http://127.0.0.1:3000 --ollama qwen3:8b
 ```
 
@@ -114,7 +114,7 @@ WebScout only scans a site after you prove you own it, so it can't be aimed at s
    ```
    Review the plan, type `/run`, and WebScout maps the site, runs its checks, and shows each finding with its proof. Save a report with `/report report.html`.
 
-A local site (`localhost`, `127.0.0.1`) needs no token. Add `--ollama qwen3:8b` for AI verdicts, or leave it out. See [SECURITY.md](SECURITY.md) for how the ownership check works.
+A local site (`localhost`, `127.0.0.1`) needs no token. Add `--ollama qwen3:8b` for AI verdicts, or leave it out. See [SECURITY.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/SECURITY.md) for how the ownership check works.
 
 ## The app
 
@@ -144,7 +144,7 @@ Reflected XSS runs under `engage` when `xss` is in the RoE `checks` list (it is 
 
 It also tests those inputs for **SQL injection**, safely: a single quote that triggers a database error which a harmless value does not, or a `'1'='1'` / `'1'='2'` pair where the true condition reproduces the page and the false one changes it. No `UNION`, stacked queries, time delays or data-changing payloads. On DVWA it flags the SQL-injection page at "low". At "impossible" it reports nothing, but that level needs a one-time token the probe does not renew, so this does not show the page is safe. Both active checks run under `engage` when `xss`/`sqli` are in the RoE `checks` (they are by default).
 
-Before any login it also looks for **exposed files and folders**: config backups, `.env`, `.git`, private keys, debug pages and open folder listings. A "200 OK" is not enough, because some sites answer that for every address, so each file must contain text only the real one would have. On the two practice sites it found 3 of 8 known exposures with no false alarms ([what it missed and why](lab/bug-checks/NOTES.md)). It also checks for **open redirects** (a link that can forward a visitor to any other site, proven with a canary host) and **cookie settings** (a login cookie a script can read, or one with no SameSite).
+Before any login it also looks for **exposed files and folders**: config backups, `.env`, `.git`, private keys, debug pages and open folder listings. A "200 OK" is not enough, because some sites answer that for every address, so each file must contain text only the real one would have. On the two practice sites it found 3 of 8 known exposures with no false alarms ([what it missed and why](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/bug-checks/NOTES.md)). It also checks for **open redirects** (a link that can forward a visitor to any other site, proven with a canary host) and **cookie settings** (a login cookie a script can read, or one with no SameSite).
 
 ## Fix proposals
 
@@ -161,7 +161,7 @@ Only the Apache file works as soon as it is deployed (with `mod_headers` on and 
 
 ```bash
 webscout scan http://127.0.0.1:3000 --agent   # free: re-fetches evidence, no AI
-pip install -e ".[live]"                      # once, for the Claude SDK
+pip install "webscout-agent[live]"            # once, for the Claude SDK
 webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges each finding
 webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a model on your own PC
 ```

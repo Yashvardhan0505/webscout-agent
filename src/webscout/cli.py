@@ -177,7 +177,7 @@ def _brain(args):
         try:
             return ClaudeBrain()
         except ImportError:
-            print('--live needs the Claude SDK: pip install -e ".[live]"', file=sys.stderr)
+            print('--live needs the Claude SDK: pip install "webscout-agent[live]"', file=sys.stderr)
             return None
     return StubBrain()
 
