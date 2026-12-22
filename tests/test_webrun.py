@@ -28,3 +28,11 @@ def test_scan_site_active_check_runs(tmp_path):
                     audit_path=str(tmp_path / "a.jsonl"))
     assert any(o.title.lower().find("xss") >= 0 or "cross-site" in o.title.lower()
                for o in eng.objectives)
+
+
+def test_scan_site_reports_progress(tmp_path):
+    seen = []
+    scan_site(URL, verified=True, checks=[], audit_path=str(tmp_path / "a.jsonl"),
+              transport=httpx.MockTransport(lambda r: httpx.Response(200, html="<h1>hi</h1>")),
+              on_update=lambda e: seen.append([o.status for o in e.objectives]))
+    assert seen[0][0] == "running" and set(seen[-1]) == {"done"}

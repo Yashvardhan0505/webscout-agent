@@ -185,4 +185,5 @@ def test_serve_launches_streamlit(monkeypatch):
     captured = {}
     monkeypatch.setattr(subprocess, "call", lambda cmd: captured.update(cmd=cmd) or 0)
     assert cli.main(["serve"]) == 0
-    assert "streamlit" in captured["cmd"] and captured["cmd"][-1].endswith("webapp.py")
+    assert "streamlit" in captured["cmd"] and any(c.endswith("webapp.py") for c in captured["cmd"])
+    assert "--server.address=127.0.0.1" in captured["cmd"]  # not open to the network

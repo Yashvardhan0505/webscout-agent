@@ -1,11 +1,16 @@
 """WebScout's local web app (Streamlit). Launch it with `webscout serve`.
 
-Scan a site you own from the browser: prove ownership, pick checks, see each
-finding with its fix, and download the report. It is a thin UI over the same
-pipeline the CLI uses, and it never scans a remote site until ownership is proven
-- the Scan button stays locked until the check passes.
+Scan a site you own from the browser: prove ownership, pick checks, watch the
+plan run, see each finding with its fix, and download the report. It is a thin UI
+over the same pipeline the CLI uses, and it never scans a remote site until
+ownership is proven - the Scan button stays locked until the check passes.
 """
 from __future__ import annotations
+
+from collections import Counter
+from html import escape
+from pathlib import Path
+from textwrap import shorten
 
 import dns.resolver
 import streamlit as st
@@ -22,80 +27,125 @@ _CHECKS = {
     "xss": "Reflected XSS", "sqli": "SQL injection", "exposure": "Exposed files",
     "redirect": "Open redirects", "cookies": "Cookie flags",
 }
+_GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
+_SEVERITIES = ("critical", "high", "medium", "low", "info")
+
+
+def _label(text: str, right="") -> str:
+    return f'<div class="ws-label"><span>{escape(text)}</span><span>{escape(str(right))}</span></div>'
+
+
+def _rail_html(engagement) -> str:
+    """Activity, plan and finding counts. Titles and results can quote the scanned
+    site, so everything is escaped."""
+    steps = engagement.objectives if engagement else []
+    lines = [f"{_GLYPH[o.status]} {o.result or o.title}" for o in steps if o.status != "pending"]
+    log = "<br>".join(escape(shorten(line, 80, placeholder="...")) for line in lines[-7:]) or "Waiting for a target."
+    done = sum(o.status == "done" for o in steps)
+    out = [_label("Activity"), f'<div class="ws-term">{log}</div><br>',
+           _label("Plan", f"{done}/{len(steps)}" if steps else "")]
+    out += [f'<div class="ws-row ws-{o.status}">{_GLYPH[o.status]} {escape(o.title)}'
+            f"<small>{escape(o.status)}</small></div>" for o in steps]
+    if not steps:
+        out.append('<div class="ws-row ws-pending">The steps appear here when a scan starts.</div>')
+    return "".join(out)
 
 
 def _show_results(engagement, host: str) -> None:
     assessments = engagement.assessments
-    st.subheader(f"{len(assessments)} finding(s)")
-    if not assessments:
-        st.success("No issues were confirmed.")
+    counts = Counter(a.finding.severity for a in assessments)
+    summary = " · ".join(f"{counts[s]} {s}" for s in _SEVERITIES if counts[s])
+    st.html(_label("Findings", len(assessments)) + f'<div class="ws-sub">{escape(summary)}</div>')
+    failed = [o for o in engagement.objectives if o.status == "failed"]
+    if failed:  # a check that did not run must never look clean
+        st.warning(f"{len(failed)} step(s) could not run, so this scan is incomplete. "
+                   "See the plan for which.")
+    elif not assessments:
+        st.success("No issues were found by these checks.")
     for a in assessments:
         f = a.finding
-        with st.container(border=True):
-            st.markdown(f"**[{f.severity.upper()}] {f.title}**")
-            st.write(a.verdict)
-            if f.detail:
-                st.write(f.detail)
+        with st.expander(f"{f.severity.upper()} · {f.title}"):
+            st.html(f"<p>{escape(a.verdict)}</p>")
+            if f.detail and f.detail not in a.verdict:
+                st.html(f"<p>{escape(f.detail)}</p>")
             if f.evidence:
-                st.code(f.evidence)
+                st.code(f.evidence, language=None)
             st.markdown(f"**Fix:** {fix_hint(f.title)}")
             if (cfg := fix_config(f.title)):
-                st.code(cfg)
-            st.caption(f"Checked at {f.url}")
+                st.code(cfg, language=None)
+            st.html(f'<div class="ws-sub">Checked at {escape(f.url)}</div>')
     verdicts = {(a.finding.title, a.finding.url): a.verdict for a in assessments}
-    sources = {"security-headers": "ok"}
     col1, col2 = st.columns(2)
     col1.download_button("Download HTML report", html_report(engagement),
                          file_name="webscout-report.html", mime="text/html")
     col2.download_button(
         "Download JSON",
-        _json_report(engagement.target, host, engagement.findings, sources, verdicts),
+        _json_report(engagement.target, host, engagement.findings,
+                     {"security-headers": "ok"}, verdicts),
         file_name="webscout-findings.json", mime="application/json")
 
 
-st.set_page_config(page_title="WebScout", page_icon="🛡️")
-st.title("🛡️ WebScout")
-st.caption("Scan a website **you own** for security issues. It never scans a site "
-           "until you prove you own it.")
-
-target = st.text_input("Target URL", placeholder="https://example.com or http://127.0.0.1:3000")
-if not target:
-    st.stop()
-
-try:
-    host = ScopeGuard(target).host
-except ValueError as exc:
-    st.error(f"Invalid target: {exc}")
-    st.stop()
-
-if is_local_target(host):
-    st.success(f"{host} is local - no ownership check needed.")
-    verified = True
-else:
-    st.subheader("Prove you own this site")
+def _owned(target: str, host: str) -> bool:
+    """The ownership gate: local targets pass, remote ones must show the token."""
+    if is_local_target(host):
+        st.html(f'<div class="ws-sub">● {escape(host)} is local, so no ownership check is needed.</div>')
+        return True
     token = st.session_state.setdefault("token", make_token())
-    st.code(_ownership_steps(target, token), language="text")
-    if st.button("Verify ownership"):
-        owned = verify_ownership(target, token, resolver=dns.resolver)
-        st.session_state["verified_host"] = host if owned else None
-    verified = st.session_state.get("verified_host") == host
-    if verified:
-        st.success(f"Verified - you own {host}.")
-    else:
-        st.info("Add the token above to your site, then click Verify. "
-                "The scan unlocks once it checks out.")
+    if st.session_state.get("verified_host") != host:
+        st.html(_label("Prove you own this site"))
+        st.code(_ownership_steps(target, token), language=None, wrap_lines=True)
+        if st.button("Verify ownership"):
+            if verify_ownership(target, token, resolver=dns.resolver):
+                st.session_state["verified_host"] = host
+                st.rerun()
+            st.error("The token was not found yet. DNS changes can take a few minutes.")
+        st.html('<div class="ws-sub">The scan unlocks once the token is found.</div>')
+        return False
+    st.html(f'<div class="ws-sub">✓ Verified: you own {escape(host)}.</div>')
+    return True
 
-if not verified:
-    st.stop()
 
-st.subheader("Checks")
-chosen = [key for key, label in _CHECKS.items() if st.checkbox(label, value=True)]
-st.caption("Security headers are always checked. The active checks above send "
-           "harmless test requests to your own site.")
+def _workspace(rail) -> None:
+    with st.container(key="composer"):
+        target = st.text_input("Target URL",
+                               placeholder="https://example.com or http://127.0.0.1:3000").strip()
+        if not target:
+            return
+        try:
+            host = ScopeGuard(target).host
+        except ValueError as exc:
+            st.error(f"Invalid target: {exc}")
+            return
+        if not _owned(target, host):
+            return
+        chosen = st.pills("Checks", list(_CHECKS), default=list(_CHECKS),
+                          selection_mode="multi", format_func=_CHECKS.get)
+        st.html('<div class="ws-sub">Security headers are always checked. The checks above send '
+                "harmless test requests to your site.</div>")
+        scan = st.button("Scan", type="primary", key="scan")
 
-if st.button("Scan", type="primary"):
-    with st.spinner("Scanning..."):
-        st.session_state["engagement"] = scan_site(target, verified=verified, checks=chosen)
+    if scan:
+        st.session_state.pop("engagement", None)
+        with st.spinner("Scanning..."):
+            st.session_state["engagement"] = scan_site(
+                target, verified=True, checks=chosen,
+                on_update=lambda e: rail.html(_rail_html(e)))
+    engagement = st.session_state.get("engagement")
+    if engagement is not None and engagement.target == target:  # never show another site's results
+        rail.html(_rail_html(engagement))
+        _show_results(engagement, host)
 
-if st.session_state.get("engagement") is not None:
-    _show_results(st.session_state["engagement"], host)
+
+st.set_page_config(page_title="WebScout", layout="wide",
+                   page_icon=str(Path(__file__).with_name("icon.png")))
+st.html(f"<style>{Path(__file__).with_name('webapp.css').read_text(encoding='utf-8')}</style>")
+with st.container(key="panel"):
+    main, side = st.columns([2, 1], gap="medium")
+    with side, st.container(key="rail"):
+        rail_slot = st.empty()
+        rail_slot.html(_rail_html(None))
+    with main:
+        st.title("WebScout")
+        st.html('<div class="ws-sub">Scan a website you own for security issues. '
+                "It never scans a site until you prove you own it.</div>")
+        _workspace(rail_slot)

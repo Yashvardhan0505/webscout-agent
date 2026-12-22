@@ -14,6 +14,11 @@ def _app():
     return AppTest.from_file(str(Path(webscout.__file__).with_name("webapp.py")))
 
 
+def _checks(at):
+    pills = at.get("pills") or at.get("button_group")  # the name depends on the version
+    return len(pills[0].value)
+
+
 def test_app_loads_without_error():
     at = _app().run(timeout=30)
     assert at.title and not at.exception
@@ -30,5 +35,43 @@ def test_remote_target_is_gated_until_verified():
 def test_local_target_unlocks_the_scan():
     at = _app().run(timeout=30)
     at.text_input[0].set_value("http://127.0.0.1:3000").run(timeout=30)
-    assert "Scan" in [b.label for b in at.button] and len(at.checkbox) == 5
+    assert "Scan" in [b.label for b in at.button] and _checks(at) == 5
     assert not at.exception
+
+
+def _engagement(target, status="done"):
+    from types import SimpleNamespace as NS
+    step = NS(title="Map the site", status=status, result="<img src=x>")
+    return NS(target=target, findings=[], assessments=[], objectives=[step], coverage="",
+              login=None, brain=None)
+
+
+def _scanned(monkeypatch, status):
+    import webscout.report
+    import webscout.webrun
+    monkeypatch.setattr(webscout.webrun, "scan_site",
+                        lambda target, **kw: _engagement(target, status))
+    monkeypatch.setattr(webscout.report, "html_report", lambda e: "report")
+    at = _app().run(timeout=30)
+    at.text_input[0].set_value("http://127.0.0.1:3000").run(timeout=30)
+    next(b for b in at.button if b.label == "Scan").click().run(timeout=30)
+    assert not at.exception
+    return at
+
+
+def test_a_step_that_failed_never_looks_clean(monkeypatch):
+    at = _scanned(monkeypatch, "failed")
+    assert at.warning and not at.success
+
+
+def test_results_do_not_follow_you_to_another_target(monkeypatch):
+    at = _scanned(monkeypatch, "done")
+    assert at.success
+    at.text_input[0].set_value("http://127.0.0.1:4000").run(timeout=30)
+    assert not at.success and not at.exception
+
+
+def test_rail_escapes_text_from_the_scanned_site(monkeypatch):
+    at = _scanned(monkeypatch, "done")
+    page = "".join(str(h.proto.body) for h in at.get("html"))
+    assert "&lt;img src=x&gt;" in page and "<img" not in page

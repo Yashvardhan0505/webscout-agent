@@ -31,7 +31,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.17"]
 live = ["anthropic>=2.0"]  # only for `scan --live`
-app = ["streamlit>=1.37"]  # only for `webscout serve`, the web UI
+app = ["streamlit>=1.50"]  # only for `webscout serve`, the web UI
 
 [project.scripts]
 webscout = "webscout.cli:main"
@@ -47,6 +47,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+webscout = ["webapp.css", "icon.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

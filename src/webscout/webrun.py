@@ -11,10 +11,12 @@ from .engagement import Engagement
 
 
 def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5.0,
-              brain=None, transport=None, audit_path: str = "scans/audit.jsonl") -> Engagement:
+              brain=None, transport=None, audit_path: str = "scans/audit.jsonl",
+              on_update=lambda engagement: None) -> Engagement:
     """Scan a target we are allowed to touch (ownership-verified or local). Headers
     are always checked; `checks` picks the active GET checks. No login, no
-    state-changing probes - those stay in the CLI. Returns the finished Engagement.
+    state-changing probes - those stay in the CLI. `on_update` gets the engagement
+    after every step, for live progress. Returns the finished Engagement.
     """
     with SafeClient(target, verified=verified, rate_per_second=rate_per_second,
                     audit=AuditLog(audit_path), transport=transport) as client:
@@ -25,5 +27,8 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
             test_cookies="cookies" in checks,
         )
         while (objective := engagement.next_objective()) is not None:
+            objective.status = "running"  # so the update shows which step is active
+            on_update(engagement)
             engagement.run(objective)
+            on_update(engagement)
     return engagement

@@ -349,6 +349,20 @@ def _fix(args) -> int:
     return 0
 
 
+_SERVE_OPTIONS = (
+    "--server.address=127.0.0.1",  # Streamlit's default lets the whole network in
+    "--server.showEmailPrompt=false", "--browser.gatherUsageStats=false",
+    "--client.toolbarMode=minimal",
+    "--theme.base=dark", "--theme.primaryColor=#ee6674", "--theme.backgroundColor=#0e1c20",
+    "--theme.secondaryBackgroundColor=#1c2527", "--theme.textColor=#f0f5f4",
+    "--theme.borderColor=#4a5558", "--theme.baseRadius=12px",
+)
+
+
+def _serve_options(port: int | None) -> list[str]:
+    return [*_SERVE_OPTIONS, *([f"--server.port={port}"] if port else [])]
+
+
 def _serve(args) -> int:
     """Open the web app in the browser (needs the `app` extra)."""
     import importlib.util
@@ -357,10 +371,8 @@ def _serve(args) -> int:
         print('the web app needs Streamlit: pip install "webscout-agent[app]"', file=sys.stderr)
         return 2
     app = Path(__file__).with_name("webapp.py")
-    cmd = [sys.executable, "-m", "streamlit", "run", str(app)]
-    if args.port:
-        cmd += ["--server.port", str(args.port)]
-    return subprocess.call(cmd)
+    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app),
+                            *_serve_options(args.port)])
 
 
 def _token() -> int:
