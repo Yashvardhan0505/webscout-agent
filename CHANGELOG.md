@@ -4,6 +4,16 @@ All notable changes to WebScout Agent are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-22
+
+### Added
+
+- **Paste-ready fixes**: every missing-header finding now shows the exact nginx
+  and Apache directive to paste, next to the one-line hint — in the scan output,
+  `scan --json` (a new `config` field per finding), the HTML report, the engage
+  report, and the web app. Findings whose fix is code (XSS, SQL injection) are
+  unaffected.
+
 ## [0.1.1] - 2026-12-22
 
 ### Added
