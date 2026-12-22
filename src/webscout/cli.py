@@ -73,6 +73,19 @@ def _print(findings: list[Finding], host: str) -> None:
     print(f"\n{len(findings)} finding(s) for {host}.")
 
 
+def _ownership_steps(target: str, token: str) -> str:
+    """Exact, copy-pasteable instructions to prove ownership of a remote target."""
+    well_known = root_url(target).rstrip("/") + WELL_KNOWN_PATH
+    host = ScopeGuard(target).host
+    return (
+        f"To prove you own {host}, put this exact line in either place:\n"
+        f"    {token}\n"
+        f"  - a file served at {well_known} (the whole file is just that line), or\n"
+        f"  - a DNS TXT record for {host} (its value is that line).\n"
+        f"Then confirm with:  webscout verify {target} --token {token}"
+    )
+
+
 def _authorize(args) -> tuple[RoE, bool] | None:
     """The gate in front of every command that touches a target: the rules to
     follow and whether ownership was proven, or None if refused."""
@@ -126,7 +139,8 @@ def _authorize(args) -> tuple[RoE, bool] | None:
         print("malformed --token: generate one with `webscout token`", file=sys.stderr)
         return None
     if not verify_ownership(roe.target, args.token, resolver=dns.resolver):
-        print(f"ownership of {host} could not be verified", file=sys.stderr)
+        print(f"could not verify that you own {host}.", file=sys.stderr)
+        print(_ownership_steps(roe.target, args.token), file=sys.stderr)
         return None
     return roe, True
 
@@ -299,10 +313,39 @@ def _token() -> int:
     print(make_token())
     print(
         f"Put this on its own line at {WELL_KNOWN_PATH} on the target, "
-        "or in a DNS TXT record for the host, then pass it with --token.",
+        "or in a DNS TXT record for the host, then pass it with --token. "
+        "Confirm it is live with `webscout verify <target> --token ...` before scanning.",
         file=sys.stderr,
     )
     return 0
+
+
+def _verify(args) -> int:
+    """Check a token is live for a target before a scan, with clear next steps."""
+    if not args.target:
+        print("give a target, e.g. webscout verify https://example.com --token ...",
+              file=sys.stderr)
+        return 2
+    try:
+        host = ScopeGuard(args.target).host
+    except ValueError as exc:
+        print(f"invalid target: {exc}", file=sys.stderr)
+        return 2
+    if is_local_target(host):
+        print(f"{host} is local, so it needs no ownership check - you can scan it now.")
+        return 0
+    if not args.token:
+        print("pass your token with --token (get one from `webscout token`)", file=sys.stderr)
+        return 2
+    if not is_valid_token(args.token):
+        print("malformed --token: generate a fresh one with `webscout token`", file=sys.stderr)
+        return 2
+    if verify_ownership(args.target, args.token, resolver=dns.resolver):
+        print(f"verified: you own {host}. You can scan it now.")
+        return 0
+    print(f"not verified yet for {host}.", file=sys.stderr)
+    print(_ownership_steps(args.target, args.token), file=sys.stderr)
+    return 1
 
 
 def main(argv=None) -> int:
@@ -352,10 +395,15 @@ def main(argv=None) -> int:
     fix.add_argument("--server", choices=list(FILENAME), required=True,
                      help="how the site is served, which decides the fix format")
     sub.add_parser("token", help="print a fresh ownership token")
+    verify_p = sub.add_parser("verify", help="check an ownership token is live before scanning")
+    verify_p.add_argument("target", nargs="?", help="e.g. https://example.com")
+    verify_p.add_argument("--token", help="ownership token from `webscout token`")
 
     args = parser.parse_args(argv)
     if args.command == "token":
         return _token()
+    if args.command == "verify":
+        return _verify(args)
     if args.command == "engage":
         return _engage(args)
     if args.command == "fix":

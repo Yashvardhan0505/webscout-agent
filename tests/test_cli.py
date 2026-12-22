@@ -104,3 +104,29 @@ def test_print_explains_an_issue_once_but_lists_every_url(capsys):
     out = capsys.readouterr().out
     assert out.count("why") == 1
     assert "at http://x/a" in out and "at http://x/b" in out and "2 finding(s)" in out
+
+
+def test_ownership_steps_name_the_file_and_the_token():
+    from webscout.cli import _ownership_steps
+    from webscout.verify import make_token
+
+    token = make_token()
+    steps = _ownership_steps("https://example.com", token)
+    assert token in steps
+    assert "example.com/.well-known/webscout-verify.txt" in steps
+    assert "DNS TXT record" in steps
+
+
+def test_verify_command_passes_local_without_network(capsys):
+    assert main(["verify", "http://127.0.0.1:3000", "--token", "ignored"]) == 0
+    assert "local" in capsys.readouterr().out
+
+
+def test_verify_command_wants_a_token_for_remote(capsys):
+    assert main(["verify", "https://example.com"]) == 2
+    assert "--token" in capsys.readouterr().err
+
+
+def test_verify_command_rejects_malformed_token(capsys):
+    assert main(["verify", "https://example.com", "--token", "html"]) == 2
+    assert "malformed --token" in capsys.readouterr().err

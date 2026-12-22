@@ -103,6 +103,11 @@ WebScout only scans a site after you prove you own it, so it can't be aimed at s
 2. **Prove you own the site** by placing that token in *either* of:
    - a **DNS TXT record** for your domain, or
    - a file served at `https://yoursite.com/.well-known/webscout-verify.txt` (one line — just the token).
+
+   Check it's live before scanning:
+   ```bash
+   webscout verify https://yoursite.com --token webscout-verify=...
+   ```
 3. **Scan it:**
    ```bash
    webscout engage https://yoursite.com --token webscout-verify=...
