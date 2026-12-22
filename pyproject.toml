@@ -4,7 +4,24 @@ version = "0.1.0"
 description = "AI agent that scans websites you own for security issues and proposes reviewed fixes"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yashvardhan0505" }]
+keywords = ["security", "scanner", "web-security", "appsec", "pentest", "sqli", "xss", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+    "Topic :: Internet :: WWW/HTTP :: Site Management",
+]
 dependencies = [
     "httpx>=0.27",
     "dnspython>=2.6",
@@ -18,8 +35,13 @@ live = ["anthropic>=2.0"]  # only for `scan --live`
 [project.scripts]
 webscout = "webscout.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/Yashvardhan0505/webscout-agent"
+Repository = "https://github.com/Yashvardhan0505/webscout-agent"
+Issues = "https://github.com/Yashvardhan0505/webscout-agent/issues"
+
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

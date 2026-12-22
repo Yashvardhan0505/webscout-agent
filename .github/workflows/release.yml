@@ -1,0 +1,26 @@
+# Publishes to PyPI on a version tag, keyless (PyPI Trusted Publishing / OIDC) - no token stored.
+#
+# One-time setup (you, on PyPI): Account -> Publishing -> add a trusted publisher for
+# project "webscout-agent", owner "Yashvardhan0505", repo "webscout-agent",
+# workflow "release.yml", environment "pypi". Then create a GitHub environment named
+# "pypi" (Settings -> Environments). Release with:  git tag v0.1.0 && git push --tags
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write  # required for Trusted Publishing; no PyPI token needed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
