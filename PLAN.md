@@ -446,5 +446,7 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Recording the demo exposed a bug: the SQL-injection check reported 3 DVWA help pages that only mention database errors. It now also sends a harmless control value.
 - Correction to earlier sessions: SQL injection "stays silent at impossible" proved nothing, because the probe's one-time token had expired and the query was never reached. For XSS the claim holds: the probe reached the page and came back escaped.
 - The AI does not confirm the XSS bug that WebScout's own probe proves, because the proof is past the part of the page it sees.
-- 160 tests pass.
-- **Next:** let code confirm what its own probes have already proven.
+- Fixed that: when an XSS or SQL-injection proof comes back in a fresh response, code confirms it. The AI now only judges what code cannot, mostly ZAP and Nuclei findings. The earlier AI measurements are ZAP-style findings, so they are unchanged.
+- Demo recorded again: 19 seconds, 7 issues, all settled in code.
+- 163 tests pass.
+- **Next:** a demo with ZAP findings, where the AI does have work to do.

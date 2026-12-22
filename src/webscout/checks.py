@@ -5,6 +5,7 @@ header logic lives in evaluate_headers() so it can be tested without a network.
 """
 from __future__ import annotations
 
+import re
 from html.parser import HTMLParser
 
 import httpx
@@ -12,6 +13,7 @@ import httpx
 from .client import SafeClient
 from .errors import ScopeError
 from .findings import Finding
+from .fixes import GUIDANCE
 
 # (header name, severity, title, detail, https_only)
 _HEADER_RULES = [
@@ -135,6 +137,21 @@ def header_verdict(client: SafeClient, finding: Finding) -> str | None:
     if match is None:
         return "FALSE ALARM (checked in code): a fresh response does not have this problem."
     return f"CONFIRMED (checked in code): a fresh response has this problem. {match.detail}"
+
+
+def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
+    """Confirm a bug one of WebScout's own probes proved, if the same proof comes
+    back in a fresh response; otherwise None, so the brain judges it."""
+    if finding.check not in ("xss", "sqli") or not finding.evidence:
+        return None
+    try:
+        body = client.get(finding.url).text
+    except (httpx.HTTPError, ScopeError):
+        return None
+    if finding.evidence not in re.sub(r"\s+", " ", body):  # evidence has its spaces collapsed
+        return None
+    fix = GUIDANCE.get(finding.title, "")
+    return "CONFIRMED (checked in code): the same proof came back." + (f" Fix: {fix}." if fix else "")
 
 
 def security_headers_check(client: SafeClient, base_url: str) -> list[Finding]:

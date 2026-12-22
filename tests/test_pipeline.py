@@ -119,3 +119,20 @@ def test_a_cut_off_page_cannot_prove_a_false_alarm(size, said, settled):
         verdict = investigate([Finding("zap", "low", "A", url)], c, brain)[0].verdict
     assert (verdict == said) == settled
     assert settled or verdict.startswith("INCONCLUSIVE")
+
+
+@pytest.mark.parametrize("check, body, in_code", [
+    ("xss", "x" * 9000 + "<pre>Hello\n ws1<x></pre>", True),   # past what the brain sees
+    ("xss", "<pre>Hello ws1&lt;x&gt;</pre>", False),           # fixed since: escaped now
+    ("zap", "<pre>Hello ws1<x></pre>", False),                 # a scanner's word is not our proof
+])
+def test_only_our_own_proof_that_comes_back_is_confirmed_in_code(check, body, in_code):
+    url = "http://127.0.0.1:3000/?name=ws1%3Cx%3E"
+    site = httpx.MockTransport(lambda r: httpx.Response(200, text=body))
+    finding = Finding(check, "high", "Reflected cross-site scripting (XSS)", url,
+                      evidence="<pre>Hello ws1<x></pre>")
+    with SafeClient(url, transport=site) as c:
+        verdict = investigate([finding], c, MockLLM([Done("asked the brain")]))[0].verdict
+    assert verdict.startswith("CONFIRMED (checked in code)") == in_code
+    assert (verdict == "asked the brain") != in_code
+    assert not in_code or "Fix: escape this input" in verdict

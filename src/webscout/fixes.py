@@ -23,7 +23,7 @@ _HEADERS = {
 # only these can be set from a <meta> tag on a static host
 _META = {"Content-Security-Policy", "Referrer-Policy"}
 
-_GUIDANCE = {
+GUIDANCE = {
     "Server version disclosed":
         "a setting in the main server config, not the site's repo (Apache: `ServerTokens Prod`, "
         "nginx: `server_tokens off`)",
@@ -83,7 +83,7 @@ def propose_fixes(findings, server: str) -> tuple[dict[str, str], list[str]]:
             else:
                 headers.append((header, value))
         else:
-            why = _GUIDANCE.get(f.title, "needs a person to look at it")
+            why = GUIDANCE.get(f.title, "needs a person to look at it")
             notes.append(f"{f.title}: {why}.")
     files = {FILENAME[server]: _render(server, headers)} if headers else {}
     return files, notes

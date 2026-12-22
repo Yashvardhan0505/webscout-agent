@@ -5,20 +5,19 @@ WebScout checks **websites you own** for security problems from your terminal. I
 > A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
 
 ```mermaid
-flowchart LR
-    A[Prove you own the site] --> B[Approve the plan]
-    B --> C[Log in and map pages]
-    C --> D[Test headers, XSS and SQL injection, plus ZAP if wanted]
-    D --> E{Can code settle it?}
-    E -- yes --> G[Report with evidence]
-    E -- no --> F[AI re-checks the page]
-    F --> G
-    G --> H[Header fixes you review]
+flowchart TD
+    A[Prove you own the site, approve the plan] --> B[Log in and map the pages]
+    B --> C[Test headers, XSS and SQL injection, plus ZAP if wanted]
+    C --> D{Can code prove it?}
+    D -- yes --> F[Report with evidence]
+    D -- no --> E[AI re-checks the page]
+    E --> F
+    F --> G[Header fixes you review]
 ```
 
 ## Demo
 
-A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 49 seconds with a local model (`qwen3:8b`). Some lines are left out, and long ones are shortened with `...`.
+A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 19 seconds. Some lines are left out, and long ones are shortened with `...`.
 
 ```text
 webscout> /run
@@ -27,15 +26,15 @@ webscout> /run
 [x] 139 finding(s) on 28 page(s)
 [x] 1 reflected-XSS finding(s)
 [x] 1 SQL-injection finding(s)
-[>] Confirm [high] Reflected cross-site scripting (XSS) at .../vulnerabilities/xss_r/?name=wscabdddc0%3Cx%3E
-[x] INCONCLUSIVE: the model saw only the start of the page. It said: FALSE ALARM ...
+[>] Confirm [high] Reflected cross-site scripting (XSS) at .../vulnerabilities/xss_r/?name=ws47351a8a%3Cx%3E
+[x] CONFIRMED (checked in code): the same proof came back. Fix: escape this input where it is output ...
 [>] Confirm [high] SQL injection (error-based) at .../vulnerabilities/sqli/?id=1%27&Submit=Submit
-[x] CONFIRMED SQL injection via error-based response showing syntax error near injected quote. ...
+[x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query ...
 [>] Confirm [medium] Missing Content-Security-Policy at http://127.0.0.1:4280/ (and 26 more page(s))
 [x] CONFIRMED (checked in code): a fresh response has this problem. ...
 ```
 
-Look at the XSS result. The bug is real: WebScout's own test got its marker back unescaped, and the report shows it. The AI still called it a false alarm, so a rule in code overruled it, because the AI had not seen the whole page.
+WebScout's own tests leave proof that code can check again, so the AI was not needed here. It judges what code cannot, mostly findings from outside scanners such as ZAP.
 
 ## Does the AI help?
 
@@ -50,7 +49,7 @@ What it does not confirm mostly goes on a check-by-hand list. In two rounds on e
 
 ## What I learned
 
-- **Code beats the AI where code can decide.** Missing headers are now checked in code: 8 of 8 right every time, where the model got 7.
+- **Code beats the AI where code can decide.** Missing headers are now checked in code: 8 of 8 right every time, where the model got 7. The model also called a real XSS bug a false alarm after WebScout's own test had proven it, so code now confirms those too.
 - **Two of my improvements failed.** I set a pass mark before each test. Showing the AI more of the page found more real issues, but it missed the mark both times, so I took it out.
 - **Ollama can hide lost text.** When a page is too big for the model's memory, it drops part of it and answers anyway. WebScout now refuses to trust that answer.
 - **My own scanner cried wolf.** While recording this demo, it reported SQL injection on a help page that only mentions database errors. It now tries a harmless control value before reporting anything.

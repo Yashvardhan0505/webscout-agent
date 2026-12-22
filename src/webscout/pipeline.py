@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from .agent import triage
 from .agentloop import RESULT_LIMIT, StepLimitReached, fetch_tool, run_agent
-from .checks import header_verdict
+from .checks import header_verdict, proof_verdict
 from .findings import Finding
 
 _CONTRADICTION = re.compile(r"\W*(CONFIRMED\W+FALSE ALARM|FALSE ALARM\W+CONFIRMED)\b", re.IGNORECASE)
@@ -35,12 +35,12 @@ def investigate(
     max_cost_usd: float = 0.50,
     allowed: set[str] | None = None,
 ) -> list[Assessment]:
-    """Triage, settle header findings in code, then let the brain confirm the
-    rest using the scope-locked fetch tool. A finding that can't be settled in
+    """Triage, settle header findings and WebScout's own proofs in code, then let
+    the brain confirm the rest using the scope-locked fetch tool. A finding that can't be settled in
     max_steps is marked inconclusive; the cost ceiling (BudgetExceeded) stops the whole scan."""
     assessments: list[Assessment] = []
     for f in triage(findings):
-        verdict = header_verdict(client, f)
+        verdict = header_verdict(client, f) or proof_verdict(client, f)
         if verdict is not None:
             assessments.append(Assessment(f, verdict))
             continue
