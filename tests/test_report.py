@@ -46,3 +46,12 @@ def test_control_characters_are_stripped():
     while (o := e.next_objective()) is not None:
         e.run(o)
     assert "\x1b" not in html_report(e)
+
+
+def test_report_shows_the_fix_for_each_finding():
+    finding = Finding("security-headers", "medium", "No clickjacking protection", URL)
+    e = _engagement(StubBrain(), scanners={"x": lambda: [finding]})
+    while (o := e.next_objective()) is not None:
+        e.run(o)
+    html = html_report(e)
+    assert 'class="fix"' in html and "X-Frame-Options" in html

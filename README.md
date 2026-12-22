@@ -180,6 +180,14 @@ webscout> /report report.html
 
 It lists every issue with its verdict, evidence and fix, most severe first, and says plainly when a run was incomplete. All page and model text is HTML-escaped, so a report about an XSS bug can't run that script when you open it.
 
+## JSON output (scripts and CI)
+
+```bash
+webscout scan http://127.0.0.1:3000 --json
+```
+
+Prints the findings as JSON - each with title, severity, url, evidence and fix (plus the agent verdict when run with `--agent`) - so you can gate a build or feed another tool. With `--db`, the save message goes to stderr so stdout stays pure JSON.
+
 ## Development
 
 ```bash

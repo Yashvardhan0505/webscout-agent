@@ -115,3 +115,10 @@ def test_engage_keeps_doubted_findings_and_fix_only_mentions_them(tmp_path, monk
     files, notes = propose_fixes(saved, "apache")
     assert "nosniff" not in files[".htaccess"]
     assert "Check by hand" in notes[0]
+
+
+def test_fix_hint_covers_headers_guidance_and_unknown():
+    from webscout.fixes import fix_hint
+    assert "X-Frame-Options" in fix_hint("No clickjacking protection")
+    assert "parameterised" in fix_hint("SQL injection (error-based, login)")
+    assert fix_hint("Something brand new") == "needs a person to look at it"

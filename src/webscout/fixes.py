@@ -57,6 +57,15 @@ GUIDANCE = {
         "use a parameterised query / prepared statement for the login lookup",
 }
 
+
+def fix_hint(title: str) -> str:
+    """One-line remediation for a finding title - for the report and JSON output.
+    Headers get their concrete value; everything else falls back to GUIDANCE."""
+    if title in _HEADERS:
+        header, value = _HEADERS[title]
+        return f"set the {header} header (e.g. {value})"
+    return GUIDANCE.get(title, "needs a person to look at it")
+
 FILENAME = {"apache": ".htaccess", "nginx": "webscout-headers.conf", "static": "webscout-headers.html"}
 
 APPLY = {

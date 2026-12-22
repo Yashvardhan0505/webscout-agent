@@ -130,3 +130,38 @@ def test_verify_command_wants_a_token_for_remote(capsys):
 def test_verify_command_rejects_malformed_token(capsys):
     assert main(["verify", "https://example.com", "--token", "html"]) == 2
     assert "malformed --token" in capsys.readouterr().err
+
+
+def test_scan_json_output(monkeypatch, capsys, tmp_path):
+    import json as _json
+
+    import webscout.cli as cli
+    from webscout.findings import Finding
+
+    monkeypatch.setattr(cli, "run_scan", lambda *a, **k: [
+        Finding("security-headers", "medium", "No clickjacking protection", "http://127.0.0.1:3000/")])
+    assert cli.main(["scan", "http://127.0.0.1:3000", "--json",
+                     "--audit", str(tmp_path / "a.jsonl")]) == 0
+    data = _json.loads(capsys.readouterr().out)
+    assert data["host"] == "127.0.0.1" and data["counts"]["medium"] == 1
+    f = data["findings"][0]
+    assert f["title"] == "No clickjacking protection" and "X-Frame-Options" in f["fix"]
+    assert "verdict" not in f  # no agent ran
+
+
+def test_scan_json_includes_verdict_with_agent(monkeypatch, capsys, tmp_path):
+    import contextlib
+    import json as _json
+
+    import webscout.cli as cli
+    from webscout.findings import Finding
+    from webscout.pipeline import Assessment
+
+    monkeypatch.setattr(cli, "run_scan", lambda *a, **k: [Finding("c", "high", "X", "http://127.0.0.1:3000/")])
+    monkeypatch.setattr(cli, "SafeClient", lambda *a, **k: contextlib.nullcontext(object()))
+    monkeypatch.setattr(cli, "investigate",
+                        lambda findings, client, brain, **k: [Assessment(findings[0], "CONFIRMED (stub)")])
+    assert cli.main(["scan", "http://127.0.0.1:3000", "--json", "--agent",
+                     "--audit", str(tmp_path / "a.jsonl")]) == 0
+    data = _json.loads(capsys.readouterr().out)
+    assert data["findings"][0]["verdict"] == "CONFIRMED (stub)"

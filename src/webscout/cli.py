@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import dns.resolver
@@ -17,7 +19,7 @@ from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
 from .findings import SEVERITIES, Finding
-from .fixes import APPLY, FILENAME, propose_fixes
+from .fixes import APPLY, FILENAME, fix_hint, propose_fixes
 from .login import PASSWORD_VARIABLE
 from .nuclei import run_nuclei
 from .ollama import OllamaBrain
@@ -66,11 +68,32 @@ def _print(findings: list[Finding], host: str) -> None:
             print(f"[{f.severity.upper():>6}] {f.title}")
             if f.detail:
                 print(f"         {f.detail}")
+            print(f"         fix: {fix_hint(f.title)}")
             previous = heading
         print(f"         at {f.url}")
         if f.evidence:
             print(f"         evidence: {f.evidence}")
     print(f"\n{len(findings)} finding(s) for {host}.")
+
+
+def _json_report(target, host, findings, sources, verdicts) -> str:
+    """Findings as structured JSON for scripts and CI. verdicts maps a
+    (title, url) pair to its agent verdict, empty when the agent did not run."""
+    counts: dict[str, int] = {}
+    for f in findings:
+        counts[f.severity] = counts.get(f.severity, 0) + 1
+    items = []
+    for f in sorted(findings, key=lambda f: (_ORDER.get(f.severity, 9), f.title)):
+        item = {"severity": f.severity, "title": f.title, "url": f.url,
+                "detail": f.detail, "evidence": f.evidence, "fix": fix_hint(f.title)}
+        if (f.title, f.url) in verdicts:
+            item["verdict"] = verdicts[(f.title, f.url)]
+        items.append(item)
+    return json.dumps({
+        "target": target, "host": host,
+        "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "scanners": sources, "counts": counts, "findings": items,
+    }, indent=2)
 
 
 def _ownership_steps(target: str, token: str) -> str:
@@ -248,13 +271,7 @@ def _scan(args) -> int:
         found, sources["zap"] = _run_scanner(run_zap_baseline, scan_url, "zap", audit=audit)
         findings += found
 
-    _print(findings, host)
-    print("scanners: " + ", ".join(f"{k}={v}" for k, v in sources.items()))
-    if args.db:
-        with FindingStore(args.db) as store:
-            scan_id = store.save_scan(target, findings, sources)
-        print(f"saved as scan #{scan_id} in {args.db}")
-
+    assessments = None
     if args.agent or args.live or args.ollama:
         with SafeClient(
             target, verified=verified, rate_per_second=rate, audit=audit,
@@ -265,6 +282,21 @@ def _scan(args) -> int:
             except (BrainError, BudgetExceeded) as exc:
                 print(f"agent stopped: {exc} (spent ${brain.cost_usd:.4f})", file=sys.stderr)
                 return 4
+    verdicts = {(a.finding.title, a.finding.url): a.verdict for a in (assessments or [])}
+
+    if args.db:
+        with FindingStore(args.db) as store:
+            scan_id = store.save_scan(target, findings, sources)
+        # keep stdout pure JSON when --json; otherwise report inline
+        print(f"saved as scan #{scan_id} in {args.db}", file=sys.stderr if args.json else sys.stdout)
+
+    if args.json:
+        print(_json_report(target, host, findings, sources, verdicts))
+        return 0
+
+    _print(findings, host)
+    print("scanners: " + ", ".join(f"{k}={v}" for k, v in sources.items()))
+    if assessments is not None:
         print()
         print(format_report(target, assessments))
         if args.live:
@@ -387,6 +419,10 @@ def main(argv=None) -> int:
         "--agent",
         action="store_true",
         help="confirm findings with evidence and print a report (free stub brain, no AI)",
+    )
+    scan.add_argument(
+        "--json", action="store_true",
+        help="print findings as JSON (for scripts/CI) instead of text",
     )
     sub.add_parser(
         "engage", parents=[target], help="open the app: approve a plan, then watch it run"

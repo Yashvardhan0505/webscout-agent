@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from html import escape
 
 from .findings import SEVERITIES
+from .fixes import fix_hint
 
 _COLOR = {"critical": "#7b1fa2", "high": "#d32f2f", "medium": "#f57c00",
           "low": "#fbc02d", "info": "#0277bd"}
@@ -31,6 +32,8 @@ h1 { margin-bottom: .2rem; } .meta { color: #666; margin-top: 0; }
 pre { background: #f6f8fa; padding: .6rem; border-radius: .4rem; overflow-x: auto;
       white-space: pre-wrap; word-break: break-all; font-size: .85rem; }
 code { background: #f6f8fa; padding: 0 .2rem; border-radius: .2rem; word-break: break-all; }
+.fix { background: #f1f8e9; border-left: .25rem solid #2e7d32; padding: .4rem .7rem;
+       border-radius: .3rem; }
 footer { color: #888; font-size: .85rem; margin-top: 2rem; border-top: 1px solid #eee;
          padding-top: .5rem; }
 @media print { body { margin: 0; max-width: none; } .issue { break-inside: avoid; } }
@@ -106,6 +109,7 @@ def html_report(engagement) -> str:
             out.append(f"<p>{_esc(f.detail)}</p>")
         if f.evidence:
             out.append(f"<p>Evidence:</p><pre>{_esc(f.evidence)}</pre>")
+        out.append(f'<p class="fix"><strong>Fix:</strong> {_esc(fix_hint(f.title))}</p>')
         out.append(f"<p>Checked at <code>{_esc(f.url)}</code></p>")
         others = [u for u in pages if u != f.url]
         if others:
