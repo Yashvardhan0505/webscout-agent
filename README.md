@@ -4,17 +4,6 @@ WebScout checks **websites you own** for security problems from your terminal. I
 
 > A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
 
-```mermaid
-flowchart TD
-    A[Prove you own the site, approve the plan] --> B[Log in and map the pages]
-    B --> C[Test headers, XSS and SQL injection, plus ZAP if wanted]
-    C --> D{Can code prove it?}
-    D -- yes --> F[Report with evidence]
-    D -- no --> E[AI re-checks the page]
-    E --> F
-    F --> G[Header fixes you review]
-```
-
 ## Demo
 
 A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 19 seconds. Some lines are left out, and long ones are shortened with `...`.
@@ -35,6 +24,19 @@ webscout> /run
 ```
 
 WebScout's own tests leave proof that code can check again, so the AI was not needed here. It judges what code cannot, mostly findings from outside scanners such as ZAP.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Prove you own the site, approve the plan] --> B[Log in and map the pages]
+    B --> C[Test headers, XSS and SQL injection, plus ZAP if wanted]
+    C --> D{Can code prove it?}
+    D -- yes --> F[Report with evidence]
+    D -- no --> E[AI re-checks the page]
+    E --> F
+    F --> G[Header fixes you review]
+```
 
 ## Does the AI help?
 
