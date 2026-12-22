@@ -1,0 +1,30 @@
+import httpx
+
+from webscout.webrun import scan_site
+
+URL = "http://127.0.0.1:3000"
+
+
+def test_scan_site_finds_header_issues(tmp_path):
+    # a page with no security headers -> missing-header findings, each with a fix
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, html="<h1>hi</h1>"))
+    eng = scan_site(URL, verified=True, checks=[], transport=transport,
+                    audit_path=str(tmp_path / "a.jsonl"))
+    titles = [f.title for f in eng.findings]
+    assert titles and any("clickjacking" in t.lower() or "Content-Security-Policy" in t
+                          for t in titles)
+    assert eng.assessments  # the confirm stage ran
+
+
+def test_scan_site_active_check_runs(tmp_path):
+    def handler(request):
+        if "q" in str(request.url) and "<" in str(request.url):  # reflect the XSS probe
+            return httpx.Response(200, html=f"<p>{request.url.params.get('q', '')}</p>",
+                                  headers={"content-type": "text/html"})
+        return httpx.Response(200, html='<a href="/?q=1">x</a>',
+                              headers={"content-type": "text/html"})
+
+    eng = scan_site(URL, verified=True, checks=["xss"], transport=httpx.MockTransport(handler),
+                    audit_path=str(tmp_path / "a.jsonl"))
+    assert any(o.title.lower().find("xss") >= 0 or "cross-site" in o.title.lower()
+               for o in eng.objectives)

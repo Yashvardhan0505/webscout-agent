@@ -344,6 +344,20 @@ def _fix(args) -> int:
     return 0
 
 
+def _serve(args) -> int:
+    """Open the web app in the browser (needs the `app` extra)."""
+    import importlib.util
+    import subprocess
+    if importlib.util.find_spec("streamlit") is None:
+        print('the web app needs Streamlit: pip install "webscout-agent[app]"', file=sys.stderr)
+        return 2
+    app = Path(__file__).with_name("webapp.py")
+    cmd = [sys.executable, "-m", "streamlit", "run", str(app)]
+    if args.port:
+        cmd += ["--server.port", str(args.port)]
+    return subprocess.call(cmd)
+
+
 def _token() -> int:
     print(make_token())
     print(
@@ -433,12 +447,16 @@ def main(argv=None) -> int:
     fix.add_argument("--repo", required=True, help="path to the site's git repository")
     fix.add_argument("--server", choices=list(FILENAME), required=True,
                      help="how the site is served, which decides the fix format")
+    serve_p = sub.add_parser("serve", help="open the web app in your browser")
+    serve_p.add_argument("--port", type=int, help="port for the web app")
     sub.add_parser("token", help="print a fresh ownership token")
     verify_p = sub.add_parser("verify", help="check an ownership token is live before scanning")
     verify_p.add_argument("target", nargs="?", help="e.g. https://example.com")
     verify_p.add_argument("--token", help="ownership token from `webscout token`")
 
     args = parser.parse_args(argv)
+    if args.command == "serve":
+        return _serve(args)
     if args.command == "token":
         return _token()
     if args.command == "verify":

@@ -165,3 +165,24 @@ def test_scan_json_includes_verdict_with_agent(monkeypatch, capsys, tmp_path):
                      "--audit", str(tmp_path / "a.jsonl")]) == 0
     data = _json.loads(capsys.readouterr().out)
     assert data["findings"][0]["verdict"] == "CONFIRMED (stub)"
+
+
+def test_serve_needs_streamlit(monkeypatch, capsys):
+    import importlib.util
+
+    import webscout.cli as cli
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+    assert cli.main(["serve"]) == 2
+    assert "Streamlit" in capsys.readouterr().err
+
+
+def test_serve_launches_streamlit(monkeypatch):
+    import importlib.util
+    import subprocess
+
+    import webscout.cli as cli
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
+    captured = {}
+    monkeypatch.setattr(subprocess, "call", lambda cmd: captured.update(cmd=cmd) or 0)
+    assert cli.main(["serve"]) == 0
+    assert "streamlit" in captured["cmd"] and captured["cmd"][-1].endswith("webapp.py")
