@@ -71,3 +71,32 @@ def test_discovers_and_tests_a_post_login_form():
 
     findings = auth_sqli_check(_client(handler), [page], URL)
     assert len(findings) == 1 and "login form field user" in findings[0].detail
+
+
+def test_confirm_login_sqli_reproves_a_bypass():
+    from webscout.authsqli import confirm_login_sqli
+
+    def handler(request):
+        if "or 1=1" in _injected(request).lower():
+            return httpx.Response(200, text="ok")
+        return httpx.Response(401, text="no")
+
+    assert confirm_login_sqli(_client(handler), URL + "rest/user/login")
+    sound = _client(lambda r: httpx.Response(401, text="no"))
+    assert confirm_login_sqli(sound, URL + "rest/user/login") is None
+
+
+def test_proof_verdict_confirms_a_login_finding_in_code():
+    from webscout.checks import proof_verdict
+    from webscout.findings import Finding
+
+    def handler(request):
+        if "or 1=1" in _injected(request).lower():
+            return httpx.Response(200, text="ok")
+        return httpx.Response(401, text="no")
+
+    finding = Finding("sqli", "high", "SQL injection (login authentication bypass)",
+                      URL + "rest/user/login", "detail", "benign ...; bypass ...")
+    verdict = proof_verdict(_client(handler), finding)
+    assert verdict and verdict.startswith("CONFIRMED (checked in code)")
+    assert "parameterised" in verdict  # carries the fix

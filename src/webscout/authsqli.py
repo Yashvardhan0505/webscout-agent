@@ -31,12 +31,16 @@ from .sqli import _ERROR
 _AUTH_PATH = re.compile(
     r"/[\w./-]*?(?:log-?in|sign-?in|signin|authenticate)(?![\w-])", re.IGNORECASE
 )
-# shortcut: proof_verdict (the in-code re-confirmer) re-fetches with a GET, which
-# can't reproduce a login POST, so these findings stay evidence-only unless a brain
-# judges them; upgrade proof_verdict to replay the POST to confirm them in code.
 _IDENTIFIERS = ("email", "username")  # body fields to try when the shape is unknown
+_CONFIRM_IDENTIFIERS = ("email", "username", "user", "login")  # a wider net when re-proving
 _TEXT = ("text", "email", "search", "tel", "url", "")
 _BYPASS = "' OR 1=1-- "
+
+
+def _post(client, url, body, kind):
+    if kind == "json":
+        return client.request("POST", url, json=body)
+    return client.request("POST", url, data=body)
 
 
 def _form_targets(page_url: str, html: str):
@@ -88,10 +92,7 @@ def auth_sqli_check(client, pages, base: str, *, script_text: str = "",
                  pw=pw):
             nonlocal sent
             sent += 1
-            body = {**fields, ident: idval, pwfield: pw}
-            if kind == "json":
-                return client.request("POST", url, json=body)
-            return client.request("POST", url, data=body)
+            return _post(client, url, {**fields, ident: idval, pwfield: pw}, kind)
 
         try:
             r0 = send(benign)
@@ -127,3 +128,31 @@ def auth_sqli_check(client, pages, base: str, *, script_text: str = "",
             ))
             done.add(url)
     return findings
+
+
+def confirm_login_sqli(client, url: str) -> str | None:
+    """Re-prove a login SQL injection on a fresh request, so it can be confirmed in
+    code rather than left for a brain. Re-probes the endpoint as JSON and as a form,
+    trying the usual identifier names; returns the proof, or None if it can't.
+    The bypass comments out the rest of the query, so the password field name and
+    value don't matter here."""
+    pw = secrets.token_hex(4)
+    benign = "ws" + secrets.token_hex(3)
+    for kind in ("json", "form"):
+        for ident in _CONFIRM_IDENTIFIERS:
+            try:
+                r0 = _post(client, url, {ident: benign, "password": pw}, kind)
+                rb = _post(client, url, {ident: benign + _BYPASS, "password": pw}, kind)
+            except Exception:  # off-scope/risky/refused/unreachable
+                continue
+            if 200 <= rb.status_code < 300 and not 200 <= r0.status_code < 300:
+                return (f"a benign login is rejected (HTTP {r0.status_code}) but an injected "
+                        f"always-true condition is accepted (HTTP {rb.status_code})")
+            try:
+                rq = _post(client, url, {ident: benign + "'", "password": pw}, kind)
+            except Exception:
+                continue
+            error = _ERROR.search(rq.text)
+            if error and not _ERROR.search(r0.text):
+                return f"a single quote triggers a database error ({error.group(0)})"
+    return None

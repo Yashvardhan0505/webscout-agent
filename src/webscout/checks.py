@@ -157,6 +157,15 @@ def header_verdict(client: SafeClient, finding: Finding) -> str | None:
 def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
     """Confirm a bug one of WebScout's own probes proved, if the same proof comes
     back in a fresh response; otherwise None, so the brain judges it."""
+    if finding.check == "sqli" and "login" in finding.title:
+        from .authsqli import (
+            confirm_login_sqli,  # a login POST, re-proved not re-fetched
+        )
+        proof = confirm_login_sqli(client, finding.url)
+        if not proof:
+            return None
+        fix = GUIDANCE.get(finding.title, "")
+        return "CONFIRMED (checked in code): " + proof + "." + (f" Fix: {fix}." if fix else "")
     if finding.check not in ("xss", "sqli", "exposure") or not finding.evidence:
         return None
     try:

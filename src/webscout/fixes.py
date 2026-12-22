@@ -51,6 +51,10 @@ GUIDANCE = {
         "use a parameterised query / prepared statement for this input",
     "SQL injection (boolean-based)":
         "use a parameterised query / prepared statement for this input",
+    "SQL injection (login authentication bypass)":
+        "use a parameterised query / prepared statement for the login lookup",
+    "SQL injection (error-based, login)":
+        "use a parameterised query / prepared statement for the login lookup",
 }
 
 FILENAME = {"apache": ".htaccess", "nginx": "webscout-headers.conf", "static": "webscout-headers.html"}
