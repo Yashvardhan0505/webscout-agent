@@ -390,3 +390,13 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - GitHub showed the repo as mostly HTML because of three saved ZAP reports in `lab/`; marked as generated.
 - 124 tests pass.
 - **Next:** the reflected XSS specialist.
+
+### Session 24: 2026-12-22
+- First specialist that finds a real bug, not a missing setting: a reflected-XSS check (`xss.reflected_xss_check`). It injects a random `ws...<x>` marker into every GET input (URL params and GET form fields) across the mapped pages and reports the ones whose raw `<x>` survives, with the URL and the reflected snippet.
+- Active but safe: only GET, one probe per input, a 40-request budget; POST forms are skipped and SafeClient still refuses risky links, so a change-y form is never submitted.
+- **Proof on DVWA: 1 finding at security=low, 0 at impossible.** The low page reflects the raw marker inside `<pre>Hello ws...<x></pre>`; impossible escapes it. Tells a broken page from a fixed one.
+- Bug found and fixed while building: a form `action="#"` (DVWA's) put the query behind the fragment, so nothing reached the server; `_build` drops the fragment and merges the query. Regression test added.
+- Runs under `engage` when `xss` is in the RoE checks (now a default). Wired as an objective after the header check; its findings go through the same confirm/report stage.
+- Limits: reflected only (not stored or DOM XSS), GET inputs only, no JavaScript-built forms, judges reflection by a raw-marker match (a page that strips only `<`/`>` but not quotes could still be attackable in an attribute/script context and would read as safe).
+- 131 tests pass.
+- **Next:** feed XSS findings to the AI confirm stage on a live/ollama run, or add stored-XSS and a basic SQLi probe.

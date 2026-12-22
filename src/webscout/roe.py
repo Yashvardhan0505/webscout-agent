@@ -20,7 +20,7 @@ class RoE:
     allowed_ports: tuple[int, ...] = ()  # empty = any port on the host
     rate_per_second: float = 5.0
     max_cost_usd: float = 0.50  # per-scan AI budget (enforced in the agent stage)
-    checks: tuple[str, ...] = ("security-headers", "nuclei", "zap")
+    checks: tuple[str, ...] = ("security-headers", "nuclei", "zap", "xss")
     avoid: tuple[str, ...] = ()  # never request a URL whose path contains one of these
     login: Login | None = None
 
@@ -46,7 +46,7 @@ def load_roe(path: str) -> RoE:
         allowed_ports=tuple(int(p) for p in (data.get("allowed_ports") or [])),
         rate_per_second=float(data.get("rate_per_second", 5.0)),
         max_cost_usd=float(data.get("max_cost_usd", 0.50)),
-        checks=tuple(data.get("checks") or ("security-headers", "nuclei", "zap")),
+        checks=tuple(data.get("checks") or ("security-headers", "nuclei", "zap", "xss")),
         avoid=tuple(avoid),
         login=login,
     )

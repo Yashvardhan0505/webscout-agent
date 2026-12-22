@@ -21,6 +21,7 @@ from .findings import Finding
 from .login import Login, LoginError, log_in, shows_login
 from .pipeline import Assessment, investigate
 from .scope import page_url
+from .xss import reflected_xss_check
 
 
 @dataclass
@@ -91,7 +92,7 @@ def map_site(
 class Engagement:
     def __init__(
         self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50,
-        login: Login | None = None, password: str = "",
+        login: Login | None = None, password: str = "", test_xss: bool = False,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
@@ -110,6 +111,8 @@ class Engagement:
             *([Objective(f"Log in as {login.username}", self._log_in)] if login else []),
             Objective("Map the site", self._map),
             Objective("Check security headers on every page", self._check_headers),
+            *([Objective("Look for reflected XSS (active, safe GET probes)", self._xss)]
+              if test_xss else []),
         ]
         for name, scan in (scanners or {}).items():
             title = f"Run {name}" + (" (not logged in)" if login else "")
@@ -161,6 +164,13 @@ class Engagement:
         found = [f for url, response in self._pages for f in evaluate_headers(response, url)]
         self.findings += found
         return f"{len(found)} finding(s) on {len(self._pages)} page(s)"
+
+    def _xss(self) -> str:
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = reflected_xss_check(self._client, self._pages)
+        self.findings += found
+        return f"{len(found)} reflected-XSS finding(s)"
 
     def _scan(self, scan: Callable[[], list[Finding]]) -> str:
         found = scan()

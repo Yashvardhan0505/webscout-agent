@@ -53,6 +53,14 @@ To scan pages behind a login, add a **test account** to the rules file (see `roe
 
 It judges a link by the words in its URL, so use a test copy of the site if a plain link can change data. Login forms built by JavaScript don't work yet, and ZAP and Nuclei still run logged out.
 
+## Finding real bugs: reflected XSS
+
+Beyond missing headers, WebScout actively tests the inputs it finds for **reflected cross-site scripting**: it sends a harmless random marker into each search box and URL parameter and checks whether it comes back into the page uncleaned. Only safe GET requests, never a form that changes something.
+
+On DVWA it finds the reflected-XSS bug at the "low" security level and reports nothing at "impossible", where the input is escaped. That gap is the point: it tells a broken page from a fixed one, with the exact URL and the reflected snippet as proof.
+
+Reflected XSS runs under `engage` when `xss` is in the RoE `checks` list (it is by default).
+
 ## AI verdicts
 
 ```bash
