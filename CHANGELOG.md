@@ -4,6 +4,16 @@ All notable changes to WebScout Agent are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-22
+
+### Added
+
+- **Web app**: `webscout serve` opens a browser UI to scan a site you own —
+  prove ownership (the Scan button stays locked until it verifies; local sites
+  are exempt), pick the checks, see each finding with its fix, and download the
+  HTML or JSON report. It reuses the same pipeline the CLI uses. Streamlit is an
+  optional extra: `pip install "webscout-agent[app]"`.
+
 ## [0.1.0] - 2026-12-22
 
 First public release: a terminal agent that scans a website you own for security
