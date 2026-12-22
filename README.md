@@ -82,17 +82,39 @@ See [SECURITY.md](SECURITY.md) for responsible use.
 
 ## Quick start
 
+Try it against a practice site first — the fastest way to see it work:
+
 ```bash
-pip install -e .
-python -m webscout engage http://127.0.0.1:3000 --ollama qwen3:8b
+pip install -e .          # needs Python 3.11+; installs the `webscout` command
+webscout engage http://127.0.0.1:3000 --ollama qwen3:8b
 ```
 
-Leave out `--ollama` to run without AI.
+Leave out `--ollama` to run without AI. (If the `webscout` command isn't found, `python -m webscout` does the same thing.)
+
+## Scan your own website
+
+WebScout only scans a site after you prove you own it, so it can't be aimed at someone else's.
+
+1. **Generate an ownership token:**
+   ```bash
+   webscout token
+   ```
+   It prints a line like `webscout-verify=...`.
+2. **Prove you own the site** by placing that token in *either* of:
+   - a **DNS TXT record** for your domain, or
+   - a file served at `https://yoursite.com/.well-known/webscout-verify.txt` (one line — just the token).
+3. **Scan it:**
+   ```bash
+   webscout engage https://yoursite.com --token webscout-verify=...
+   ```
+   Review the plan, type `/run`, and WebScout maps the site, runs its checks, and shows each finding with its proof. Save a report with `/report report.html`.
+
+A local site (`localhost`, `127.0.0.1`) needs no token. Add `--ollama qwen3:8b` for AI verdicts, or leave it out. See [SECURITY.md](SECURITY.md) for how the ownership check works.
 
 ## The app
 
 ```bash
-python -m webscout engage http://127.0.0.1:3000
+webscout engage http://127.0.0.1:3000
 ```
 
 Opens a terminal app that shows the rules and a plan. Nothing is sent until you type `/run`. It then maps the site, runs the checks and confirms each issue one by one. Ctrl+C pauses, `/run` continues, `/report file.md` saves the result. Add `--zap` for the ZAP baseline. A step that fails is listed in the report, so it never looks like a clean result.
@@ -122,8 +144,8 @@ Before any login it also looks for **exposed files and folders**: config backups
 ## Fix proposals
 
 ```bash
-python -m webscout engage http://127.0.0.1:3000 --db scan.db
-python -m webscout fix --db scan.db --repo ../my-site --server apache   # or nginx, static
+webscout engage http://127.0.0.1:3000 --db scan.db
+webscout fix --db scan.db --repo ../my-site --server apache   # or nginx, static
 ```
 
 Writes the missing security headers as a file in the site's repo and prints the commands to open a pull request. It never pushes, merges or touches a live server, and never overwrites a file. XSS and SQL injection depend on the app's code, so it says what to change instead of guessing. Issues judged a false alarm get no fix, but are listed for you to check by hand, because the AI sometimes dismisses a real one.
@@ -133,10 +155,10 @@ Only the Apache file works as soon as it is deployed (with `mod_headers` on and 
 ## AI verdicts
 
 ```bash
-python -m webscout scan http://127.0.0.1:3000 --agent   # free: re-fetches evidence, no AI
+webscout scan http://127.0.0.1:3000 --agent   # free: re-fetches evidence, no AI
 pip install -e ".[live]"                      # once, for the Claude SDK
-python -m webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges each finding
-python -m webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a model on your own PC
+webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges each finding
+webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a model on your own PC
 ```
 
 `--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 easy findings right with thinking and 3 of 10 without. It sees only the start of a page, so on longer pages WebScout reports "inconclusive" instead of "false alarm". It fits an 8 GB graphics card. `--live` and `--ollama` work with both `scan` and `engage`.
