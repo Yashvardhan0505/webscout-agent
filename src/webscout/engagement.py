@@ -24,6 +24,7 @@ from .exposure import exposure_check
 from .findings import DOUBT, Finding
 from .login import Login, LoginError, log_in, shows_login
 from .pipeline import Assessment, investigate
+from .postforms import post_form_check
 from .redirectcheck import open_redirect_check
 from .scope import page_url
 from .sqli import sqli_check
@@ -159,6 +160,7 @@ class Engagement:
         login: Login | None = None, password: str = "", test_xss: bool = False,
         test_sqli: bool = False, test_exposure: bool = False, test_redirect: bool = False,
         test_cookies: bool = False, test_auth_post: bool = False,
+        test_post_write: bool = False, allow_state_changing: bool = False,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
@@ -174,6 +176,8 @@ class Engagement:
         self._password = password
         self._test_xss, self._test_sqli = test_xss, test_sqli
         self._test_auth_post = test_auth_post
+        self._test_post_write = test_post_write
+        self._allow_state_changing = allow_state_changing
         self._script_text = ""
         self.coverage = "no pages mapped"
         self._home = ""  # the first logged-in page; empty until logged in
@@ -190,6 +194,9 @@ class Engagement:
               if test_sqli else []),
             *([Objective("Look for login SQL injection (active POST, opt-in)", self._auth_sqli)]
               if test_auth_post else []),
+            *([Objective("Submit POST forms for stored XSS and SQL errors (writes data, opt-in)",
+                         self._post_write)]
+              if test_post_write else []),
             *([Objective("Look for open redirects (safe GET probes)", self._redirect)]
               if test_redirect else []),
             *([Objective("Check how cookies are set", self._cookies)]
@@ -280,6 +287,16 @@ class Engagement:
         )
         self.findings += found
         return f"{len(found)} login SQL-injection finding(s)"
+
+    def _post_write(self) -> str:
+        if not self._allow_state_changing:
+            return ("skipped: this submits forms and may create data; set "
+                    "allow_state_changing: true in the RoE to run it (test copies only)")
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = post_form_check(self._client, self._pages)
+        self.findings += found
+        return f"{len(found)} stored/reflected-XSS or form-SQLi finding(s)"
 
     def _redirect(self) -> str:
         if not self._pages:

@@ -9,6 +9,13 @@ checks: [security-headers, nuclei, zap, xss, sqli, exposure, redirect, cookies] 
                                         # xss, sqli and exposure send extra GETs, engage only
                                         # add "auth-post" to test a login for SQL injection
                                         # (a POST, but a failed login changes nothing); engage only
+                                        # add "post-write" to submit POST forms for stored XSS
+                                        # and SQL errors - needs allow_state_changing below
+
+# Danger: "post-write" SUBMITS forms, so it may create data. It runs only with this set,
+# and only on a disposable test/staging copy you own. Every payload carries a visible
+# "ws..." marker so you can find and remove what it created. Never PUT/DELETE.
+# allow_state_changing: true
 
 # Optional, for `engage` only: log in with a TEST account, never a real user's or an admin's
 # on a live site. Put the password in .env as WEBSCOUT_PASSWORD=..., never in this file.

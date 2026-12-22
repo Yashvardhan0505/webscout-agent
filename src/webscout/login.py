@@ -35,7 +35,7 @@ class _Forms(HTMLParser):
         values = {name: value or "" for name, value in attrs}
         if tag == "form":
             self.forms.append((values, []))
-        elif tag in ("input", "button") and self.forms:
+        elif tag in ("input", "button", "textarea") and self.forms:
             values.setdefault("type", "submit" if tag == "button" else "text")
             self.forms[-1][1].append(values)
 

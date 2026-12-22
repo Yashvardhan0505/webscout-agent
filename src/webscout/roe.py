@@ -24,6 +24,9 @@ class RoE:
         "security-headers", "nuclei", "zap", "xss", "sqli", "exposure", "redirect", "cookies")
     avoid: tuple[str, ...] = ()  # never request a URL whose path contains one of these
     login: Login | None = None
+    # second opt-in for the `post-write` check, which submits forms and may create
+    # data; set true only on a disposable test/staging copy you own
+    allow_state_changing: bool = False
 
 
 def load_roe(path: str) -> RoE:
@@ -50,4 +53,5 @@ def load_roe(path: str) -> RoE:
         checks=tuple(data.get("checks") or RoE.checks),
         avoid=tuple(avoid),
         login=login,
+        allow_state_changing=bool(data.get("allow_state_changing", False)),
     )
