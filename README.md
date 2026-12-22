@@ -102,6 +102,8 @@ webscout serve
 
 It opens a page where you enter a site you own, prove ownership, pick the checks, and see each finding with its fix — then download the HTML or JSON report. The Scan button stays locked until the ownership check passes, so it can't be pointed at someone else's site.
 
+(If the `webscout` command isn't found, `python -m webscout serve` does the same thing.)
+
 ## Scan your own website
 
 WebScout only scans a site after you prove you own it, so it can't be aimed at someone else's.
