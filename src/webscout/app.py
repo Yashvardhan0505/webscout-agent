@@ -6,11 +6,12 @@ from pathlib import Path
 from .agentloop import BudgetExceeded, StubBrain
 from .claude import BrainError
 from .engagement import Engagement
+from .report import html_report
 from .roe import RoE
 
 HELP = """/plan            show the rules and every objective
 /run             approve the plan and start, or continue after a pause (Ctrl+C pauses)
-/report [file]   show the report, or write it to a file
+/report [file]   show the report, or save it (report.md or report.html)
 /help            show this list
 /quit            leave"""
 
@@ -106,14 +107,16 @@ def run_app(engagement: Engagement, roe: RoE, *, read=input, write=print) -> Non
         elif command == "/plan":
             show(_plan(engagement, roe))
         elif command == "/report":
-            text = _printable(_report(engagement))
-            if not argument:
-                write(text)
+            path = argument.strip()
+            if not path:
+                write(_printable(_report(engagement)))
                 continue
+            text = html_report(engagement) if path.lower().endswith(
+                (".html", ".htm")) else _printable(_report(engagement))
             try:
-                with Path(argument.strip()).open("x", encoding="utf-8") as f:  # never overwrite
+                with Path(path).open("x", encoding="utf-8") as f:  # never overwrite
                     f.write(text + "\n")
-                show(f"Saved to {argument.strip()}")
+                show(f"Saved to {path}")
             except OSError as exc:
                 show(f"Could not save: {exc}")
         elif command:

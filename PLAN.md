@@ -410,3 +410,11 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Limits: GET inputs only, quote-style payload (misses pure numeric contexts), boolean rule needs a stable page so a randomly-changing page is skipped rather than flagged (misses, never false-positives), no time-based/blind-only cases.
 - 136 tests pass.
 - **Next:** run the XSS/SQLi findings through the AI confirm stage on an ollama run, or the HTML/PDF report (Phase 6).
+
+### Session 26: 2026-12-22
+- Phase 6: `report.html_report` writes a self-contained HTML report (inline CSS, no external resources, prints to PDF). `engage` saves it with `/report report.html`; `.md` still writes Markdown.
+- Every value from the site or the model (URLs, evidence, verdicts) is HTML-escaped and control characters stripped, so a report about an XSS finding can't run the script itself. Tested with a planted `<script>` payload.
+- Shows counts by severity, an "Incomplete" banner when any objective did not finish, and per-issue cards (verdict coloured by CONFIRMED/FALSE/other, evidence, fix, affected pages).
+- Generated a real one from DVWA at security=low: 7 issues (5 headers + reflected XSS + error-based SQLi), 144 per-page findings, the two real bugs carrying their reflected-marker / mysqli evidence.
+- 139 tests pass.
+- **Next:** Phase 6b (fix proposals as pull requests) or run the report with AI (ollama/live) verdicts instead of the stub.

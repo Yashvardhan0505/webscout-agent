@@ -76,6 +76,16 @@ python -m webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a mo
 
 `--live` costs money and sends the findings and fetched page text to the Claude API. Put `ANTHROPIC_API_KEY=...` in a local `.env` (gitignored). `max_cost_usd` in the RoE file stops the scan (default $0.50).
 
+## Report
+
+From the app, save a self-contained HTML report (prints to PDF):
+
+```
+webscout> /report report.html
+```
+
+It lists every confirmed issue with its evidence and fix, most severe first, and says plainly when a run was incomplete. All page and model text is HTML-escaped, so a report about an XSS bug can't run that script when you open it.
+
 ## Development
 
 ```bash

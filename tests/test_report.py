@@ -1,0 +1,48 @@
+import httpx
+
+from webscout import SafeClient
+from webscout.agentloop import Done, MockLLM, StubBrain
+from webscout.engagement import Engagement
+from webscout.findings import Finding
+from webscout.report import html_report
+
+URL = "http://127.0.0.1:3000/"
+
+
+def _engagement(brain, scanners=None):
+    client = SafeClient(URL, rate_per_second=1000,
+                        transport=httpx.MockTransport(lambda r: httpx.Response(200, html="<a>x</a>")))
+    return Engagement(URL, client, brain, scanners=scanners)
+
+
+def test_untrusted_evidence_and_verdict_are_escaped():
+    attack = '<script>alert(1)</script>'
+    finding = Finding("xss", "high", "Reflected XSS", URL + "?q=" + attack, evidence=attack)
+    brain = MockLLM([Done(f"CONFIRMED {attack}")])
+    e = _engagement(brain, scanners={"x": lambda: [finding]})
+    while (o := e.next_objective()) is not None:
+        e.run(o)
+    html = html_report(e)
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    assert 'class="verdict confirmed"' in html and ">high<" in html
+
+
+def test_report_marks_an_incomplete_run():
+    def boom():
+        raise RuntimeError("docker down")
+
+    e = _engagement(StubBrain(), scanners={"ZAP": boom})
+    while (o := e.next_objective()) is not None:
+        e.run(o)
+    html = html_report(e)
+    assert "Incomplete" in html and "docker down" in html
+    assert html.startswith("<!doctype html>") and html.rstrip().endswith("</html>")
+
+
+def test_control_characters_are_stripped():
+    finding = Finding("x", "low", "T", URL, evidence="clean\x1b[2Jtext")
+    e = _engagement(MockLLM([Done("ok")]), scanners={"x": lambda: [finding]})
+    while (o := e.next_objective()) is not None:
+        e.run(o)
+    assert "\x1b" not in html_report(e)
