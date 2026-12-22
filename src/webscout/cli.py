@@ -17,6 +17,7 @@ from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
 from .findings import SEVERITIES, Finding
+from .login import PASSWORD_VARIABLE
 from .nuclei import run_nuclei
 from .ollama import OllamaBrain
 from .pipeline import format_report, investigate
@@ -103,6 +104,9 @@ def _authorize(args) -> tuple[RoE, bool] | None:
             file=sys.stderr,
         )
         return None
+    if roe.login and not guard.in_scope(roe.login.url):
+        print("the roe login url is outside the target; refusing", file=sys.stderr)
+        return None
     for name, requested in (("nuclei", args.nuclei), ("zap", args.zap)):
         if requested and name not in roe.checks:
             print(f"{name} is not in the roe allowed checks; refusing", file=sys.stderr)
@@ -145,6 +149,13 @@ def _engage(args) -> int:
     if authorized is None:
         return 2
     roe, verified = authorized
+    password = ""
+    if roe.login:
+        _load_env()
+        password = os.environ.get(PASSWORD_VARIABLE, "")
+        if not password:
+            print(f"the roe has a login: put {PASSWORD_VARIABLE}=... in .env", file=sys.stderr)
+            return 2
     brain = _brain(args)
     if brain is None:
         return 2
@@ -163,11 +174,12 @@ def _engage(args) -> int:
         scanners["ZAP"] = lambda: external("zap", run_zap_baseline)
     with SafeClient(
         roe.target, verified=verified, rate_per_second=roe.rate_per_second, audit=audit,
-        allowed_ports=roe.allowed_ports,
+        allowed_ports=roe.allowed_ports, logged_in=roe.login is not None, avoid=roe.avoid,
     ) as client:
         run_app(
             Engagement(
-                roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd
+                roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
+                login=roe.login, password=password,
             ),
             roe,
         )
@@ -181,6 +193,9 @@ def _scan(args) -> int:
     roe, verified = authorized
     target, rate, allowed_ports = roe.target, roe.rate_per_second, roe.allowed_ports
     host = ScopeGuard(target).host
+    if roe.login or roe.avoid:
+        print("scan ignores the roe's login and avoid; use `engage` for them", file=sys.stderr)
+        return 2
     brain = _brain(args)  # before the scan, so a missing setup fails at once
     if brain is None:
         return 2

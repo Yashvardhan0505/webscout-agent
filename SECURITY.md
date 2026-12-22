@@ -7,6 +7,7 @@ WebScout Agent is a **defensive** security tool. Use it only against systems you
 - **Ownership verification** is required before any scan (a DNS TXT record or a file served by the target).
 - **Scope lock:** the agent can only send requests to the verified target. Off-site redirects are not followed.
 - **Non-destructive checks only:** no denial-of-service, brute-force, or data-modifying tests by default.
+- **Logged-in scans** skip links that look like they change something, and the AI can only fetch pages already found.
 - **Rate limiting** protects the target from overload.
 - **Audit log** records every request the tool makes.
 - **Untrusted content** from scanned pages is treated as data, never as instructions to the agent.
@@ -17,4 +18,4 @@ If you find a security issue in WebScout Agent itself, please open a private rep
 
 ## Secrets
 
-Never commit API keys or credentials. Keep them in a local `.env` file, which is excluded from version control.
+Never commit API keys, passwords or credentials. Keep them in a local `.env` file, which is excluded from version control.

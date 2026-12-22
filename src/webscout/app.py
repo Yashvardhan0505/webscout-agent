@@ -35,6 +35,7 @@ def _plan(engagement: Engagement, roe: RoE) -> str:
         f"Rules   this host only, ports: {ports}, up to {roe.rate_per_second:g} requests/s, "
         f"AI budget ${roe.max_cost_usd:.2f}",
         f"AI      {_brain_name(engagement.brain)}",
+        f"Login   {roe.login.username if roe.login else 'none, public pages only'}",
         "",
     ]
     for o in engagement.objectives:
@@ -47,6 +48,8 @@ def _plan(engagement: Engagement, roe: RoE) -> str:
 def _report(engagement: Engagement) -> str:
     objectives = engagement.objectives
     lines = [f"# WebScout report for {engagement.target}", ""]
+    login = engagement.login.username if engagement.login else "none, public pages only"
+    lines += [f"- Login: {login}", f"- Coverage: {engagement.coverage}", ""]
     unfinished = [o for o in objectives if o.status != "done"]
     if unfinished:
         lines += ["## Incomplete: this is not a clean result", ""]

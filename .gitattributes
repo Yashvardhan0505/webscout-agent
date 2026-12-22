@@ -3,3 +3,6 @@
 *.png binary
 *.jpg binary
 *.pdf binary
+
+# Saved ZAP reports, not our code: keep them out of the GitHub language bar
+lab/**/*.html linguist-generated

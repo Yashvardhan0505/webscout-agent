@@ -102,13 +102,20 @@ def run_agent(
     raise StepLimitReached(f"no result after {max_steps} steps")
 
 
-def fetch_tool(client) -> Callable[[str], str]:
+def fetch_tool(client, allowed: set[str] | None = None) -> Callable[[str], str]:
     """The agent's only network tool: a scoped GET through SafeClient. Returns
-    the status, headers and a slice of the body as text evidence."""
+    the status, headers and a slice of the body as text evidence. With `allowed`,
+    only those URLs: a page that tricks the brain cannot make it act on the site."""
 
     def fetch(url: str) -> str:
+        if allowed is not None and url not in allowed:
+            raise ValueError("only pages the scan already found can be fetched")
         resp = client.get(url)
-        headers = "\n".join(f"{k}: {v}" for k, v in resp.headers.items())
+        headers = "\n".join(
+            # a brain needs a cookie's flags, never its value: that is a live session
+            f"{k}: {re.sub(r'=[^;]*', '=(hidden)', v, count=1) if k == 'set-cookie' else v}"
+            for k, v in resp.headers.multi_items()
+        )
         return f"HTTP {resp.status_code}\n{headers}\n\n{resp.text[:2000]}"
 
     return fetch

@@ -43,6 +43,16 @@ python -m webscout engage http://127.0.0.1:3000
 
 Opens a terminal app that shows the rules and a plan. Nothing is sent until you type `/run`. It then maps the site, runs the checks and confirms each issue one by one. Ctrl+C pauses, `/run` continues, `/report file.md` saves the result. Add `--zap` for the ZAP baseline. A step that fails is listed in the report, so it never looks like a clean result.
 
+### Logging in
+
+To scan pages behind a login, add a **test account** to the rules file (see `roe.example.yaml`), put `WEBSCOUT_PASSWORD=...` in `.env`, and run `engage --roe roe.yaml`. While logged in:
+
+- links that log out, delete, reset or change passwords are never opened, and you can list more under `avoid`
+- the AI can only fetch pages the scan already found, and never sees the session cookie's value
+- if the login fails or the session ends, the report says the scan is incomplete
+
+It judges a link by the words in its URL, so use a test copy of the site if a plain link can change data. Login forms built by JavaScript don't work yet, and ZAP and Nuclei still run logged out.
+
 ## AI verdicts
 
 ```bash

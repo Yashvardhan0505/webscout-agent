@@ -6,3 +6,12 @@ allowed_ports: [3000]                  # omit or [] = any port on that host
 rate_per_second: 5                     # cap on requests/second (also Nuclei -rl)
 max_cost_usd: 0.50                      # per-scan AI budget (enforced in the agent stage)
 checks: [security-headers, nuclei, zap] # which scanners may run
+
+# Optional, for `engage` only: log in with a TEST account, never a real user's or an admin's
+# on a live site. Put the password in .env as WEBSCOUT_PASSWORD=..., never in this file.
+# login:
+#   url: http://127.0.0.1:3000/login
+#   username: test-user
+#   logged_in_text: Logout              # text that only a logged-in page shows
+# avoid: [/admin/run-job]               # paths never to open; logout, delete, reset and
+#                                       # similar links are always skipped when logged in

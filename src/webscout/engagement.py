@@ -18,6 +18,7 @@ from .agentloop import BudgetExceeded
 from .checks import evaluate_headers
 from .claude import BrainError
 from .findings import Finding
+from .login import Login, LoginError, log_in, shows_login
 from .pipeline import Assessment, investigate
 from .scope import page_url
 
@@ -41,14 +42,17 @@ class _Links(HTMLParser):
             self.found.append(href)
 
 
-def map_site(client, start: str, *, max_pages: int = 10) -> list[tuple[str, httpx.Response]]:
-    """Follow links from `start` and return the HTML pages that answered 200.
+def map_site(
+    client, start: str, *, max_pages: int = 30
+) -> tuple[list[tuple[str, httpx.Response]], str]:
+    """Follow links from `start`. Returns the HTML pages that answered 200, and a
+    note about any links that were not opened.
 
     shortcut: reads plain <a> links only, so pages a JavaScript app builds are
     missed; use a real browser (Playwright) when that matters.
     """
     queue, seen, pages = [start], {start}, []
-    requests = 0
+    requests = risky = 0
     while queue and requests < max_pages:
         url = queue.pop(0)
         requests += 1
@@ -74,12 +78,21 @@ def map_site(client, start: str, *, max_pages: int = 10) -> list[tuple[str, http
                 continue
             if wanted and absolute not in seen:
                 seen.add(absolute)
-                queue.append(absolute)
-    return pages
+                if client.is_risky(absolute):
+                    risky += 1
+                else:
+                    queue.append(absolute)
+    note = f", {risky} risky link(s) skipped" if risky else ""
+    if queue:
+        note += f", stopped at the {max_pages}-request limit with {len(queue)} link(s) left"
+    return pages, note
 
 
 class Engagement:
-    def __init__(self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50):
+    def __init__(
+        self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50,
+        login: Login | None = None, password: str = "",
+    ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
         self.brain = brain
@@ -89,12 +102,18 @@ class Engagement:
         self._max_cost_usd = max_cost_usd
         self._pages: list[tuple[str, httpx.Response]] = []
         self._confirms_planned = False
+        self.login = login
+        self._password = password
+        self.coverage = "no pages mapped"
+        self._home = ""  # the first logged-in page; empty until logged in
         self.objectives = [
+            *([Objective(f"Log in as {login.username}", self._log_in)] if login else []),
             Objective("Map the site", self._map),
             Objective("Check security headers on every page", self._check_headers),
         ]
         for name, scan in (scanners or {}).items():
-            self.objectives.append(Objective(f"Run {name}", lambda scan=scan: self._scan(scan)))
+            title = f"Run {name}" + (" (not logged in)" if login else "")
+            self.objectives.append(Objective(title, lambda scan=scan: self._scan(scan)))
 
     def next_objective(self) -> Objective | None:
         pending = next((o for o in self.objectives if o.status == "pending"), None)
@@ -117,11 +136,24 @@ class Engagement:
         except Exception as exc:  # scanners and networks fail in many ways
             objective.status, objective.result = "failed", str(exc)
 
+    def _log_in(self) -> str:
+        self._home = log_in(self._client, self.login, self._password)
+        return f"logged in, landed on {self._home}"
+
+    def _still_logged_in(self) -> bool:
+        return shows_login(self._client.get(self._home), self.login)
+
     def _map(self) -> str:
-        self._pages = map_site(self._client, page_url(self.target))
+        if self.login and not self._home:
+            raise LoginError("not logged in")
+        self._pages, note = map_site(self._client, page_url(self.target))
+        if self.login and not self._still_logged_in():
+            self._pages = []
+            raise LoginError("the session ended while mapping, so the pages can't be trusted")
         if not self._pages:
             raise RuntimeError("the target returned no HTML page")
-        return f"{len(self._pages)} page(s) found"
+        self.coverage = f"{len(self._pages)} page(s) found{note}"
+        return self.coverage
 
     def _check_headers(self) -> str:
         if not self._pages:
@@ -149,8 +181,11 @@ class Engagement:
             ))
 
     def _confirm(self, finding: Finding) -> str:
+        if self.login and not self._still_logged_in():
+            self._log_in()
         assessment = investigate(
-            [finding], self._client, self.brain, max_cost_usd=self._max_cost_usd
+            [finding], self._client, self.brain, max_cost_usd=self._max_cost_usd,
+            allowed={url for url, _ in self._pages} | {f.url for f in self.findings},
         )[0]
         self.assessments.append(assessment)
         return assessment.verdict

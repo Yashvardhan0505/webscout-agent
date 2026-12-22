@@ -11,12 +11,20 @@ not a promise in the README.
 """
 from __future__ import annotations
 
+import re
+from urllib.parse import unquote, urlsplit
+
 import httpx
 
 from .audit import AuditLog
-from .errors import VerificationError
+from .errors import ScopeError, VerificationError
 from .ratelimit import RateLimiter
 from .scope import ScopeGuard
+
+# links a logged-in scan must never open: they end the session or change things
+_RISKY = re.compile(
+    r"(log|sign)[-_]?(out|off)|delete|remove|destroy|reset|setup|install|passw", re.IGNORECASE
+)
 
 
 class SafeClient:
@@ -28,6 +36,8 @@ class SafeClient:
         rate_per_second: float = 5.0,
         audit: AuditLog | None = None,
         allowed_ports=(),
+        logged_in: bool = False,
+        avoid=(),
         transport: httpx.BaseTransport | None = None,
         timeout: float = 10.0,
     ) -> None:
@@ -39,16 +49,33 @@ class SafeClient:
             )
         self._rl = RateLimiter(rate_per_second)
         self._audit = audit
+        self._logged_in = logged_in
+        self._avoid = tuple(avoid)
         self._client = httpx.Client(
             transport=transport, timeout=timeout, follow_redirects=False
         )
 
-    def request(self, method: str, url: str) -> httpx.Response:
+    def is_risky(self, url: str) -> bool:
+        """True for a URL the owner excluded, or one that looks like it changes
+        something when this client is used for a logged-in scan.
+
+        shortcut: judges by the words in the URL, so a harmless-looking link can
+        still change data; list such paths under `avoid` in the RoE.
+        """
+        parts = urlsplit(url)
+        path = unquote(f"{parts.path}?{parts.query}")
+        return any(word in path for word in self._avoid) or (
+            self._logged_in and _RISKY.search(path) is not None
+        )
+
+    def request(self, method: str, url: str, *, data: dict | None = None) -> httpx.Response:
         self.scope.check(url)  # raises before any byte leaves the process
+        if self.is_risky(url):
+            raise ScopeError(f"{url!r} could change something on the target; refusing")
         self._rl.wait()
         if self._audit is not None:
             self._audit.record(target=self.scope.host, method=method, url=url)
-        return self._client.request(method, url)
+        return self._client.request(method, url, data=data)
 
     def get(self, url: str) -> httpx.Response:
         return self.request("GET", url)

@@ -380,3 +380,13 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Limits of this test: one run each, one page, easy header-style findings, answers I chose myself. It says nothing yet about XSS or SQL injection.
 - twinfer pull request: all checks pass, browser test included. Waiting for the owner to merge.
 - **Next:** log in to the target, then the reflected XSS specialist.
+
+### Session 23: 2026-12-22
+- `engage` can log in with a test account: `login` in the RoE file, password in `.env` as `WEBSCOUT_PASSWORD`. It fills the site's own login form, including hidden tokens.
+- Limits enforced in code while logged in: `SafeClient` refuses links that look like logout, delete, reset, setup or password changes, plus anything under `avoid`; the AI can only fetch pages the scan already found; cookie values are hidden from it. Password refused over plain http (except local), in a GET form, or to another origin.
+- A failed login or a session that ends makes the report say "Incomplete". The report now states login and coverage.
+- DVWA, logged in: 28 pages instead of 1, all vulnerability pages reached, the login form was the only POST. With `qwen3:8b`: 5 issues, all confirmed. Wrong password: reported as incomplete.
+- Known limits: no JavaScript-built login forms (Juice Shop), risky links are judged by the words in the URL, 30-request limit (21 DVWA links left, unvisited), ZAP and Nuclei still run logged out.
+- GitHub showed the repo as mostly HTML because of three saved ZAP reports in `lab/`; marked as generated.
+- 124 tests pass.
+- **Next:** the reflected XSS specialist.

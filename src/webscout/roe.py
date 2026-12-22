@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 import yaml
 
+from .login import Login
+
 
 @dataclass(frozen=True)
 class RoE:
@@ -19,6 +21,8 @@ class RoE:
     rate_per_second: float = 5.0
     max_cost_usd: float = 0.50  # per-scan AI budget (enforced in the agent stage)
     checks: tuple[str, ...] = ("security-headers", "nuclei", "zap")
+    avoid: tuple[str, ...] = ()  # never request a URL whose path contains one of these
+    login: Login | None = None
 
 
 def load_roe(path: str) -> RoE:
@@ -28,10 +32,21 @@ def load_roe(path: str) -> RoE:
         raise ValueError("roe file must be a mapping of settings")
     if not data.get("target"):
         raise ValueError("roe: 'target' is required")
+    avoid = data.get("avoid") or []
+    if not isinstance(avoid, list) or not all(isinstance(a, str) and a for a in avoid):
+        raise ValueError("roe: 'avoid' must be a list of paths")
+    login = data.get("login")
+    if login is not None:
+        needed = ("url", "username", "logged_in_text")
+        if not isinstance(login, dict) or not all(login.get(k) for k in needed):
+            raise ValueError(f"roe: 'login' needs {', '.join(needed)}")
+        login = Login(**{k: str(login[k]) for k in needed})
     return RoE(
         target=str(data["target"]),
         allowed_ports=tuple(int(p) for p in (data.get("allowed_ports") or [])),
         rate_per_second=float(data.get("rate_per_second", 5.0)),
         max_cost_usd=float(data.get("max_cost_usd", 0.50)),
         checks=tuple(data.get("checks") or ("security-headers", "nuclei", "zap")),
+        avoid=tuple(avoid),
+        login=login,
     )

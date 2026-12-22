@@ -45,7 +45,8 @@ def _drive(engagement, *commands):
 
 def test_map_follows_links_but_stays_in_scope():
     sent = []
-    pages = map_site(_client(sent), URL)
+    pages, note = map_site(_client(sent), URL)
+    assert note == ""
     assert [url for url, _ in pages] == [URL, URL + "about"]
     assert sent == [URL, URL + "about", URL + "gone"]
 
@@ -58,7 +59,9 @@ def test_map_follows_in_scope_redirect_and_respects_the_page_limit():
         return httpx.Response(200, html=f'<a href="/p{n + 1}">next</a>')
 
     client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
-    assert [u for u, _ in map_site(client, URL, max_pages=4)] == [URL + f"p{n}" for n in range(3)]
+    pages, note = map_site(client, URL, max_pages=4)
+    assert [u for u, _ in pages] == [URL + f"p{n}" for n in range(3)]
+    assert "stopped at the 4-request limit" in note
 
 
 def test_nothing_is_sent_before_the_plan_is_approved():

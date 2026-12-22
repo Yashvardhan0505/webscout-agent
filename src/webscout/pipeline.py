@@ -28,11 +28,12 @@ def investigate(
     *,
     max_steps: int = 8,
     max_cost_usd: float = 0.50,
+    allowed: set[str] | None = None,
 ) -> list[Assessment]:
     """Triage, then let the brain confirm each finding using the scope-locked
     fetch tool. A finding that can't be settled in max_steps is marked
     inconclusive; the cost ceiling (BudgetExceeded) stops the whole scan."""
-    tools = {"fetch": fetch_tool(client)}
+    tools = {"fetch": fetch_tool(client, allowed)}
     assessments: list[Assessment] = []
     for f in triage(findings):
         goal = (
