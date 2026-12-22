@@ -52,7 +52,7 @@ python -m webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges ea
 python -m webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a model on your own PC
 ```
 
-`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. `--live` and `--ollama` work with both `scan` and `engage`.
+`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 known findings right with thinking and 3 of 10 without. It fits an 8 GB graphics card. `--live` and `--ollama` work with both `scan` and `engage`.
 
 `--live` costs money and sends the findings and fetched page text to the Claude API. Put `ANTHROPIC_API_KEY=...` in a local `.env` (gitignored). `max_cost_usd` in the RoE file stops the scan (default $0.50).
 

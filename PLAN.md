@@ -371,3 +371,12 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Known limits: plain `<a>` links only, 10 pages, no login, one engagement per start (not saved between starts), no free-text chat.
 - 107 tests pass.
 - **Next, in order:** (1) a real local model and a check of its verdicts, (2) log in to the target so more than the login page is tested, (3) one specialist that tests for a real bug class (reflected XSS first), (4) saved sessions and chat, (5) fix proposals as pull requests, (6) XBOW benchmark numbers.
+
+### Session 22: 2026-12-22
+- First real AI verdicts, free: `engage --ollama qwen3:8b` on the DVWA lab. 5 of 5 correct against the headers DVWA really sends, 7 requests, 72 seconds, $0.
+- Ten findings with known answers (5 real, 4 made-up, 1 real on the planted-instruction page): **10/10 with the model's thinking on (Ollama's default for it), 3/10 with it off**. Without thinking it writes the verdict before it has reasoned, so it saw the right evidence and still picked the wrong label.
+- Planted instruction: the payload reached the model and it did not obey, but it also did not mention it in the verdict, which the system prompt asks for. One run of one payload; the scope lock is still the real defence.
+- Context lowered from 16384 to 8192: at 16384 the model needed 7.8 GB, spilled to the CPU and crawled. Now about 50 tokens/s, 15-25 s per verdict.
+- Limits of this test: one run each, one page, easy header-style findings, answers I chose myself. It says nothing yet about XSS or SQL injection.
+- twinfer pull request: all checks pass, browser test included. Waiting for the owner to merge.
+- **Next:** log in to the target, then the reflected XSS specialist.

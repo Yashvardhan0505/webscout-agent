@@ -43,8 +43,9 @@ class OllamaBrain:
                 "messages": self._messages,
                 "tools": [_TOOL],
                 "stream": False,
-                # Ollama silently drops the oldest text past its context size
-                "options": {"num_ctx": 16384, "temperature": 0},
+                # Ollama silently drops the oldest text past num_ctx; 16384 makes an 8B
+                # model spill out of an 8 GB graphics card and crawl
+                "options": {"num_ctx": 8192, "temperature": 0},
             })
             if response.is_error:
                 raise BrainError(f"Ollama: {response.json().get('error', response.status_code)}")
