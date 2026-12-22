@@ -1,4 +1,4 @@
-"""`python -m webscout scan <target>` and `python -m webscout token`."""
+"""`python -m webscout scan <target>`, `engage <target>` and `token`."""
 from __future__ import annotations
 
 import argparse
@@ -11,13 +11,16 @@ import httpx
 import yaml
 
 from .agentloop import BudgetExceeded, StubBrain
+from .app import run_app
 from .audit import AuditLog
 from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
+from .engagement import Engagement
 from .findings import SEVERITIES, Finding
 from .nuclei import run_nuclei
+from .ollama import OllamaBrain
 from .pipeline import format_report, investigate
-from .roe import load_roe
+from .roe import RoE, load_roe
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target, page_url, root_url
 from .store import FindingStore
@@ -68,70 +71,119 @@ def _print(findings: list[Finding], host: str) -> None:
     print(f"\n{len(findings)} finding(s) for {host}.")
 
 
-def _scan(args) -> int:
+def _authorize(args) -> tuple[RoE, bool] | None:
+    """The gate in front of every command that touches a target: the rules to
+    follow and whether ownership was proven, or None if refused."""
     if args.roe:
         try:
             roe = load_roe(args.roe)
         except (OSError, ValueError, yaml.YAMLError) as exc:
             print(f"roe error: {exc}", file=sys.stderr)
-            return 2
-        target, rate = roe.target, roe.rate_per_second
-        allowed_ports, allowed_checks = roe.allowed_ports, set(roe.checks)
-        budget = roe.max_cost_usd
-        if args.target and ScopeGuard(args.target).host != ScopeGuard(target).host:
+            return None
+        if args.target and ScopeGuard(args.target).host != ScopeGuard(roe.target).host:
             print("target does not match the roe; refusing", file=sys.stderr)
-            return 2
+            return None
     else:
         if not args.target:
             print("give a target, or --roe <file>", file=sys.stderr)
-            return 2
-        target, rate = args.target, args.rate
-        allowed_ports, allowed_checks = (), {"security-headers", "nuclei", "zap"}
-        budget = 0.50
+            return None
+        roe = RoE(target=args.target, rate_per_second=args.rate)
 
     try:
-        guard = ScopeGuard(target, allowed_ports=allowed_ports)
+        guard = ScopeGuard(roe.target, allowed_ports=roe.allowed_ports)
     except ValueError as exc:
         print(f"invalid target: {exc}", file=sys.stderr)
-        return 2
+        return None
     host = guard.host
 
-    if allowed_ports and not guard.in_scope(root_url(target)):
+    if roe.allowed_ports and not guard.in_scope(root_url(roe.target)):
         print(
-            f"{target}'s port is not in the roe allowed_ports {list(allowed_ports)}; refusing",
+            f"{roe.target}'s port is not in the roe allowed_ports {list(roe.allowed_ports)}; "
+            "refusing",
             file=sys.stderr,
         )
-        return 2
+        return None
     for name, requested in (("nuclei", args.nuclei), ("zap", args.zap)):
-        if requested and name not in allowed_checks:
+        if requested and name not in roe.checks:
             print(f"{name} is not in the roe allowed checks; refusing", file=sys.stderr)
-            return 2
+            return None
 
-    verified = False
-    if not is_local_target(host):
-        if not args.token:
-            print(
-                f"refusing to scan {host}: prove ownership with --token "
-                "(run `webscout token`, see SECURITY.md)",
-                file=sys.stderr,
-            )
-            return 2
-        if not is_valid_token(args.token):
-            print("malformed --token: generate one with `webscout token`", file=sys.stderr)
-            return 2
-        if not verify_ownership(target, args.token, resolver=dns.resolver):
-            print(f"ownership of {host} could not be verified", file=sys.stderr)
-            return 2
-        verified = True
+    if is_local_target(host):
+        return roe, False
+    if not args.token:
+        print(
+            f"refusing to scan {host}: prove ownership with --token "
+            "(run `webscout token`, see SECURITY.md)",
+            file=sys.stderr,
+        )
+        return None
+    if not is_valid_token(args.token):
+        print("malformed --token: generate one with `webscout token`", file=sys.stderr)
+        return None
+    if not verify_ownership(roe.target, args.token, resolver=dns.resolver):
+        print(f"ownership of {host} could not be verified", file=sys.stderr)
+        return None
+    return roe, True
 
-    brain = StubBrain()
-    if args.live:  # before the scan, so a missing setup fails at once
+
+def _brain(args):
+    """The brain the flags ask for, or None if it is not set up."""
+    if args.ollama:
+        return OllamaBrain(args.ollama)
+    if args.live:
         _load_env()
         try:
-            brain = ClaudeBrain()
+            return ClaudeBrain()
         except ImportError:
             print('--live needs the Claude SDK: pip install -e ".[live]"', file=sys.stderr)
-            return 2
+            return None
+    return StubBrain()
+
+
+def _engage(args) -> int:
+    authorized = _authorize(args)
+    if authorized is None:
+        return 2
+    roe, verified = authorized
+    brain = _brain(args)
+    if brain is None:
+        return 2
+    audit = AuditLog(args.audit)
+
+    def external(name, fn, **kwargs):
+        audit.record(target=roe.target, tool=name, action="external-scan")
+        return fn(page_url(roe.target), **kwargs)
+
+    scanners = {}
+    if args.nuclei:
+        scanners["Nuclei"] = lambda: external(
+            "nuclei", run_nuclei, rate_per_second=roe.rate_per_second
+        )
+    if args.zap:
+        scanners["ZAP"] = lambda: external("zap", run_zap_baseline)
+    with SafeClient(
+        roe.target, verified=verified, rate_per_second=roe.rate_per_second, audit=audit,
+        allowed_ports=roe.allowed_ports,
+    ) as client:
+        run_app(
+            Engagement(
+                roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd
+            ),
+            roe,
+        )
+    return 0
+
+
+def _scan(args) -> int:
+    authorized = _authorize(args)
+    if authorized is None:
+        return 2
+    roe, verified = authorized
+    target, rate, allowed_ports = roe.target, roe.rate_per_second, roe.allowed_ports
+    host = ScopeGuard(target).host
+    brain = _brain(args)  # before the scan, so a missing setup fails at once
+    if brain is None:
+        return 2
 
     audit = AuditLog(args.audit)
     try:
@@ -161,13 +213,13 @@ def _scan(args) -> int:
             scan_id = store.save_scan(target, findings, sources)
         print(f"saved as scan #{scan_id} in {args.db}")
 
-    if args.agent or args.live:
+    if args.agent or args.live or args.ollama:
         with SafeClient(
             target, verified=verified, rate_per_second=rate, audit=audit,
             allowed_ports=allowed_ports,
         ) as client:
             try:
-                assessments = investigate(findings, client, brain, max_cost_usd=budget)
+                assessments = investigate(findings, client, brain, max_cost_usd=roe.max_cost_usd)
             except (BrainError, BudgetExceeded) as exc:
                 print(f"agent stopped: {exc} (spent ${brain.cost_usd:.4f})", file=sys.stderr)
                 return 4
@@ -194,27 +246,39 @@ def main(argv=None) -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    scan = sub.add_parser("scan", help="scan a target you own")
-    scan.add_argument(
+    target = argparse.ArgumentParser(add_help=False)  # options every target command shares
+    target.add_argument(
         "target", nargs="?", help="e.g. http://127.0.0.1:3000 (omit if --roe sets it)"
     )
-    scan.add_argument("--roe", help="Rules of Engagement YAML (sets target/ports/rate/checks)")
-    scan.add_argument("--token", help="ownership token (required for non-local targets)")
-    scan.add_argument("--rate", type=float, default=5.0, help="max requests per second")
+    target.add_argument("--roe", help="Rules of Engagement YAML (sets target/ports/rate/checks)")
+    target.add_argument("--token", help="ownership token (required for non-local targets)")
+    target.add_argument("--rate", type=float, default=5.0, help="max requests per second")
+    target.add_argument("--audit", default="scans/audit.jsonl", help="request audit log path")
+    target.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
+    target.add_argument(
+        "--zap", action="store_true", help="also run the ZAP baseline (passive) scan"
+    )
+    brain = target.add_mutually_exclusive_group()
+    brain.add_argument(
+        "--ollama", metavar="MODEL",
+        help="judge findings with a free local Ollama model, e.g. qwen3:8b",
+    )
+    brain.add_argument(
+        "--live",
+        action="store_true",
+        help="judge findings with Claude Haiku; costs money and sends findings and "
+        "fetched pages to the Claude API",
+    )
+
+    scan = sub.add_parser("scan", parents=[target], help="scan a target you own")
     scan.add_argument("--db", help="save findings to this SQLite file")
-    scan.add_argument("--audit", default="scans/audit.jsonl", help="request audit log path")
-    scan.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
-    scan.add_argument("--zap", action="store_true", help="also run the ZAP baseline (passive) scan")
     scan.add_argument(
         "--agent",
         action="store_true",
         help="confirm findings with evidence and print a report (free stub brain, no AI)",
     )
-    scan.add_argument(
-        "--live",
-        action="store_true",
-        help="like --agent, but Claude Haiku judges each finding; costs money and "
-        "sends findings and fetched pages to the Claude API",
+    sub.add_parser(
+        "engage", parents=[target], help="open the app: approve a plan, then watch it run"
     )
 
     sub.add_parser("token", help="print a fresh ownership token")
@@ -222,4 +286,6 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.command == "token":
         return _token()
+    if args.command == "engage":
+        return _engage(args)
     return _scan(args)

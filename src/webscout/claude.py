@@ -9,7 +9,7 @@ MODEL = "claude-haiku-5-5"
 # because run_agent caps every tool result at 2000 characters.
 _INPUT_USD, _OUTPUT_USD = 0.10, 0.50
 
-_SYSTEM = """You check whether a reported web security finding is real, on a site \
+SYSTEM = """You check whether a reported web security finding is real, on a site \
 whose owner has authorized this scan.
 
 Use the fetch tool to request the finding's URL and look at the status, headers and \
@@ -22,7 +22,7 @@ Finish with one short line that starts with CONFIRMED, FALSE ALARM or INCONCLUSI
 then the evidence you saw, then the fix. Use INCONCLUSIVE when a plain GET cannot \
 settle it. Never claim evidence you did not see."""
 
-_FETCH = {
+FETCH = {
     "name": "fetch",
     "description": "HTTP GET a URL on the authorized host. Returns status, headers and body.",
     "input_schema": {
@@ -63,8 +63,8 @@ class ClaudeBrain:
                 model=MODEL,
                 max_tokens=8000,  # thinking counts towards this
                 output_config={"effort": "medium"},
-                system=_SYSTEM,
-                tools=[_FETCH],
+                system=SYSTEM,
+                tools=[FETCH],
                 # run_agent runs one tool per step
                 tool_choice={"type": "auto", "disable_parallel_tool_use": True},
                 messages=self._messages,

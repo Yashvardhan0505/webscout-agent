@@ -1,0 +1,158 @@
+import httpx
+import pytest
+
+from webscout import SafeClient
+from webscout.agentloop import Done, MockLLM, StubBrain, ToolCall
+from webscout.app import run_app
+from webscout.claude import BrainError
+from webscout.cli import main
+from webscout.engagement import Engagement, map_site
+from webscout.findings import Finding
+from webscout.ollama import OllamaBrain
+from webscout.roe import RoE
+
+URL = "http://127.0.0.1:3000/"
+SITE = {
+    "/": '<a href="/about#team">a</a><a href="http://evil.com/">x</a><a href="http://[bad">b</a>',
+    "/about": '<a href="/">home</a><a href="/gone">g</a>',
+}
+
+
+def _client(sent=None, site=SITE):
+    def handler(request):
+        if sent is not None:
+            sent.append(str(request.url))
+        body = site.get(request.url.path)
+        if body is None:
+            return httpx.Response(404, html="missing")
+        return httpx.Response(200, html=body)
+
+    return SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+
+
+def _drive(engagement, *commands):
+    out, script = [], iter(commands)
+
+    def read(_prompt):
+        try:
+            return next(script)
+        except StopIteration:
+            raise EOFError from None
+
+    run_app(engagement, RoE(target=URL), read=read, write=out.append)
+    return "\n".join(out)
+
+
+def test_map_follows_links_but_stays_in_scope():
+    sent = []
+    pages = map_site(_client(sent), URL)
+    assert [url for url, _ in pages] == [URL, URL + "about"]
+    assert sent == [URL, URL + "about", URL + "gone"]
+
+
+def test_map_follows_in_scope_redirect_and_respects_the_page_limit():
+    def handler(request):
+        if request.url.path == "/":
+            return httpx.Response(302, headers={"location": "/p0"})
+        n = int(request.url.path[2:])
+        return httpx.Response(200, html=f'<a href="/p{n + 1}">next</a>')
+
+    client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+    assert [u for u, _ in map_site(client, URL, max_pages=4)] == [URL + f"p{n}" for n in range(3)]
+
+
+def test_nothing_is_sent_before_the_plan_is_approved():
+    sent = []
+    out = _drive(Engagement(URL, _client(sent), StubBrain()), "/plan", "/help", "/report")
+    assert sent == []
+    assert "Incomplete" in out
+
+
+def test_full_run_confirms_each_issue_once_and_reports_every_page(tmp_path):
+    engagement = Engagement(URL, _client(), StubBrain())
+    report = tmp_path / "report.md"
+    out = _drive(engagement, "/run", f"/report {report}", f"/report {report}")
+    assert all(o.status == "done" for o in engagement.objectives)
+    titles = [a.finding.title for a in engagement.assessments]
+    assert len(titles) == len(set(titles)) == 4  # four header issues, each on two pages
+    text = report.read_text(encoding="utf-8")
+    assert f"- {URL}about" in text and "Incomplete" not in text
+    assert "Could not save" in out  # the second save must not overwrite the first
+
+
+def test_failed_scanner_is_reported_and_the_rest_still_runs():
+    def broken():
+        raise RuntimeError("docker is not running")
+
+    engagement = Engagement(URL, _client(), StubBrain(), scanners={"ZAP": broken})
+    out = _drive(engagement, "/run", "/report")
+    assert "Run ZAP: failed (docker is not running)" in out
+    assert engagement.assessments
+
+
+def test_dead_target_is_never_a_clean_result():
+    out = _drive(Engagement(URL, _client(site={}), StubBrain()), "/run", "/report")
+    assert "not a clean result" in out and "returned no HTML page" in out
+
+
+@pytest.mark.parametrize("problem", [KeyboardInterrupt, BrainError("model is down")])
+def test_pause_or_brain_failure_resumes_at_the_same_objective(problem):
+    class Flaky(StubBrain):
+        failed = False
+
+        def decide(self, goal, transcript):
+            if not self.failed:
+                self.failed = True
+                raise problem
+            return super().decide(goal, transcript)
+
+    engagement = Engagement(URL, _client(), Flaky())
+    _drive(engagement, "/run")
+    assert engagement.assessments == []
+    _drive(engagement, "/run")
+    assert len(engagement.assessments) == 4
+
+
+def test_terminal_control_codes_from_a_site_are_removed():
+    finding = Finding("zap", "low", "evil\x1b[2Jtitle", URL)
+    engagement = Engagement(
+        URL, _client(), MockLLM([Done("ok\x1b]0;x\x07")] * 9), scanners={"ZAP": lambda: [finding]}
+    )
+    out = _drive(engagement, "/run", "/report")
+    assert "\x1b" not in out and "\x07" not in out
+
+
+def test_engage_uses_the_same_ownership_gate_as_scan(capsys):
+    assert main(["engage", "http://example.com"]) == 2
+    assert "prove ownership" in capsys.readouterr().err
+
+
+def _ollama(*replies):
+    calls, left = [], list(replies)
+
+    def handler(request):
+        import json
+
+        calls.append(json.loads(request.content))
+        reply = left.pop(0)
+        return reply if isinstance(reply, httpx.Response) else httpx.Response(
+            200, json={"message": {"role": "assistant", **reply}}
+        )
+
+    return OllamaBrain("m", transport=httpx.MockTransport(handler)), calls
+
+
+def test_ollama_brain_calls_a_tool_then_finishes():
+    call = {"function": {"name": "fetch", "arguments": {"url": URL}}}
+    brain, calls = _ollama({"content": "", "tool_calls": [call, call]}, {"content": "CONFIRMED"})
+    assert brain.decide("goal", []) == ToolCall("fetch", {"url": URL})
+    assert brain.decide("goal", [{"tool": "fetch", "result": "HTTP 200"}]) == Done("CONFIRMED")
+    sent = calls[1]["messages"]
+    assert len(sent[2]["tool_calls"]) == 1  # the second call was never run, so never sent back
+    assert sent[3] == {"role": "tool", "tool_name": "fetch", "content": "HTTP 200"}
+
+
+def test_ollama_missing_model_is_a_clear_error():
+    brain, _ = _ollama(httpx.Response(404, json={"error": 'model "m" not found'}))
+    with pytest.raises(BrainError, match="not found"):
+        brain.decide("goal", [])

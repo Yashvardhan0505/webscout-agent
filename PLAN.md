@@ -361,3 +361,13 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Known limits: a target that answers 404 or redirects is still judged as if it were the page; ZAP and the built-in check word the same issue differently, so it is reported twice.
 - 95 tests pass.
 - **Next:** add CSP and referrer `<meta>` tags to twinfer in a pull request, then re-scan.
+
+### Session 21: 2026-12-22
+- twinfer: the CSP + referrer fix is open as a pull request. Its browser test failed because Playwright's `wait_for_function` uses eval, which the new CSP blocks. The fix is in the test (wait on a selector), so the policy stays on while it is tested.
+- Compared with Decepticon today (now at `BitterSecurity/Decepticon`): its installable app is a terminal CLI (the desktop app is unreleased), and its core idea is a plan the owner approves, then specialists with a fresh context per objective.
+- Added `webscout engage`: a terminal app on the same ownership and scope gate as `scan`. Plan, approve with `/run`, map the site, check headers on every page, confirm one objective per issue, `/report`. Ctrl+C pauses; a failed step is reported, never hidden.
+- Added `--ollama MODEL`: a free local model behind the same `decide()` interface. Tested against fakes only; no model is downloaded yet.
+- Real run on the DVWA lab: 1 page (the login page), 5 issues, 7 requests, all in the audit log.
+- Known limits: plain `<a>` links only, 10 pages, no login, one engagement per start (not saved between starts), no free-text chat.
+- 107 tests pass.
+- **Next, in order:** (1) a real local model and a check of its verdicts, (2) log in to the target so more than the login page is tested, (3) one specialist that tests for a real bug class (reflected XSS first), (4) saved sessions and chat, (5) fix proposals as pull requests, (6) XBOW benchmark numbers.
