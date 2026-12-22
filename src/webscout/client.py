@@ -55,10 +55,11 @@ class SafeClient:
             transport=transport, timeout=timeout, follow_redirects=False
         )
 
-    def is_risky(self, url: str, *, from_script: bool = False) -> bool:
+    def is_risky(self, url: str, *, unlinked: bool = False) -> bool:
         """True for a URL the owner excluded, or one that looks like it changes
-        something when this client is used for a logged-in scan. An address read out
-        of a script is held to that even logged out: no visitor would click it.
+        something when this client is used for a logged-in scan. An `unlinked`
+        address, read from a script or robots.txt, is held to that even logged out:
+        no visitor would click it.
 
         shortcut: judges by the words in the URL, so a harmless-looking link can
         still change data; list such paths under `avoid` in the RoE.
@@ -66,7 +67,7 @@ class SafeClient:
         parts = urlsplit(url)
         path = unquote(f"{parts.path}?{parts.query}")
         return any(word in path for word in self._avoid) or (
-            (self._logged_in or from_script) and _RISKY.search(path) is not None
+            (self._logged_in or unlinked) and _RISKY.search(path) is not None
         )
 
     def request(self, method: str, url: str, *, data: dict | None = None) -> httpx.Response:

@@ -1,0 +1,76 @@
+"""Look for files and folders the site should not be giving to everyone.
+
+Meant to run before any login, so a hit is open to anyone. The status code is not
+trusted: many sites answer 200 with their home page for a file that does not
+exist, so each file must also contain text only the real one would have. That
+text is the evidence, and it never includes a password or key from the file.
+"""
+from __future__ import annotations
+
+import re
+from urllib.parse import urljoin
+
+import httpx
+
+from .errors import ScopeError
+from .findings import Finding
+
+_CONFIG = ("high", "Exposed config or password file", "Anyone can read the site's settings, "
+           "which often hold passwords.")
+_KEY = ("high", "Exposed private key", "Anyone can download this key and act as its owner.")
+_GIT = ("high", "Exposed Git folder", "Anyone can rebuild the site's source code and its "
+        "history from this folder.")
+_DEBUG = ("low", "Exposed debug or status page", "This page tells an attacker how the server "
+          "is set up or used.")
+_LISTING = ("medium", "Open folder listing", "Anyone can see and open the files in this folder.")
+
+_ENV = re.compile(r"^(?:export )?[A-Z][A-Z0-9_]*(?:KEY|SECRET|PASSWORD|TOKEN|DATABASE_URL)=", re.M)
+_PHP = re.compile(r"\A\s*<\?php")  # source code: a server that ran the file would not show this
+
+# commonly exposed files: path -> (kind, text that proves it is the real file)
+# shortcut: small text files only; database dumps and archives need a size cap first
+_FILES = {
+    ".env": (_CONFIG, _ENV),
+    ".env.bak": (_CONFIG, _ENV),
+    "config.php.bak": (_CONFIG, _PHP),
+    "config.inc.php.bak": (_CONFIG, _PHP),
+    "config/config.inc.php.bak": (_CONFIG, _PHP),
+    "wp-config.php.bak": (_CONFIG, _PHP),
+    "wp-config.php~": (_CONFIG, _PHP),
+    ".aws/credentials": (_CONFIG, re.compile(r"^aws_access_key_id", re.M)),
+    ".git/HEAD": (_GIT, re.compile(r"\Aref: refs/heads/")),
+    "id_rsa": (_KEY, re.compile(r"\A-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    "phpinfo.php": (_DEBUG, re.compile(r"phpinfo\(\)</title>")),
+    "server-status": (_DEBUG, re.compile(r"<title>Apache Status</title>")),
+    "metrics": (_DEBUG, re.compile(r"^# HELP \w+", re.M)),
+}
+_FOLDERS = ("backup/", "backups/", "logs/", "uploads/")
+_LISTING_TITLE = re.compile(
+    r"<title>\s*(?:index of|listing directory|directory listing for) /[^<]*", re.IGNORECASE
+)
+
+
+def exposure_check(client, base_url: str, *, max_hidden: int = 10) -> list[Finding]:
+    robots = client.get(urljoin(base_url, "/robots.txt"))  # an error here means the site is down
+    # robots.txt asks search engines to stay away, which also points at private folders
+    hidden = [] if robots.status_code != 200 else [
+        p for p in re.findall(r"^\s*disallow:\s*(/[^\s#*$]+)\s*(?:#.*)?$", robots.text,
+                              re.IGNORECASE | re.MULTILINE)
+    ][:max_hidden]
+    wanted = {urljoin(base_url, path): rule for path, rule in _FILES.items()}
+    for folder in (*hidden, *_FOLDERS):
+        wanted.setdefault(urljoin(base_url, folder), (_LISTING, _LISTING_TITLE))
+
+    findings = []
+    for url, ((severity, title, detail), proof) in wanted.items():
+        if not client.scope.in_scope(url) or client.is_risky(url, unlinked=True):
+            continue
+        try:
+            response = client.get(url)
+        except (httpx.HTTPError, ScopeError):
+            continue
+        match = proof.search(response.text) if response.status_code == 200 else None
+        if match:
+            evidence = re.sub(r"\s+", " ", match.group(0)).strip()
+            findings.append(Finding("exposure", severity, title, url, detail, evidence))
+    return findings

@@ -157,7 +157,7 @@ def header_verdict(client: SafeClient, finding: Finding) -> str | None:
 def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
     """Confirm a bug one of WebScout's own probes proved, if the same proof comes
     back in a fresh response; otherwise None, so the brain judges it."""
-    if finding.check not in ("xss", "sqli") or not finding.evidence:
+    if finding.check not in ("xss", "sqli", "exposure") or not finding.evidence:
         return None
     try:
         body = client.get(finding.url).text

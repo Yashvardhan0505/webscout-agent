@@ -24,6 +24,24 @@ _HEADERS = {
 _META = {"Content-Security-Policy", "Referrer-Policy"}
 
 GUIDANCE = {
+    "Exposed config or password file":
+        "delete it from the web folder, then change every password and key in it",
+    "Exposed private key":
+        "delete it from the web folder and replace the key: treat it as stolen",
+    "Exposed Git folder":
+        "stop the server from serving `.git`, then change any password in the history",
+    "Exposed debug or status page":
+        "delete it or require a login",
+    "Session cookie readable by scripts":
+        "add the HttpOnly flag when you set this cookie",
+    "Session cookie allowed over plain HTTP":
+        "add the Secure flag, and serve the site over HTTPS only",
+    "Cookie has no SameSite setting":
+        "set SameSite=Lax (or Strict) when you set this cookie",
+    "Open redirect":
+        "only redirect to a fixed list of your own paths, never to a whole URL from the request",
+    "Open folder listing":
+        "turn listings off (Apache: `Options -Indexes`) and move private files out of the web folder",
     "Server version disclosed":
         "a setting in the main server config, not the site's repo (Apache: `ServerTokens Prod`, "
         "nginx: `server_tokens off`)",

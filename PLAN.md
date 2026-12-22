@@ -457,4 +457,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - 166 tests pass.
 - Built Option A: `discover_api` in `engagement.py` reads the site's script files for `/rest|/api` addresses that take a query parameter, and feeds them into the XSS and SQL-injection checks. Out-of-scope addresses are skipped. Risky ones are refused only in a logged-in scan: logged out, `change-password` was requested once and dropped because it answered 401. **Fixed:** addresses read from scripts are now always held to the risky-word rule, logged in or not. shortcut noted in code: GET endpoints with a literal query only.
 - **Pass mark met:** on Juice Shop, with no ZAP and no hand-fed URL, WebScout finds 3 API endpoints from scripts and reports the real error-based SQL injection at `/rest/products/search`, then confirms it in code (7 s). Evidence: `lab/baseline/webscout-juice-shop-js-discovery.txt`. 168 tests pass.
-- **Next:** this is GET-only. Login, checkout and other POST bugs still need the opt-in POST work or a real browser (Option B).
+- Goal: raise "finding real bugs" with three GET-only checks, one at a time, each measured against an answer key and followed by a quiz for the owner (`lab/bug-checks/NOTES.md`).
+  - [x] Exposed files (`exposure.py`): 3 of 8 found, 0 false alarms. Runs before login. 175 tests pass.
+  - [x] Open redirects (`redirectcheck.py`): 2 of 3 real ones found, 0 false alarms; two hardened DVWA levels correctly left alone.
+  - [x] Cookie settings (`cookies.py`): 1 real finding, 0 false alarms; the weakest on these labs, which set cookies well. 184 tests pass.
+  - Bug score raised 4 -> ~6. Still GET-only; labs are easy and partly known in advance.
+- **Later:** this is GET-only. Login, checkout and other POST bugs still need the opt-in POST work or a real browser (Option B).

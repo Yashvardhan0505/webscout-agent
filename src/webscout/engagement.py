@@ -18,9 +18,12 @@ from .agent import rank
 from .agentloop import BudgetExceeded
 from .checks import evaluate_headers
 from .claude import BrainError
+from .cookies import cookies_check
+from .exposure import exposure_check
 from .findings import DOUBT, Finding
 from .login import Login, LoginError, log_in, shows_login
 from .pipeline import Assessment, investigate
+from .redirectcheck import open_redirect_check
 from .scope import page_url
 from .sqli import sqli_check
 from .xss import reflected_xss_check
@@ -130,7 +133,7 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
             break
         absu = urldefrag(urljoin(base, path)).url
         if (absu in seen_u or not client.scope.in_scope(absu)
-                or client.is_risky(absu, from_script=True)):
+                or client.is_risky(absu, unlinked=True)):
             continue
         seen_u.add(absu)
         try:
@@ -146,7 +149,8 @@ class Engagement:
     def __init__(
         self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50,
         login: Login | None = None, password: str = "", test_xss: bool = False,
-        test_sqli: bool = False,
+        test_sqli: bool = False, test_exposure: bool = False, test_redirect: bool = False,
+        test_cookies: bool = False,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
@@ -164,6 +168,9 @@ class Engagement:
         self.coverage = "no pages mapped"
         self._home = ""  # the first logged-in page; empty until logged in
         self.objectives = [
+            # before the login, so that whatever it finds is open to anyone
+            *([Objective("Look for exposed files and folders", self._exposure)]
+              if test_exposure else []),
             *([Objective(f"Log in as {login.username}", self._log_in)] if login else []),
             Objective("Map the site", self._map),
             Objective("Check security headers on every page", self._check_headers),
@@ -171,6 +178,10 @@ class Engagement:
               if test_xss else []),
             *([Objective("Look for SQL injection (active, safe GET probes)", self._sqli)]
               if test_sqli else []),
+            *([Objective("Look for open redirects (safe GET probes)", self._redirect)]
+              if test_redirect else []),
+            *([Objective("Check how cookies are set", self._cookies)]
+              if test_cookies else []),
         ]
         for name, scan in (scanners or {}).items():
             title = f"Run {name}" + (" (not logged in)" if login else "")
@@ -196,6 +207,11 @@ class Engagement:
             raise
         except Exception as exc:  # scanners and networks fail in many ways
             objective.status, objective.result = "failed", str(exc)
+
+    def _exposure(self) -> str:
+        found = exposure_check(self._client, page_url(self.target))
+        self.findings += found
+        return f"{len(found)} exposed file(s) or folder(s)"
 
     def _log_in(self) -> str:
         self._home = log_in(self._client, self.login, self._password)
@@ -241,6 +257,18 @@ class Engagement:
         self.findings += found
         return f"{len(found)} SQL-injection finding(s)"
 
+    def _redirect(self) -> str:
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = open_redirect_check(self._client, self._pages + self._api)
+        self.findings += found
+        return f"{len(found)} open-redirect finding(s)"
+
+    def _cookies(self) -> str:
+        found = cookies_check(self._client, page_url(self.target), extra=self._pages)
+        self.findings += found
+        return f"{len(found)} cookie finding(s)"
+
     def _scan(self, scan: Callable[[], list[Finding]]) -> str:
         found = scan()
         self.findings += found
@@ -271,7 +299,8 @@ class Engagement:
         ]
 
     def _confirm(self, finding: Finding) -> str:
-        if self.login and not self._still_logged_in():
+        # an exposed file is open to anyone, so a failed login must not block its re-check
+        if self.login and finding.check != "exposure" and not self._still_logged_in():
             self._log_in()
         assessment = investigate(
             [finding], self._client, self.brain, max_cost_usd=self._max_cost_usd,

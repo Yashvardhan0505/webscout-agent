@@ -1,0 +1,44 @@
+import httpx
+
+from webscout import SafeClient
+from webscout.cookies import cookies_check
+
+URL = "http://127.0.0.1:3000/"
+HTTPS = "https://example.test/"
+
+
+def _client(cookie_lines, url=URL):
+    def handler(request):
+        h = [("set-cookie", c) for c in cookie_lines]
+        return httpx.Response(200, headers=h, text="ok")
+
+    return SafeClient(url, rate_per_second=1000, verified=True,
+                      transport=httpx.MockTransport(handler))
+
+
+def _titles(cookie_lines, url=URL):
+    return sorted(f.title for f in cookies_check(_client(cookie_lines, url), url))
+
+
+def test_session_cookie_without_httponly_is_high():
+    assert "Session cookie readable by scripts" in _titles(["sessionid=abc; Path=/"])
+
+
+def test_a_well_set_session_cookie_is_not_flagged_on_http():
+    # HttpOnly + SameSite set; Secure is not required on an http target
+    assert _titles(["PHPSESSID=abc; Path=/; HttpOnly; SameSite=Strict"]) == []
+
+
+def test_secure_is_required_only_on_https():
+    line = ["sid=abc; HttpOnly; SameSite=Lax"]
+    assert _titles(line) == []  # http: can't fault a missing Secure
+    assert "Session cookie allowed over plain HTTP" in _titles(line, HTTPS)
+
+
+def test_a_non_session_cookie_is_only_flagged_for_samesite():
+    assert _titles(["theme=dark; Path=/; HttpOnly"]) == ["Cookie has no SameSite setting"]
+
+
+def test_the_cookie_value_never_appears_in_a_finding():
+    found = cookies_check(_client(["token=SECRETVALUE; Path=/"]), URL)
+    assert found and "SECRETVALUE" not in repr(found)
