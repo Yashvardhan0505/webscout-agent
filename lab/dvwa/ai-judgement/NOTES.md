@@ -70,3 +70,20 @@ It meets the pass mark set for the second attempt. The gain is small, and comes 
 One right answer had a wrong reason: in round 1 the model confirmed `/phpinfo.php` by citing 127.0.0.1, not the private address ZAP had flagged.
 
 Raw answers: `dvwa-final.jsonl`, `holdout-final.jsonl`.
+
+# Cut-off rule (2026-12-22)
+
+When the model saw only the start of a page, "false alarm" now becomes "inconclusive", in code. The model's answers don't change, so these numbers come from passing the saved final answers through the new code, not from a new model run. This replaces the "What ships" table. Two rounds each.
+
+| | Before the rule | With the rule | Narrower rule (not used) |
+|---|---|---|---|
+| Original 23: real dismissed (of 15) | 3 / 2 | 1 / 0 | 3 / 2 |
+| - false alarms dismissed (of 8) | 6 / 7 | 0 / 0 | 2 / 3 |
+| - right answers | 18 / 19 | 12 / 12 | 14 / 15 |
+| New 16: real dismissed (of 8) | 3 / 3 | 0 / 0 | 0 / 0 |
+| - false alarms dismissed (of 8) | 6 / 6 | 3 / 3 | 3 / 3 |
+| - right answers | 11 / 11 | 8 / 8 | 8 / 8 |
+
+What it confirms is unchanged: 12 of the 15 real issues in the original 23 with 1 / 0 false alarms, and 5 of 8 in the new 16 with 2 / 2.
+
+**The cost is large:** on normal-sized pages the model can now confirm but hardly ever dismiss, so it sorts findings into "confirmed" and "check by hand". By right answers alone it is below ZAP's 15 of 23. It was kept because wrongly dismissing a real issue is the worse mistake. The narrower rule applied only when the flagged text was in the unseen part.

@@ -435,5 +435,6 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Second attempt: told the model to judge where the flagged text comes from, handled the dropped dot in code, and made contradictory answers inconclusive. On 16 new findings it got 12 and 14 right (GitHub version: 10 and 9) and confirmed all 8 real issues. On the original 23 it got 15 and 14, below the pass mark of more than 16, so it failed the test set in advance.
 - Removed the flagged-text part and kept the rest: 18 and 19 of the original 23, 11 and 11 of the new 16. That meets the pass mark.
 - Known weakness: the model sees only the first 2,000 characters, and calls a real issue further down a false alarm.
-- 154 tests pass.
-- **Next:** make "the page was cut off" mean inconclusive instead of a false alarm, then the README showcase (Phase 7).
+- Cut-off rule: when the model saw only the start of a page, "false alarm" becomes "inconclusive". Replaying the saved answers: real issues dismissed fell from 3 / 2 to 1 / 0 (original 23) and from 3 / 3 to 0 / 0 (new 16), but right answers fell to 12 / 12 and 8 / 8, because correct dismissals on long pages are lost too.
+- 157 tests pass.
+- **Next:** let the model read a long page in parts, so it can dismiss again; or the README showcase (Phase 7).

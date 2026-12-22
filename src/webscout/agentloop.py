@@ -14,6 +14,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+RESULT_LIMIT = 2000  # characters of a tool's result that the brain gets to see
+
 
 @dataclass(frozen=True)
 class ToolCall:
@@ -97,7 +99,7 @@ def run_agent(
         except Exception as exc:  # a tool failing (e.g. off-scope) must not crash the loop
             result = f"error: {exc}"
         transcript.append(
-            {"tool": decision.name, "args": decision.arguments, "result": str(result)[:2000]}
+            {"tool": decision.name, "args": decision.arguments, "result": str(result)[:RESULT_LIMIT]}
         )
     raise StepLimitReached(f"no result after {max_steps} steps")
 
@@ -121,6 +123,6 @@ def fetch_tool(
             f"{k}: {re.sub(r'=[^;]*', '=(hidden)', v, count=1) if k == 'set-cookie' else v}"
             for k, v in resp.headers.multi_items()
         )
-        return f"HTTP {resp.status_code}\n{headers}\n\n{resp.text[:2000]}"
+        return f"HTTP {resp.status_code}\n{headers}\n\n{resp.text[:RESULT_LIMIT]}"
 
     return fetch

@@ -83,7 +83,7 @@ python -m webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges ea
 python -m webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a model on your own PC
 ```
 
-`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 easy findings right with thinking and 3 of 10 without. On 23 harder ones from a real ZAP scan, WebScout with this model was right 18 and 19 times over two rounds, where ZAP alone is right on 15. It still dismissed 2 to 3 of the 15 real issues, and it sees only the start of a page, so check what it calls a false alarm by hand ([results](lab/dvwa/ai-judgement/NOTES.md)). It fits an 8 GB graphics card. `--live` and `--ollama` work with both `scan` and `engage`.
+`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 easy findings right with thinking and 3 of 10 without. On 23 harder ones from a real ZAP scan (15 real, 8 false), it confirmed 12 of the real ones and at most 1 false one in each of two rounds. The model sees only the start of a page, so on longer pages WebScout reports "inconclusive" instead of "false alarm": treat the AI as a way to sort findings into confirmed and check-by-hand ([results](lab/dvwa/ai-judgement/NOTES.md)). It fits an 8 GB graphics card. `--live` and `--ollama` work with both `scan` and `engage`.
 
 `--live` costs money and sends the findings and fetched page text to the Claude API. Put `ANTHROPIC_API_KEY=...` in a local `.env` (gitignored). `max_cost_usd` in the RoE file stops the scan (default $0.50).
 

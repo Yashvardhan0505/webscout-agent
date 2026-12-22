@@ -104,3 +104,18 @@ def test_a_verdict_with_both_labels_settles_nothing(said, contradicts):
         finding = Finding("zap", "low", "A", "http://127.0.0.1:3000/")
         verdict = investigate([finding], c, MockLLM([Done(said)]))[0].verdict
     assert verdict.startswith("INCONCLUSIVE") == contradicts and said in verdict
+
+
+@pytest.mark.parametrize("size, said, settled", [
+    (9000, "**FALSE ALARM**: nothing there", False),
+    (100, "FALSE ALARM: nothing there", True),
+    (9000, "CONFIRMED: it is in the first lines", True),
+])
+def test_a_cut_off_page_cannot_prove_a_false_alarm(size, said, settled):
+    url = "http://127.0.0.1:3000/"
+    site = httpx.MockTransport(lambda r: httpx.Response(200, text="x" * size))
+    brain = MockLLM([ToolCall("fetch", {"url": url}), Done(said)])
+    with SafeClient(url, transport=site) as c:
+        verdict = investigate([Finding("zap", "low", "A", url)], c, brain)[0].verdict
+    assert (verdict == said) == settled
+    assert settled or verdict.startswith("INCONCLUSIVE")

@@ -12,11 +12,12 @@ import re
 from dataclasses import dataclass
 
 from .agent import triage
-from .agentloop import StepLimitReached, fetch_tool, run_agent
+from .agentloop import RESULT_LIMIT, StepLimitReached, fetch_tool, run_agent
 from .checks import header_verdict
 from .findings import Finding
 
 _CONTRADICTION = re.compile(r"\W*(CONFIRMED\W+FALSE ALARM|FALSE ALARM\W+CONFIRMED)\b", re.IGNORECASE)
+_FALSE_ALARM = re.compile(r"\W*FALSE ALARM\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,13 @@ def investigate(
         if verdict is not None:
             assessments.append(Assessment(f, verdict))
             continue
-        tools = {"fetch": fetch_tool(client, allowed, f.url)}
+        fetch, lengths = fetch_tool(client, allowed, f.url), []
+
+        def measured_fetch(url: str, fetch=fetch, lengths=lengths) -> str:
+            result = fetch(url)
+            lengths.append(len(result))
+            return result
+
         goal = (  # the URL has a line of its own, so no punctuation can be mistaken for it
             f"URL: {f.url}\nFinding: [{f.severity}] {f.title}\n"
             "Confirm whether this finding is real and give a one-line fix. "
@@ -51,12 +58,14 @@ def investigate(
         )
         try:
             verdict = run_agent(
-                brain, tools, goal, max_steps=max_steps, max_cost_usd=max_cost_usd
+                brain, {"fetch": measured_fetch}, goal, max_steps=max_steps, max_cost_usd=max_cost_usd
             )
         except StepLimitReached:
             verdict = "inconclusive (step limit reached)"
         if _CONTRADICTION.match(verdict):
             verdict = f"INCONCLUSIVE: the model contradicted itself. It said: {verdict}"
+        elif _FALSE_ALARM.match(verdict) and max(lengths, default=0) > RESULT_LIMIT:
+            verdict = f"INCONCLUSIVE: the model saw only the start of the page. It said: {verdict}"
         assessments.append(Assessment(f, verdict))
     return assessments
 
