@@ -63,6 +63,17 @@ Reflected XSS runs under `engage` when `xss` is in the RoE `checks` list (it is 
 
 It also tests those inputs for **SQL injection**, safely: a single quote that triggers a database error, or a `'1'='1'` / `'1'='2'` pair where the true condition reproduces the page and the false one changes it. No `UNION`, stacked queries, time delays or data-changing payloads. On DVWA it flags the SQL-injection page at "low" and stays silent at "impossible". Both active checks run under `engage` when `xss`/`sqli` are in the RoE `checks` (they are by default).
 
+## Fix proposals
+
+```bash
+python -m webscout engage http://127.0.0.1:3000 --db scan.db
+python -m webscout fix --db scan.db --repo ../my-site --server apache   # or nginx, static
+```
+
+Writes the missing security headers as a file in the site's repo and prints the commands to open a pull request. It never pushes, merges or touches a live server, and never overwrites a file. XSS and SQL injection depend on the app's code, so it says what to change instead of guessing. Issues the AI judged a false alarm are left out.
+
+Only the Apache file works as soon as it is deployed (with `mod_headers` on and `AllowOverride` permitting it). The nginx file has to be included, and the static tags copied into each page. Check the Content-Security-Policy against your pages first, then scan again after deploying.
+
 ## AI verdicts
 
 ```bash

@@ -1,4 +1,4 @@
-"""`python -m webscout scan <target>`, `engage <target>` and `token`."""
+"""`python -m webscout`: the scan, engage, fix and token commands."""
 from __future__ import annotations
 
 import argparse
@@ -17,6 +17,7 @@ from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
 from .findings import SEVERITIES, Finding
+from .fixes import APPLY, FILENAME, propose_fixes
 from .login import PASSWORD_VARIABLE
 from .nuclei import run_nuclei
 from .ollama import OllamaBrain
@@ -176,14 +177,19 @@ def _engage(args) -> int:
         roe.target, verified=verified, rate_per_second=roe.rate_per_second, audit=audit,
         allowed_ports=roe.allowed_ports, logged_in=roe.login is not None, avoid=roe.avoid,
     ) as client:
-        run_app(
-            Engagement(
-                roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
-                login=roe.login, password=password, test_xss="xss" in roe.checks,
-                test_sqli="sqli" in roe.checks,
-            ),
-            roe,
+        engagement = Engagement(
+            roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
+            login=roe.login, password=password,
+            test_xss="xss" in roe.checks, test_sqli="sqli" in roe.checks,
         )
+        run_app(engagement, roe)
+    if args.db and engagement.findings:
+        with FindingStore(args.db) as store:
+            scan_id = store.save_scan(
+                roe.target, engagement.real_findings(),
+                {o.title: o.status for o in engagement.objectives},
+            )
+        print(f"saved as scan #{scan_id} in {args.db}")
     return 0
 
 
@@ -246,6 +252,46 @@ def _scan(args) -> int:
     return 0
 
 
+def _fix(args) -> int:
+    """Write proposed header fixes into a repo and print the git/PR commands."""
+    if not (Path(args.repo) / ".git").exists():
+        print(f"{args.repo} is not a git repository", file=sys.stderr)
+        return 2
+    latest = None
+    if Path(args.db).is_file():  # opening a missing file would create it
+        with FindingStore(args.db) as store:
+            latest = store.latest_scan()
+    if latest is None:
+        print(f"no scan in {args.db}; run scan or engage with --db first", file=sys.stderr)
+        return 2
+    target, findings = latest
+    print(f"Fixes for {target} (newest scan in {args.db})")
+    files, notes = propose_fixes(findings, args.server)
+    for name, content in files.items():
+        dest = Path(args.repo) / name
+        if dest.exists():
+            print(f"{name} already exists; not overwriting. Add this to it by hand:\n\n{content}",
+                  file=sys.stderr)
+            return 2
+        dest.write_text(content + "\n", encoding="utf-8")
+        print(f"wrote {name}")
+    for note in notes:
+        print(f"not auto-fixed - {note}")
+    if files:
+        name = FILENAME[args.server]
+        print(f"\n{APPLY[args.server]}")
+        print("Check the Content-Security-Policy against your pages: it can block inline scripts "
+              "and other sites' files.")
+        print("\nReview it, then:")
+        print("  git switch -c webscout/security-headers")
+        print(f"  git add {name}")
+        print('  git commit -m "Add security headers"')
+        print("  git push -u origin webscout/security-headers")
+        print("  gh pr create --fill")
+        print("\nAfter you merge and deploy, scan again to prove the findings are gone.")
+    return 0
+
+
 def _token() -> int:
     print(make_token())
     print(
@@ -274,6 +320,7 @@ def main(argv=None) -> int:
     target.add_argument(
         "--zap", action="store_true", help="also run the ZAP baseline (passive) scan"
     )
+    target.add_argument("--db", help="save findings to this SQLite file")
     brain = target.add_mutually_exclusive_group()
     brain.add_argument(
         "--ollama", metavar="MODEL",
@@ -287,7 +334,6 @@ def main(argv=None) -> int:
     )
 
     scan = sub.add_parser("scan", parents=[target], help="scan a target you own")
-    scan.add_argument("--db", help="save findings to this SQLite file")
     scan.add_argument(
         "--agent",
         action="store_true",
@@ -297,6 +343,11 @@ def main(argv=None) -> int:
         "engage", parents=[target], help="open the app: approve a plan, then watch it run"
     )
 
+    fix = sub.add_parser("fix", help="write proposed header fixes into a repo you review")
+    fix.add_argument("--db", required=True, help="results saved with --db by scan or engage")
+    fix.add_argument("--repo", required=True, help="path to the site's git repository")
+    fix.add_argument("--server", choices=list(FILENAME), required=True,
+                     help="how the site is served, which decides the fix format")
     sub.add_parser("token", help="print a fresh ownership token")
 
     args = parser.parse_args(argv)
@@ -304,4 +355,6 @@ def main(argv=None) -> int:
         return _token()
     if args.command == "engage":
         return _engage(args)
+    if args.command == "fix":
+        return _fix(args)
     return _scan(args)

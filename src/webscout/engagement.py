@@ -201,6 +201,12 @@ class Engagement:
                 lambda finding=group[0]: self._confirm(finding),
             ))
 
+    def real_findings(self) -> list[Finding]:
+        """Every finding except the issues the brain judged a false alarm."""
+        false = {a.finding.title.casefold() for a in self.assessments
+                 if a.verdict.lstrip("*# ").upper().startswith("FALSE ALARM")}
+        return [f for f in self.findings if f.title.casefold() not in false]
+
     def _confirm(self, finding: Finding) -> str:
         if self.login and not self._still_logged_in():
             self._log_in()

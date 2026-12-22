@@ -87,6 +87,13 @@ class FindingStore:
         ).fetchall()
         return [Finding(*row) for row in rows]
 
+    def latest_scan(self) -> tuple[str, list[Finding]] | None:
+        """The newest scan's target and findings, or None if there is no scan."""
+        row = self._conn.execute(
+            "SELECT id, target FROM scans ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        return (row[1], self.findings_for(row[0])) if row else None
+
     def close(self) -> None:
         self._conn.close()
 

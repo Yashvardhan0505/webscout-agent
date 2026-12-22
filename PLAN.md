@@ -418,3 +418,12 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Generated a real one from DVWA at security=low: 7 issues (5 headers + reflected XSS + error-based SQLi), 144 per-page findings, the two real bugs carrying their reflected-marker / mysqli evidence.
 - 139 tests pass.
 - **Next:** Phase 6b (fix proposals as pull requests) or run the report with AI (ollama/live) verdicts instead of the stub.
+
+### Session 27: 2026-12-22
+- Phase 6b, first version: `webscout fix` turns saved findings into a header file (Apache, nginx or static `<meta>` tags) in the site's repo and prints the pull request commands. The owner pushes and merges. XSS and SQL injection get guidance only, never guessed code.
+- `engage --db` now saves its findings, leaving out issues the AI judged a false alarm, so `fix` can use them.
+- **Proof on a throwaway Apache site:** 10 findings, fix, branch, local merge, re-scan: 2 left (server version, a server setting). No real pull request was opened in this test.
+- Caught on the way: a bare `Header` line in `.htaccess` makes Apache answer 500 to every page when mod_headers is off, and it is off by default in the image tested. The file now guards against that; with the module off the site stays up and the re-scan shows the findings are still there.
+- Limits: headers only; the nginx and static files need a manual step; an existing `.htaccess` is never edited; the default CSP can block inline scripts; the AI does not write any fix.
+- 148 tests pass.
+- **Next:** Phase 5, measure scanners alone against scanners + agent; then the README showcase (Phase 7).
