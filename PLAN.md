@@ -400,3 +400,13 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Limits: reflected only (not stored or DOM XSS), GET inputs only, no JavaScript-built forms, judges reflection by a raw-marker match (a page that strips only `<`/`>` but not quotes could still be attackable in an attribute/script context and would read as safe).
 - 131 tests pass.
 - **Next:** feed XSS findings to the AI confirm stage on a live/ollama run, or add stored-XSS and a basic SQLi probe.
+
+### Session 25: 2026-12-22
+- Second bug-finding specialist: a safe SQL-injection probe (`sqli.sqli_check`), reusing the XSS target finder. Two read-only signals: error-based (a single quote makes an injectable query fail with a database error a benign value did not) and boolean-based (`AND '1'='1'` reproduces the page, `AND '1'='2'` changes it). No UNION, stacked queries, time delays or data-changing payloads.
+- First confirmed DVWA responses, then built to match: at low the quote gives a `mysqli_` error and the true/false pair differ; at impossible every response is identical.
+- **Proof on DVWA: 1 error-based finding at low, 0 at impossible**, evidence is the `mysqli_sql_exception` line.
+- 2-4 requests per input (error pair, then the boolean pair only if no error and budget allows), inside the same 40-request budget.
+- Runs under `engage` when `sqli` is in the RoE checks (now a default), as an objective after the XSS one.
+- Limits: GET inputs only, quote-style payload (misses pure numeric contexts), boolean rule needs a stable page so a randomly-changing page is skipped rather than flagged (misses, never false-positives), no time-based/blind-only cases.
+- 136 tests pass.
+- **Next:** run the XSS/SQLi findings through the AI confirm stage on an ollama run, or the HTML/PDF report (Phase 6).

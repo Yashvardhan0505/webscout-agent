@@ -61,6 +61,8 @@ On DVWA it finds the reflected-XSS bug at the "low" security level and reports n
 
 Reflected XSS runs under `engage` when `xss` is in the RoE `checks` list (it is by default).
 
+It also tests those inputs for **SQL injection**, safely: a single quote that triggers a database error, or a `'1'='1'` / `'1'='2'` pair where the true condition reproduces the page and the false one changes it. No `UNION`, stacked queries, time delays or data-changing payloads. On DVWA it flags the SQL-injection page at "low" and stays silent at "impossible". Both active checks run under `engage` when `xss`/`sqli` are in the RoE `checks` (they are by default).
+
 ## AI verdicts
 
 ```bash

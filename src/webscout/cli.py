@@ -180,6 +180,7 @@ def _engage(args) -> int:
             Engagement(
                 roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
                 login=roe.login, password=password, test_xss="xss" in roe.checks,
+                test_sqli="sqli" in roe.checks,
             ),
             roe,
         )

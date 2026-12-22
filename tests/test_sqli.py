@@ -1,0 +1,80 @@
+import httpx
+
+from webscout import SafeClient
+from webscout.agentloop import StubBrain
+from webscout.engagement import Engagement
+from webscout.sqli import sqli_check
+
+URL = "http://127.0.0.1:3000/"
+
+
+def _client(handler):
+    return SafeClient(URL, rate_per_second=1000, logged_in=True,
+                      transport=httpx.MockTransport(handler))
+
+
+def _page(client, path="q"):
+    return (URL + path, client.get(URL + path))
+
+
+FORM = '<form><input name="id"></form>'
+
+
+def test_error_based_injection_is_reported():
+    def handler(request):
+        v = request.url.params.get("id", "")
+        if "'" in v:
+            return httpx.Response(200, html=FORM + "You have an error in your SQL syntax near ''")
+        return httpx.Response(200, html=FORM + "<tr>Alice</tr>")
+
+    client = _client(handler)
+    findings = sqli_check(client, [_page(client)])
+    assert len(findings) == 1 and "error-based" in findings[0].title
+    assert "SQL syntax" in findings[0].evidence
+
+
+def test_boolean_based_injection_is_reported():
+    def handler(request):
+        v = request.url.params.get("id", "")
+        rows = "" if "'1'='2" in v else "<tr>Alice</tr>"  # false condition hides the row
+        return httpx.Response(200, html=f"{FORM}<table>{rows}</table> you asked {v}")
+
+    client = _client(handler)
+    findings = sqli_check(client, [_page(client)])
+    assert len(findings) == 1 and "boolean-based" in findings[0].title
+
+
+def test_parameterised_input_is_not_reported():
+    def handler(request):  # the value never changes the page: nothing to find
+        return httpx.Response(200, html=FORM + "<tr>Alice</tr> fixed")
+
+    assert sqli_check(_client(handler), [_page(_client(handler))]) == []
+
+
+def test_request_budget_is_respected():
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(200, html=FORM + "<tr>Alice</tr>")  # no error, so 4 probes/input
+
+    client = _client(handler)
+    pages = [_page(client, f"p{n}") for n in range(5)]
+    calls.clear()
+    sqli_check(client, pages, max_requests=5)
+    assert len(calls) == 4  # one input fully probed (4), the next would exceed 5
+
+
+def test_engagement_runs_sqli_only_when_asked():
+    def handler(request):
+        v = request.url.params.get("id", "")
+        return httpx.Response(200, html=FORM + ("err SQL syntax" if "'" in v else "<tr>A</tr>"))
+
+    def found(test_sqli):
+        client = _client(handler)
+        e = Engagement(URL, client, StubBrain(), test_sqli=test_sqli)
+        while (o := e.next_objective()) is not None:
+            e.run(o)
+        return any(f.check == "sqli" for f in e.findings)
+
+    assert found(True) and not found(False)
