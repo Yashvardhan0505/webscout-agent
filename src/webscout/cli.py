@@ -186,7 +186,7 @@ def _engage(args) -> int:
     if args.db and engagement.findings:
         with FindingStore(args.db) as store:
             scan_id = store.save_scan(
-                roe.target, engagement.real_findings(),
+                roe.target, engagement.reviewed_findings(),
                 {o.title: o.status for o in engagement.objectives},
             )
         print(f"saved as scan #{scan_id} in {args.db}")

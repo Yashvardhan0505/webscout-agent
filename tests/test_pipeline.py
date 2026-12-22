@@ -55,3 +55,52 @@ def test_format_report():
     )
     assert "WebScout report for http://x" in report
     assert "XSS" in report and "CONFIRMED" in report
+
+
+@pytest.mark.parametrize("title", [
+    "Missing Content-Security-Policy", "Content Security Policy (CSP) Header Not Set",
+])
+def test_header_findings_are_settled_in_code_without_the_brain(title):
+    def verdict(headers):
+        site = httpx.MockTransport(lambda r: httpx.Response(200, headers=headers, text="x"))
+        brain = MockLLM([], cost_per_step=1)
+        with SafeClient("http://127.0.0.1:3000", transport=site) as c:
+            finding = Finding("zap", "medium", title, "http://127.0.0.1:3000/")
+            out = investigate([finding], c, brain)[0].verdict
+        assert brain.cost_usd == 0
+        return out
+
+    assert verdict({}).startswith("CONFIRMED")
+    assert verdict({"content-security-policy": "default-src 'self'"}).startswith("FALSE ALARM")
+
+
+def test_every_renamed_header_finding_is_one_the_code_can_report():
+    from webscout.checks import _DECIDABLE, evaluate_headers
+
+    response = httpx.Response(200, headers={"server": "nginx/1.2"},
+                              request=httpx.Request("GET", "https://x.test/"))
+    assert {f.title for f in evaluate_headers(response, "https://x.test/")} == _DECIDABLE
+
+
+def test_a_dot_the_model_drops_from_the_url_is_put_back():
+    asked, url = [], "http://127.0.0.1:3000/a."
+
+    def site(request):
+        asked.append(str(request.url))
+        return httpx.Response(200, text="x")
+
+    brain = MockLLM([ToolCall("fetch", {"url": url.rstrip(".")}), Done("ok")])
+    with SafeClient(url, transport=httpx.MockTransport(site)) as c:
+        investigate([Finding("zap", "low", "A", url)], c, brain, allowed={url})
+    assert asked == [url]
+
+
+@pytest.mark.parametrize("said, contradicts", [
+    ("**CONFIRMED** FALSE ALARM: no address shown", True),
+    ("CONFIRMED: this is not a false alarm", False),
+])
+def test_a_verdict_with_both_labels_settles_nothing(said, contradicts):
+    with _client() as c:
+        finding = Finding("zap", "low", "A", "http://127.0.0.1:3000/")
+        verdict = investigate([finding], c, MockLLM([Done(said)]))[0].verdict
+    assert verdict.startswith("INCONCLUSIVE") == contradicts and said in verdict

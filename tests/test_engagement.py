@@ -109,11 +109,12 @@ def test_pause_or_brain_failure_resumes_at_the_same_objective(problem):
                 raise problem
             return super().decide(goal, transcript)
 
-    engagement = Engagement(URL, _client(), Flaky())
+    needs_brain = Finding("zap", "high", "XSS", URL)  # header findings never reach the brain
+    engagement = Engagement(URL, _client(), Flaky(), scanners={"ZAP": lambda: [needs_brain]})
     _drive(engagement, "/run")
     assert engagement.assessments == []
     _drive(engagement, "/run")
-    assert len(engagement.assessments) == 4
+    assert len(engagement.assessments) == 5
 
 
 def test_terminal_control_codes_from_a_site_are_removed():

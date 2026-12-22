@@ -9,6 +9,7 @@ git/PR commands, leaving the push to you.
 from __future__ import annotations
 
 from .agent import rank
+from .findings import DOUBT
 
 # header finding title -> (header, conservative default value)
 _HEADERS = {
@@ -71,6 +72,9 @@ def propose_fixes(findings, server: str) -> tuple[dict[str, str], list[str]]:
         if f.title in seen:
             continue
         seen.add(f.title)
+        if f.detail.startswith(DOUBT):
+            notes.append(f"{f.title}: judged a false alarm. Check by hand before fixing it.")
+            continue
         if f.title in _HEADERS:
             header, value = _HEADERS[f.title]
             if server == "static" and header not in _META:

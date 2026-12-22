@@ -7,6 +7,9 @@ from dataclasses import dataclass
 # low to high; scanners like Nuclei use "critical", so it tops the scale
 SEVERITIES = ("info", "low", "medium", "high", "critical")
 
+# starts the detail of a saved finding that was judged a false alarm
+DOUBT = "[Judged a false alarm, check by hand]"
+
 _TAG = re.compile(r"<[^>]+>")
 
 

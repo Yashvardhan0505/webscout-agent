@@ -81,10 +81,10 @@ def test_stub_brain_fetches_then_reports():
     from webscout.agentloop import StubBrain
 
     brain = StubBrain()
-    goal = "Confirm this: [high] XSS at http://127.0.0.1:3000/x. Use fetch(url)."
+    goal = "URL: http://127.0.0.1:3000/x\nFinding: [high] XSS"
     first = brain.decide(goal, [])
     assert isinstance(first, ToolCall)
-    assert first.arguments["url"] == "http://127.0.0.1:3000/x"  # trailing period stripped
+    assert first.arguments["url"] == "http://127.0.0.1:3000/x"
 
     done = brain.decide(goal, [{"tool": "fetch", "result": "HTTP 200\nbody"}])
     assert isinstance(done, Done)

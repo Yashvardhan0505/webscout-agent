@@ -7,7 +7,7 @@ SafeClient it is given, so no objective can leave the approved scope.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from urllib.parse import urldefrag, urljoin
 
@@ -17,7 +17,7 @@ from .agent import rank
 from .agentloop import BudgetExceeded
 from .checks import evaluate_headers
 from .claude import BrainError
-from .findings import Finding
+from .findings import DOUBT, Finding
 from .login import Login, LoginError, log_in, shows_login
 from .pipeline import Assessment, investigate
 from .scope import page_url
@@ -201,11 +201,16 @@ class Engagement:
                 lambda finding=group[0]: self._confirm(finding),
             ))
 
-    def real_findings(self) -> list[Finding]:
-        """Every finding except the issues the brain judged a false alarm."""
-        false = {a.finding.title.casefold() for a in self.assessments
-                 if a.verdict.lstrip("*# ").upper().startswith("FALSE ALARM")}
-        return [f for f in self.findings if f.title.casefold() not in false]
+    def reviewed_findings(self) -> list[Finding]:
+        """Every finding, with a doubt noted on the issues judged a false alarm.
+        None are dropped: the brain sometimes dismisses a real issue."""
+        doubts = {a.finding.title.casefold(): a.verdict for a in self.assessments
+                  if a.verdict.lstrip("*# ").upper().startswith("FALSE ALARM")}
+        return [
+            replace(f, detail=f"{DOUBT} {doubts[f.title.casefold()]} {f.detail}")
+            if f.title.casefold() in doubts else f
+            for f in self.findings
+        ]
 
     def _confirm(self, finding: Finding) -> str:
         if self.login and not self._still_logged_in():

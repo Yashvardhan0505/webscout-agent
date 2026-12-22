@@ -97,17 +97,21 @@ def test_apache_fix_cannot_break_a_server_without_mod_headers():
     assert conf.endswith("</IfModule>")
 
 
-def test_engage_saves_findings_without_the_false_alarms(tmp_path, monkeypatch):
+def test_engage_keeps_doubted_findings_and_fix_only_mentions_them(tmp_path, monkeypatch):
     import webscout.cli as cli
     from webscout.pipeline import Assessment
 
     def fake_run(engagement, roe):
-        engagement.findings = [_f("real"), _f("wrong")]
-        engagement.assessments = [Assessment(_f("real"), "CONFIRMED"),
-                                  Assessment(_f("wrong"), "FALSE ALARM: not there")]
+        engagement.findings = ALL[:2]
+        engagement.assessments = [Assessment(ALL[0], "CONFIRMED"),
+                                  Assessment(ALL[1], "FALSE ALARM: not there")]
 
     monkeypatch.setattr(cli, "run_app", fake_run)
     path = str(tmp_path / "scan.db")
     assert main(["engage", URL, "--db", path, "--audit", str(tmp_path / "a.jsonl")]) == 0
     with FindingStore(path) as store:
-        assert [f.title for f in store.latest_scan()[1]] == ["real"]
+        saved = store.latest_scan()[1]
+    assert [f.title for f in saved] == [f.title for f in ALL[:2]]
+    files, notes = propose_fixes(saved, "apache")
+    assert "nosniff" not in files[".htaccess"]
+    assert "Check by hand" in notes[0]

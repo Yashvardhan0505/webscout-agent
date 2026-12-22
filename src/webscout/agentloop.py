@@ -63,9 +63,9 @@ class StubBrain:
 
     def decide(self, goal: str, transcript: list[dict]) -> ToolCall | Done:
         if not transcript:
-            m = re.search(r"https?://\S+", goal)
+            m = re.search(r"URL: (\S+)", goal)
             if m:
-                return ToolCall("fetch", {"url": m.group(0).rstrip(".")})
+                return ToolCall("fetch", {"url": m.group(1)})
         saw = " ".join(transcript[-1].get("result", "").split())[:80] if transcript else ""
         return Done(f"unconfirmed - no AI model set (evidence only). saw: {saw}")
 
@@ -102,12 +102,17 @@ def run_agent(
     raise StepLimitReached(f"no result after {max_steps} steps")
 
 
-def fetch_tool(client, allowed: set[str] | None = None) -> Callable[[str], str]:
+def fetch_tool(
+    client, allowed: set[str] | None = None, finding_url: str = ""
+) -> Callable[[str], str]:
     """The agent's only network tool: a scoped GET through SafeClient. Returns
     the status, headers and a slice of the body as text evidence. With `allowed`,
     only those URLs: a page that tricks the brain cannot make it act on the site."""
 
     def fetch(url: str) -> str:
+        # models tend to drop a dot at the end of a URL
+        if url.rstrip(".") == finding_url.rstrip("."):
+            url = finding_url
         if allowed is not None and url not in allowed:
             raise ValueError("only pages the scan already found can be fetched")
         resp = client.get(url)

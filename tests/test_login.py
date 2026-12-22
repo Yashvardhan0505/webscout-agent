@@ -10,6 +10,7 @@ from webscout.app import run_app
 from webscout.audit import AuditLog
 from webscout.cli import main
 from webscout.engagement import Engagement
+from webscout.findings import Finding
 from webscout.login import Login, LoginError, log_in
 from webscout.roe import RoE, load_roe
 
@@ -148,7 +149,11 @@ def test_tricked_brain_cannot_act_on_the_site_or_see_the_session():
             return ToolCall("fetch", {"url": URL + "transfer?to=mallory"})
 
     site = Site()
-    _run(_engagement(site, Tricked()))
+    engagement = Engagement(  # header findings never reach the brain, so give it another
+        URL, site.client(), Tricked(), login=LOGIN, password="pw-1",
+        scanners={"ZAP": lambda: [Finding("zap", "high", "XSS", URL)]},
+    )
+    _run(engagement)
     assert "/transfer" not in {path for _, path in site.sent}
     assert "already found" in "".join(seen)
 

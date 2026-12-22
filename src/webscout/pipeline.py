@@ -8,11 +8,15 @@ later. This is the "proof, not guesses" step.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from .agent import triage
 from .agentloop import StepLimitReached, fetch_tool, run_agent
+from .checks import header_verdict
 from .findings import Finding
+
+_CONTRADICTION = re.compile(r"\W*(CONFIRMED\W+FALSE ALARM|FALSE ALARM\W+CONFIRMED)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -30,16 +34,20 @@ def investigate(
     max_cost_usd: float = 0.50,
     allowed: set[str] | None = None,
 ) -> list[Assessment]:
-    """Triage, then let the brain confirm each finding using the scope-locked
-    fetch tool. A finding that can't be settled in max_steps is marked
-    inconclusive; the cost ceiling (BudgetExceeded) stops the whole scan."""
-    tools = {"fetch": fetch_tool(client, allowed)}
+    """Triage, settle header findings in code, then let the brain confirm the
+    rest using the scope-locked fetch tool. A finding that can't be settled in
+    max_steps is marked inconclusive; the cost ceiling (BudgetExceeded) stops the whole scan."""
     assessments: list[Assessment] = []
     for f in triage(findings):
-        goal = (
-            f"Confirm whether this finding is real and give a one-line fix. "
-            f"Finding: [{f.severity}] {f.title} at {f.url}. "
-            f"Use fetch(url) to re-check within scope and cite what you saw."
+        verdict = header_verdict(client, f)
+        if verdict is not None:
+            assessments.append(Assessment(f, verdict))
+            continue
+        tools = {"fetch": fetch_tool(client, allowed, f.url)}
+        goal = (  # the URL has a line of its own, so no punctuation can be mistaken for it
+            f"URL: {f.url}\nFinding: [{f.severity}] {f.title}\n"
+            "Confirm whether this finding is real and give a one-line fix. "
+            "Use fetch(url) to re-check within scope and cite what you saw."
         )
         try:
             verdict = run_agent(
@@ -47,6 +55,8 @@ def investigate(
             )
         except StepLimitReached:
             verdict = "inconclusive (step limit reached)"
+        if _CONTRADICTION.match(verdict):
+            verdict = f"INCONCLUSIVE: the model contradicted itself. It said: {verdict}"
         assessments.append(Assessment(f, verdict))
     return assessments
 

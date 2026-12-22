@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 import httpx
 
 from .client import SafeClient
+from .errors import ScopeError
 from .findings import Finding
 
 # (header name, severity, title, detail, https_only)
@@ -106,6 +107,34 @@ def evaluate_headers(response: httpx.Response, url: str) -> list[Finding]:
             )
         )
     return findings
+
+
+# ZAP's names for problems evaluate_headers can also decide
+_SAME_AS = {
+    "content security policy (csp) header not set": "Missing Content-Security-Policy",
+    "x-content-type-options header missing": "Missing X-Content-Type-Options: nosniff",
+    "missing anti-clickjacking header": "No clickjacking protection",
+    "strict-transport-security header not set": "Missing Strict-Transport-Security (HSTS)",
+    'server leaks version information via "server" http response header field':
+        "Server version disclosed",
+}
+_DECIDABLE = {*_SAME_AS.values(), "Missing Referrer-Policy"}
+
+
+def header_verdict(client: SafeClient, finding: Finding) -> str | None:
+    """Settle a header finding by looking, or None if it is not one. A model can
+    see that a header is missing and still pick the wrong label; code cannot."""
+    title = _SAME_AS.get(finding.title.casefold(), finding.title)
+    if title not in _DECIDABLE:
+        return None
+    try:
+        found = evaluate_headers(client.get(finding.url), finding.url)
+    except (httpx.HTTPError, ScopeError) as exc:
+        return f"INCONCLUSIVE: could not fetch the page again ({exc})"
+    match = next((f for f in found if f.title == title), None)
+    if match is None:
+        return "FALSE ALARM (checked in code): a fresh response does not have this problem."
+    return f"CONFIRMED (checked in code): a fresh response has this problem. {match.detail}"
 
 
 def security_headers_check(client: SafeClient, base_url: str) -> list[Finding]:
