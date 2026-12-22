@@ -169,3 +169,51 @@ def test_ollama_missing_model_is_a_clear_error():
     brain, _ = _ollama(httpx.Response(404, json={"error": 'model "m" not found'}))
     with pytest.raises(BrainError, match="not found"):
         brain.decide("goal", [])
+
+
+def test_discover_api_reads_endpoints_from_scripts_and_sqli_reaches_them():
+    from webscout.engagement import discover_api
+    from webscout.sqli import sqli_check
+
+    site = {
+        "/": ('<html><head><script src="/main.js"></script></head>'
+              '<body>no links here</body></html>'),
+        "/main.js": 'fetch("/rest/products/search?q="+term); const n="/api/Feedbacks";',
+    }
+    ctype = {"/": "text/html", "/main.js": "application/javascript"}
+
+    def handler(request):
+        path = request.url.path
+        if path == "/rest/products/search":
+            q = dict(request.url.params).get("q", "")
+            body = "SQLITE_ERROR: syntax error" if "'" in q else "[]"
+            return httpx.Response(200, text=body, headers={"content-type": "application/json"})
+        if path not in site:
+            return httpx.Response(404, text="missing")
+        return httpx.Response(200, text=site[path], headers={"content-type": ctype[path]})
+
+    client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+    pages, _ = map_site(client, URL)
+    assert len(pages) == 1  # the JS app offers no <a> link to follow
+
+    api = discover_api(client, pages)
+    # /api/Feedbacks has no query parameter, so only the search endpoint is testable
+    assert [u for u, _ in api] == ["http://127.0.0.1:3000/rest/products/search?q="]
+
+    found = sqli_check(client, pages + api)
+    assert [f.title for f in found] == ["SQL injection (error-based)"]
+
+
+def test_discover_api_returns_nothing_when_scripts_have_no_api_calls():
+    from webscout.engagement import discover_api
+
+    site = {"/": '<script src="/app.js"></script>', "/app.js": 'console.log("hello world")'}
+
+    def handler(request):
+        ct = "text/html" if request.url.path == "/" else "application/javascript"
+        return httpx.Response(200, text=site.get(request.url.path, ""),
+                              headers={"content-type": ct})
+
+    client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+    pages, _ = map_site(client, URL)
+    assert discover_api(client, pages) == []

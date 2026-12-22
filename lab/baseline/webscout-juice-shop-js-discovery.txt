@@ -1,0 +1,32 @@
+WebScout
+
+Target  http://127.0.0.1:3000
+Rules   this host only, ports: any on this host, up to 5 requests/s, AI budget $0.50
+AI      qwen3:8b
+Login   none, public pages only
+
+[ ] Map the site
+[ ] Check security headers on every page
+[ ] Look for reflected XSS (active, safe GET probes)
+[ ] Look for SQL injection (active, safe GET probes)
+    ...then confirm each issue that turns up
+
+Nothing has been sent yet. /run approves this plan, /help lists the commands.
+
+webscout> [>] Map the site
+[x] 1 page(s) found, 3 API endpoint(s) from scripts
+[>] Check security headers on every page
+[x] 2 finding(s) on 1 page(s)
+[>] Look for reflected XSS (active, safe GET probes)
+[x] 0 reflected-XSS finding(s)
+[>] Look for SQL injection (active, safe GET probes)
+[x] 1 SQL-injection finding(s)
+[>] Confirm [high] SQL injection (error-based) at http://127.0.0.1:3000/rest/products/search?q=1%27
+[x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query / prepared statement for this input.
+[>] Confirm [medium] Missing Content-Security-Policy at http://127.0.0.1:3000/
+[x] CONFIRMED (checked in code): a fresh response has this problem. A CSP greatly reduces the impact of cross-site scripting (XSS).
+[>] Confirm [low] Missing Referrer-Policy at http://127.0.0.1:3000/
+[x] CONFIRMED (checked in code): a fresh response has this problem. Set a Referrer-Policy so full URLs are not leaked to other sites.
+Finished. /report shows the result.
+
+webscout> 

@@ -6,6 +6,7 @@ SafeClient it is given, so no objective can leave the approved scope.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
@@ -90,6 +91,56 @@ def map_site(
     return pages, note
 
 
+# API addresses a JavaScript app calls, taking a query parameter, as written in
+# its script files. Group 1 is the path; the query marks it as testable.
+_API_CALL = re.compile(r"(/(?:rest|api)/[\w/.-]+\?[\w.-]+=)")
+_SCRIPT_SRC = re.compile(r"""(?:src|href)=["']([^"']+\.js)["']""")
+
+
+def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 20):
+    """Read the site's own script files to find the API addresses a JavaScript
+    app calls, so the XSS and SQL-injection checks can reach pages that have no
+    plain <a> link. Returns (url, response) pairs for endpoints that take a
+    query parameter, skipping anything out of scope or risky.
+
+    shortcut: a regex over scripts, so it finds GET endpoints with a literal
+    query parameter only and misses URLs built at runtime; drive a real browser
+    (Playwright) when that matters.
+    """
+    base = pages[0][0] if pages else ""
+    scripts, seen_s, text = [], set(), ""
+    for url, response in pages:
+        if "html" not in response.headers.get("content-type", ""):
+            continue
+        scripts += [urljoin(url, m) for m in _SCRIPT_SRC.findall(response.text)]
+    for src in scripts:
+        if len(seen_s) >= max_scripts:
+            break
+        absu = urldefrag(src).url
+        if absu in seen_s or not client.scope.in_scope(absu) or client.is_risky(absu):
+            continue
+        seen_s.add(absu)
+        try:
+            text += client.get(absu).text
+        except httpx.HTTPError:
+            continue
+    found, seen_u = [], set()
+    for path in sorted(set(_API_CALL.findall(text))):
+        if len(found) >= max_endpoints:
+            break
+        absu = urldefrag(urljoin(base, path)).url
+        if absu in seen_u or not client.scope.in_scope(absu) or client.is_risky(absu):
+            continue
+        seen_u.add(absu)
+        try:
+            response = client.get(absu)
+        except httpx.HTTPError:
+            continue
+        if response.status_code == 200:
+            found.append((absu, response))
+    return found
+
+
 class Engagement:
     def __init__(
         self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50,
@@ -104,9 +155,11 @@ class Engagement:
         self._client = client
         self._max_cost_usd = max_cost_usd
         self._pages: list[tuple[str, httpx.Response]] = []
+        self._api: list[tuple[str, httpx.Response]] = []
         self._confirms_planned = False
         self.login = login
         self._password = password
+        self._test_xss, self._test_sqli = test_xss, test_sqli
         self.coverage = "no pages mapped"
         self._home = ""  # the first logged-in page; empty until logged in
         self.objectives = [
@@ -159,6 +212,10 @@ class Engagement:
             raise LoginError("the session ended while mapping, so the pages can't be trusted")
         if not self._pages:
             raise RuntimeError("the target returned no HTML page")
+        if self._test_xss or self._test_sqli:
+            self._api = discover_api(self._client, self._pages)
+            if self._api:
+                note += f", {len(self._api)} API endpoint(s) from scripts"
         self.coverage = f"{len(self._pages)} page(s) found{note}"
         return self.coverage
 
@@ -172,14 +229,14 @@ class Engagement:
     def _xss(self) -> str:
         if not self._pages:
             raise RuntimeError("no pages to test")
-        found = reflected_xss_check(self._client, self._pages)
+        found = reflected_xss_check(self._client, self._pages + self._api)
         self.findings += found
         return f"{len(found)} reflected-XSS finding(s)"
 
     def _sqli(self) -> str:
         if not self._pages:
             raise RuntimeError("no pages to test")
-        found = sqli_check(self._client, self._pages)
+        found = sqli_check(self._client, self._pages + self._api)
         self.findings += found
         return f"{len(found)} SQL-injection finding(s)"
 
