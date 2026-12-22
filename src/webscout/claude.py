@@ -6,7 +6,7 @@ from .agentloop import Done, ToolCall
 
 MODEL = "claude-haiku-5-5"
 # USD per million tokens for prompts up to 100K tokens; ours stay far below that
-# because run_agent caps every tool result at 2000 characters.
+# because run_agent caps every tool result at RESULT_LIMIT.
 _INPUT_USD, _OUTPUT_USD = 0.10, 0.50
 
 SYSTEM = """You check whether a reported web security finding is real, on a site \

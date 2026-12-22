@@ -43,13 +43,20 @@ class OllamaBrain:
                 "messages": self._messages,
                 "tools": [_TOOL],
                 "stream": False,
-                # Ollama silently drops the oldest text past num_ctx; 16384 makes an 8B
-                # model spill out of an 8 GB graphics card and crawl
+                # by default Ollama silently drops the oldest text past num_ctx, and the
+                # model then judges a page it never saw
+                "truncate": False,
+                "shift": False,
+                # 16384 makes an 8B model spill out of an 8 GB graphics card and crawl
                 "options": {"num_ctx": 8192, "temperature": 0},
             })
+            if response.status_code == 400 and "context" in response.json().get("error", ""):
+                return Done("INCONCLUSIVE: the page does not fit in the model's memory")
             if response.is_error:
                 raise BrainError(f"Ollama: {response.json().get('error', response.status_code)}")
             message = response.json()["message"]
+            if response.json().get("done_reason") == "length":
+                return Done("INCONCLUSIVE: the model ran out of memory before it finished")
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             raise BrainError(f"Ollama call failed: {exc}") from exc
         calls = (message.get("tool_calls") or [])[:1]  # run_agent runs one tool per step

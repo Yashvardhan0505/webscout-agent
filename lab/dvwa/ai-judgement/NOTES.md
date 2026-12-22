@@ -87,3 +87,26 @@ When the model saw only the start of a page, "false alarm" now becomes "inconclu
 What it confirms is unchanged: 12 of the 15 real issues in the original 23 with 1 / 0 false alarms, and 5 of 8 in the new 16 with 2 / 2.
 
 **The cost is large:** on normal-sized pages the model can now confirm but hardly ever dismiss, so it sorts findings into "confirmed" and "check by hand". By right answers alone it is below ZAP's 15 of 23. It was kept because wrongly dismissing a real issue is the worse mistake. The narrower rule applied only when the flagged text was in the unseen part.
+
+# Reading 8,000 characters instead of 2,000 (2026-12-22)
+
+Pass mark, set before the run: more than 15 of the original 23 and more than 8 of the new 16 right, with at most 1 and 0 real issues dismissed. Two rounds each.
+
+| | GitHub version (070b652) | Reading 8,000 | Pass mark |
+|---|---|---|---|
+| Original 23: right answers | 12 / 12 | 15 / 15 | more than 15: missed |
+| - real dismissed (of 15) | 1 / 0 | 2 / 2 | at most 1: missed |
+| - real confirmed | 12 / 12 | 12 / 12 | |
+| - false alarms confirmed (of 8) | 1 / 0 | 0 / 0 | |
+| New 16: right answers | 8 / 8 | 12 / 14 | more than 8: met |
+| - real dismissed (of 8) | 0 / 0 | 0 / 0 | 0: met |
+| - real confirmed | 5 / 5 | 8 / 8 | |
+| - false alarms confirmed (of 8) | 2 / 2 | 4 / 2 | |
+
+**Result: failed.** The GitHub column comes from replaying saved answers, not a fresh run. The two real issues dismissed were `/vulnerabilities/csp/` (the model misjudged a policy it had seen) and `/compose.yml` (a 313-character page, so the limit made no difference). All 16 new pages are shorter than 8,000 characters, which suits this change.
+
+Found on the way: Ollama silently drops text that does not fit in the model's memory and answers anyway. WebScout now asks it to refuse, and reports "inconclusive". That happened in 1 of the 78 answers.
+
+**Decision:** the limit went back to 2,000 characters. The memory fix stayed.
+
+Raw answers: `dvwa-whole.jsonl`, `holdout-whole.jsonl`.

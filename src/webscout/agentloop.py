@@ -14,7 +14,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-RESULT_LIMIT = 2000  # characters of a tool's result that the brain gets to see
+# characters of a tool's result that the brain gets to see
+# shortcut: longer pages are cut. 8000 fits, but missed its pass mark with qwen3:8b
+# (lab/dvwa/ai-judgement/NOTES.md); try it again with a stronger model
+RESULT_LIMIT = 2000
 
 
 @dataclass(frozen=True)

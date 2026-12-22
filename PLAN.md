@@ -436,5 +436,7 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 - Removed the flagged-text part and kept the rest: 18 and 19 of the original 23, 11 and 11 of the new 16. That meets the pass mark.
 - Known weakness: the model sees only the first 2,000 characters, and calls a real issue further down a false alarm.
 - Cut-off rule: when the model saw only the start of a page, "false alarm" becomes "inconclusive". Replaying the saved answers: real issues dismissed fell from 3 / 2 to 1 / 0 (original 23) and from 3 / 3 to 0 / 0 (new 16), but right answers fell to 12 / 12 and 8 / 8, because correct dismissals on long pages are lost too.
-- 157 tests pass.
-- **Next:** let the model read a long page in parts, so it can dismiss again; or the README showcase (Phase 7).
+- Tried letting the model read 8,000 characters instead of 2,000: 15 and 15 of the original 23 right with 2 real issues dismissed, and 12 and 14 of the new 16 with none. It missed the pass mark set beforehand (more than 15, at most 1 dismissed), so the limit went back to 2,000.
+- Found and fixed on the way: Ollama silently drops text that does not fit in the model's memory. That is now "inconclusive".
+- 159 tests pass.
+- **Next:** the README showcase (Phase 7). No more tuning on these 39 findings: a bigger gain needs a stronger model and fresh findings.

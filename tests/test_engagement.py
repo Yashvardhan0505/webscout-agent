@@ -156,6 +156,15 @@ def test_ollama_brain_calls_a_tool_then_finishes():
     assert sent[3] == {"role": "tool", "tool_name": "fetch", "content": "HTTP 200"}
 
 
+@pytest.mark.parametrize("response", [
+    httpx.Response(400, json={"error": "the prompt is longer than the context length"}),
+    httpx.Response(200, json={"message": {"content": "FALSE ALARM"}, "done_reason": "length"}),
+])
+def test_ollama_never_judges_text_that_did_not_fit(response):
+    brain, _ = _ollama(response)
+    assert brain.decide("goal", []).result.startswith("INCONCLUSIVE")
+
+
 def test_ollama_missing_model_is_a_clear_error():
     brain, _ = _ollama(httpx.Response(404, json={"error": 'model "m" not found'}))
     with pytest.raises(BrainError, match="not found"):
