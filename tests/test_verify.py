@@ -1,6 +1,8 @@
 from webscout.verify import (
     dns_contains_token,
+    is_valid_token,
     make_token,
+    saved_token,
     text_contains_token,
     verify_via_dns,
 )
@@ -56,3 +58,13 @@ def test_dns_requires_exact_record():
     token = make_token()
     assert not dns_contains_token([f"prefix {token}"], token)
     assert not dns_contains_token(["v=spf1 include:x"], "v=spf1")
+
+
+def test_saved_token_is_kept_per_host_and_survives_a_broken_file(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    first = saved_token("a.test")
+    assert is_valid_token(first) and saved_token("a.test") == first != saved_token("b.test")
+    for broken in ("not json", "[]", '{"a.test": 5}'):
+        (tmp_path / ".webscout" / "tokens.json").write_text(broken)
+        assert is_valid_token(saved_token("a.test"))

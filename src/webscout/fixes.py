@@ -45,6 +45,12 @@ GUIDANCE = {
     "Server version disclosed":
         "a setting in the main server config, not the site's repo (Apache: `ServerTokens Prod`, "
         "nginx: `server_tokens off`)",
+    "Weak Content-Security-Policy":
+        "limit script-src to your own files, and replace 'unsafe-inline' with a nonce or hash",
+    "Stored cross-site scripting (XSS)":
+        "escape saved text where it is output (use your framework's auto-escaping)",
+    "SQL injection (error-based, form)":
+        "use a parameterised query / prepared statement for this input",
     "Reflected cross-site scripting (XSS)":
         "escape this input where it is output (use your framework's auto-escaping)",
     "SQL injection (error-based)":

@@ -14,8 +14,15 @@ All notable changes to WebScout Agent are recorded here. The format follows
   `allow_state_changing: "false"`, which used to count as true.
 - Responses are cut at 5 MB, so a link to a huge file cannot fill the memory.
 
+### Added
+
+- A "Weak Content-Security-Policy" finding, for a policy that does not stop injected scripts.
+- README: a "What it misses" section.
+
 ### Changed
 
+- The web app keeps your ownership token for each site in `~/.webscout/tokens.json`, so
+  reopening it no longer asks for a new one.
 - High and critical findings are confirmed one by one. One "false alarm" no longer
   marks others with the same title.
 - In the web app's JSON report, `scanners` now lists every step of the scan.
@@ -27,6 +34,9 @@ All notable changes to WebScout Agent are recorded here. The format follows
 - The web app's JSON report said "ok" when the scan had failed, and so did a crashed Nuclei.
 - CSRF cookies were reported as stealable login cookies, and a cookie with "secure" in
   its name passed the Secure check.
+- Headers with a useless value, such as HSTS `max-age=0`, counted as protection.
+- A proven open redirect was reported as "unconfirmed" when no AI was used.
+- Stored XSS and SQL injection in a form had no fix advice.
 - `checks: []` in the rules file turned every check on. A rate of 0 crashed the scan.
 
 ## [0.1.3] - 2026-12-23

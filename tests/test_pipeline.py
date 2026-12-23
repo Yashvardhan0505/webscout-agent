@@ -87,11 +87,11 @@ def test_information_notes_are_kept_but_never_sent_to_the_brain():
 
 
 def test_every_renamed_header_finding_is_one_the_code_can_report():
-    from webscout.checks import _DECIDABLE, evaluate_headers
+    from webscout.checks import _DECIDABLE, WEAK_CSP, evaluate_headers
 
     response = httpx.Response(200, headers={"server": "nginx/1.2"},
                               request=httpx.Request("GET", "https://x.test/"))
-    assert {f.title for f in evaluate_headers(response, "https://x.test/")} == _DECIDABLE
+    assert {f.title for f in evaluate_headers(response, "https://x.test/")} == _DECIDABLE - {WEAK_CSP}
 
 
 def test_a_dot_the_model_drops_from_the_url_is_put_back():

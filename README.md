@@ -37,7 +37,7 @@ webscout> /run
 [x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query ...
 ```
 
-It started with one page, and reading the scripts led it to a real SQL injection in 7 seconds. For now it only finds addresses under `/rest/` or `/api/` with a parameter written out in the script, and it does not test forms that submit with POST.
+It started with one page, and reading the scripts led it to a real SQL injection in 7 seconds. For now it only finds addresses under `/rest/` or `/api/` with a parameter written out in the script, and it does not test forms that submit with POST unless you turn that on in the rules file.
 
 ## How it works
 
@@ -69,6 +69,19 @@ What it does not confirm mostly goes on a check-by-hand list. In two rounds on e
 - **Two of my improvements failed.** I set a pass mark before each test. Showing the AI more of the page found more real issues, but it missed the mark both times, so I took it out.
 - **Ollama can hide lost text.** When a page is too big for the model's memory, it drops part of it and answers anyway. WebScout now refuses to trust that answer.
 - **My own scanner cried wolf.** While recording this demo, it reported SQL injection on a help page that only mentions database errors. It now tries a harmless control value before reporting anything.
+
+## What it misses
+
+A clean result does not mean a site is safe. These are known gaps, checked against small test pages:
+
+- **SQL injection that shows no database error** is missed when the page repeats your input safely encoded, changes on every load, or uses the input as a plain number.
+- **Login SQL injection** (opt-in) is missed on forms that answer 200 for a failed login and redirect after a good one.
+- **XSS** is missed when the page escapes `<` and `>` but not quotes, inside an HTML attribute.
+- **Stored XSS** (opt-in) is missed on forms with more than one required field.
+- **JavaScript apps** are only partly covered: there is no real browser, so addresses built while the page runs are not found.
+- **Not tested at all:** who may see whose data, business logic, and file uploads.
+
+Run ZAP as well (`--zap`), and have a person test anything that matters.
 
 ## Safety
 
@@ -106,7 +119,7 @@ pip install "webscout-agent[app]"
 webscout serve
 ```
 
-It opens a page where you enter a site you own, prove ownership, pick the checks, and see each finding with its fix — then download the HTML or JSON report. The Scan button stays locked until the ownership check passes, so it can't be pointed at someone else's site.
+It opens a page where you enter a site you own, prove ownership, pick the checks, and see each finding with its fix — then download the HTML or JSON report. The Scan button stays locked until the ownership check passes, so it can't be pointed at someone else's site. Your token for each site is kept in `.webscout/tokens.json` in your home folder, so you only place it once.
 
 (If the `webscout` command isn't found, `python -m webscout serve` does the same thing.)
 

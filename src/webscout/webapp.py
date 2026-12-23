@@ -20,7 +20,7 @@ from webscout.cli import _json_report, _ownership_steps
 from webscout.fixes import fix_config, fix_hint
 from webscout.report import html_report
 from webscout.scope import ScopeGuard, is_local_target
-from webscout.verify import make_token, verify_ownership
+from webscout.verify import saved_token, verify_ownership
 from webscout.webrun import scan_site, step_statuses
 
 _CHECKS = {
@@ -93,7 +93,7 @@ def _owned(target: str, host: str) -> bool:
     if is_local_target(host):
         st.html(f'<div class="ws-sub">● {escape(host)} is local, so no ownership check is needed.</div>')
         return True
-    token = st.session_state.setdefault("token", make_token())
+    token = st.session_state.setdefault(f"token {host}", saved_token(host))
     if st.session_state.get("verified_host") != host:
         st.html(_label("Prove you own this site"))
         st.code(_ownership_steps(target, token), language=None, wrap_lines=True)
