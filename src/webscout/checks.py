@@ -257,6 +257,15 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): the same system file came back. "
                 f"Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "rfi":
+        from .traversal import _RFI_OUT  # the injected code runs again on a re-fetch
+        try:
+            if not _RFI_OUT.search(client.get(finding.url).text):
+                return None
+        except (httpx.HTTPError, ScopeError):
+            return None
+        return ("CONFIRMED (checked in code): the injected code ran again and returned its "
+                f"computed output. Fix: {GUIDANCE[finding.title]}.")
     if finding.check not in ("xss", "sqli", "exposure") or not finding.evidence:
         return None
     try:

@@ -47,6 +47,12 @@ def _build(action: str, fields: dict) -> str:
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
 
 
+def _in_tag(body: str, idx: int) -> bool:
+    """`idx` falls inside an HTML tag: the nearest angle bracket before it is '<'
+    (an open tag), not '>'. So a reflected value there sits among attributes."""
+    return body.rfind("<", 0, idx) > body.rfind(">", 0, idx)
+
+
 def _snippet(body: str, needle: str, width: int = 40) -> str:
     i = body.find(needle)
     chunk = body[max(0, i - width):i + len(needle) + width]
@@ -84,5 +90,27 @@ def reflected_xss_check(client, pages, *, max_requests: int = 40) -> list[Findin
                     f"The {where} is reflected into the page without escaping, so a crafted "
                     "link can run script in a visitor's browser.",
                     evidence=_snippet(body, needle),
+                ))
+                continue
+            # body-tag escaping is not the whole story: a value reflected inside a
+            # double-quoted attribute is dangerous if the quote itself survives, even
+            # where < and > are escaped. Probe that only when the first probe missed.
+            if not is_html or sent >= max_requests:
+                continue
+            attr = f'{needle}"ws'  # marker, a raw ", then a tail that is clearly ours
+            aurl = _build(action, {**fields, param: attr})
+            try:
+                abody = client.get(aurl).text
+            except Exception:
+                continue
+            sent += 1
+            i = abody.find(attr)
+            if i != -1 and _in_tag(abody, i):  # our " survived inside a tag
+                findings.append(Finding(
+                    "xss", "high", "Reflected XSS (HTML attribute)", aurl,
+                    f"The {where} is reflected inside an HTML attribute and a double quote "
+                    "is not escaped, so a crafted value can add an event handler that runs "
+                    "script even though < and > are escaped.",
+                    evidence=_snippet(abody, needle),
                 ))
     return findings

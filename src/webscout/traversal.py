@@ -9,7 +9,9 @@ the snippet that proves it, so it is evidence, not a guess.
 """
 from __future__ import annotations
 
+import base64
 import re
+import secrets
 
 from .findings import Finding
 from .xss import _build, _snippet, _targets
@@ -28,6 +30,33 @@ _PAYLOADS = tuple(
 _MARKER = re.compile(
     r"Linux version \d|PRETTY_NAME=|root:x:0:0|\[extensions\]|\[fonts\]|16-bit app",
 )
+# code the shell/PHP must evaluate: the product appears only if our input ran, so
+# a page that merely echoes the payload (showing the base64 blob) cannot match
+_RFI_OUT = re.compile(r"WSr\d+z")
+
+
+def _rfi_probe(client, action: str, fields: dict, param: str) -> Finding | None:
+    """Try a data:// stream wrapper carrying PHP that prints a computed marker.
+    A hit means the input is passed to include/require with remote wrappers on -
+    remote file inclusion leading to code execution. Sends one GET."""
+    a, b = secrets.randbelow(900) + 100, secrets.randbelow(900) + 100
+    php = f'<?php echo "WSr".({a}*{b})."z";?>'.encode()
+    payload = "data://text/plain;base64," + base64.b64encode(php).decode()
+    url = _build(action, {**fields, param: payload})
+    if client.is_risky(url):
+        return None
+    try:
+        body = client.get(url).text
+    except Exception:  # off-scope/risky/unreachable
+        return None
+    if f"WSr{a * b}z" not in body:  # the exact product this probe asked for
+        return None
+    return Finding(
+        "rfi", "critical", "Remote file inclusion (code execution)", url,
+        f"The {param} input reaches include/require with remote wrappers enabled: an "
+        "injected data:// stream ran PHP and returned its computed output.",
+        evidence=_snippet(body, f"WSr{a * b}z"),
+    )
 
 
 def path_traversal_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
@@ -45,6 +74,13 @@ def path_traversal_check(client, pages, *, max_requests: int = 40) -> list[Findi
             if key in seen:
                 continue
             seen.add(key)
+            if sent >= max_requests:
+                return findings
+            rfi = _rfi_probe(client, action, fields, param)  # code execution is the worst case
+            sent += 1
+            if rfi:
+                findings.append(rfi)
+                continue
             try:
                 base = client.get(_build(action, fields)).text
                 sent += 1

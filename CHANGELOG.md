@@ -14,6 +14,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 - OS command injection detection in the opt-in `post-write` check: it submits an
   arithmetic `echo` the shell must compute, so a reflected payload cannot fake a
   hit. Found and confirmed on DVWA's command-execution page.
+- Remote file inclusion with code execution: a `data://` stream wrapper carries
+  PHP that prints a computed product, so only real execution (not reflection) can
+  match. Reported as critical and re-proved in code. Found and confirmed on DVWA's
+  file-inclusion page, where it now outranks the plain path-traversal finding.
+- Reflected XSS in an HTML attribute: a probe detects a double quote that survives
+  inside a tag, catching attribute-context XSS even where `<` and `>` are escaped.
 
 ### Fixed
 

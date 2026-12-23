@@ -110,3 +110,27 @@ def test_a_payload_reflected_in_json_is_not_reported_as_xss():
     client = _client(handler)
     page = (URL + "search?q=x", client.get(URL + "search?q=x"))
     assert reflected_xss_check(client, [page]) == []
+
+
+def _attr(escape_quote):
+    """Reflects ?q= inside a value="" attribute; <> are always escaped, the quote
+    optionally. Only an unescaped quote can break out of the attribute."""
+    def handler(request):
+        q = request.url.params.get("q", "").replace("<", "&lt;").replace(">", "&gt;")
+        if escape_quote:
+            q = q.replace('"', "&quot;")
+        return httpx.Response(200, html=f'<input name="q" value="{q}"><p>ok</p>')
+    return handler
+
+
+def test_attribute_context_xss_is_found_when_the_quote_survives():
+    client = _client(_attr(escape_quote=False))
+    findings = reflected_xss_check(client, [_page(client, "search?q=1")])
+    attr = [f for f in findings if "attribute" in f.title.lower()]
+    assert len(attr) == 1 and attr[0].severity == "high"
+
+
+def test_attribute_context_xss_is_not_reported_when_the_quote_is_escaped():
+    client = _client(_attr(escape_quote=True))
+    assert not any("attribute" in f.title.lower()
+                   for f in reflected_xss_check(client, [_page(client, "search?q=1")]))

@@ -60,6 +60,12 @@ GUIDANCE = {
     "OS command injection":
         "never pass user input to a shell; call the program directly with an argument list "
         "and validate the input against an allow-list",
+    "Remote file inclusion (code execution)":
+        "never pass user input to include/require or a file API; map it to a fixed allow-list "
+        "of names and turn off remote URL inclusion (allow_url_include=Off)",
+    "Reflected XSS (HTML attribute)":
+        "escape the value for the HTML-attribute context (quotes included), or keep user "
+        "input out of attributes; a template engine's auto-escaping does this",
     "SQL injection (boolean-based)":
         "use a parameterised query / prepared statement for this input",
     "SQL injection (login authentication bypass)":

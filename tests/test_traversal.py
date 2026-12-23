@@ -65,3 +65,34 @@ def test_engagement_runs_traversal_only_when_asked():
         return any(f.check == "traversal" for f in e.findings)
 
     assert found(True) and not found(False)
+
+
+def test_rfi_code_execution_is_found_by_the_computed_output():
+    import base64
+    import re
+
+    def handler(request):
+        page = request.url.params.get("page", "")
+        m = re.match(r"data://text/plain;base64,(.+)$", page)
+        if m:  # a shell/PHP engine that runs an included data:// stream
+            php = base64.b64decode(m.group(1)).decode()
+            run = re.search(r'echo "WSr"\.\((\d+)\*(\d+)\)\."z"', php)
+            if run:
+                out = f"WSr{int(run.group(1)) * int(run.group(2))}z"
+                return httpx.Response(200, html=FORM + f"<pre>{out}</pre>")
+        return httpx.Response(200, html=FORM + "<p>Welcome home</p>")
+
+    client = _client(handler)
+    findings = path_traversal_check(client, [_page(client)])
+    rfi = [f for f in findings if f.check == "rfi"]
+    assert len(rfi) == 1 and rfi[0].severity == "critical"
+    assert "Remote file inclusion" in rfi[0].title
+
+
+def test_a_page_that_only_reflects_the_payload_is_not_flagged_as_rfi():
+    def handler(request):  # echoes the data:// blob but never runs it
+        page = request.url.params.get("page", "")
+        return httpx.Response(200, html=FORM + f"<p>page={page}</p>")
+
+    client = _client(handler)
+    assert not any(f.check == "rfi" for f in path_traversal_check(client, [_page(client)]))
