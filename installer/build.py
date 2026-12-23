@@ -72,8 +72,10 @@ def main() -> None:
     pip("wheel", "--quiet", "--no-deps", "--wheel-dir", str(wheels), str(REPO))
     wheel = next(wheels.glob("*.whl"))
     site = python / "Lib" / "site-packages"
+    # bundle the web UI and both AI providers, so the app's "Use AI" toggle works with a
+    # Claude or an OpenAI key out of the box (adds the two SDKs to the installer size)
     pip("install", "--quiet", "--target", str(site), "--only-binary=:all:", "--no-compile",
-        "--platform", "win_amd64", "--python-version", PYTHON, f"{wheel}[app]")
+        "--platform", "win_amd64", "--python-version", PYTHON, f"{wheel}[app,live,openai]")
     shutil.rmtree(site / "bin", ignore_errors=True)  # launchers tied to the build PC's Python
 
     for tests in [p for p in site.rglob("tests") if p.is_dir()]:

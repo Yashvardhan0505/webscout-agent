@@ -37,13 +37,24 @@ _SEVERITIES = ("critical", "high", "medium", "low", "info")
 _load_env()  # pick up ANTHROPIC_API_KEY from a .env, as the CLI does
 
 
-def _ai_brain():
-    """A live Claude brain when a key is available, else None (the scan uses the free
-    stub). Lazy import so the app runs without the optional `anthropic` package."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        return None
-    from webscout.claude import ClaudeBrain
-    return ClaudeBrain()
+def _ai_providers() -> dict[str, str]:
+    """AI providers whose API key is set, label -> kind. Empty means no live AI, so the
+    scan uses the free offline stub."""
+    out = {}
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        out["Claude (Anthropic)"] = "claude"
+    if os.environ.get("OPENAI_API_KEY"):
+        out["OpenAI"] = "openai"
+    return out
+
+
+def _build_brain(kind: str):
+    """Build the chosen live brain. Lazy import so the app runs without the SDKs."""
+    if kind == "claude":
+        from webscout.claude import ClaudeBrain
+        return ClaudeBrain()
+    from webscout.openai_brain import OpenAIBrain
+    return OpenAIBrain()
 
 
 def _label(text: str, right="") -> str:
@@ -161,23 +172,28 @@ def _workspace(rail) -> None:
                           selection_mode="multi", format_func=_CHECKS.get)
         st.html('<div class="ws-sub">Security headers are always checked. The checks above send '
                 "harmless test requests to your site.</div>")
-        if os.environ.get("ANTHROPIC_API_KEY"):
+        providers = _ai_providers()
+        use_ai, brain_kind = False, None
+        if providers:
             use_ai = st.checkbox("Use AI (writes the report summary and prioritises pages) — "
-                                 "uses your Anthropic key", value=False)
+                                 "uses your API key", value=False)
+            if use_ai and len(providers) > 1:
+                brain_kind = providers[st.selectbox("AI provider", list(providers))]
+            elif use_ai:
+                brain_kind = next(iter(providers.values()))
         else:
-            use_ai = False
-            st.html('<div class="ws-sub">Set ANTHROPIC_API_KEY to let the AI write the report '
-                    "summary and prioritise which pages to probe first.</div>")
+            st.html('<div class="ws-sub">Set ANTHROPIC_API_KEY or OPENAI_API_KEY to let the AI '
+                    "write the report summary and prioritise which pages to probe first.</div>")
         login, password = _login_inputs(target)
         scan = st.button("Scan", type="primary", key="scan")
 
     if scan:
         st.session_state.pop("engagement", None)
         brain = None
-        if use_ai:
+        if use_ai and brain_kind:
             try:
-                brain = _ai_brain()
-            except Exception as exc:  # no anthropic package / bad setup: scan without AI
+                brain = _build_brain(brain_kind)
+            except Exception as exc:  # SDK missing / bad setup: scan without AI
                 st.warning(f"AI unavailable ({exc}); scanning without it.")
         with st.spinner("Scanning..."):
             st.session_state["engagement"] = scan_site(

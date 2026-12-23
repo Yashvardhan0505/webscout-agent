@@ -30,7 +30,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.17"]
-live = ["anthropic>=2.0"]  # only for `scan --live`
+live = ["anthropic>=2.0"]  # only for `scan --live` (Claude)
+openai = ["openai>=1.0"]   # only for `scan --openai`
 app = ["streamlit>=1.50"]  # only for `webscout serve`, the web UI
 
 [project.scripts]

@@ -35,10 +35,15 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
-- Live AI in the web/desktop app: when `ANTHROPIC_API_KEY` is set, a "Use AI" toggle lets
-  the scan run with the real Claude brain, so the AI-written summary and page prioritisation
-  actually fire in the app (and findings code can't settle get a real verdict). Off by
-  default and hidden without a key — the app still runs fully offline on the free stub.
+- Choice of AI provider: alongside Claude (`--live`) and a local Ollama model (`--ollama`),
+  a scan can now use OpenAI (`--openai`, default `gpt-4o-mini`, or `--openai gpt-4o`). The
+  brain is a small `decide`/`narrate`/`rank_inputs` interface, so all three plug in the same
+  way and the checks and safety never change with the model. New `[openai]` extra.
+- Live AI in the web/desktop app: when `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is set, a
+  "Use AI" toggle (with a provider picker when both keys are present) runs the scan with the
+  real brain, so the AI-written summary and page prioritisation actually fire in the app. Off
+  by default and hidden without a key — the app still runs fully offline on the free stub.
+  The installer now bundles both AI SDKs so the toggle works in the shipped Windows app.
 - Eval for the AI-written executive summary (`lab/ai-summary/summary_eval.py`), the
   counterpart to the judge eval: it scores each summary in code — grounded (no invented
   finding/number), leads with the worst severity, 2–4 sentences with no markdown — runs

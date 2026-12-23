@@ -24,6 +24,7 @@ from .fixes import APPLY, FILENAME, detect_stack, fix_config, fix_hint, propose_
 from .login import PASSWORD2_VARIABLE, PASSWORD_VARIABLE
 from .nuclei import run_nuclei
 from .ollama import OllamaBrain
+from .openai_brain import OpenAIBrain
 from .pipeline import format_report, investigate
 from .roe import RoE, load_roe
 from .runner import run_scan
@@ -188,6 +189,14 @@ def _brain(args):
         except ImportError:
             print('--live needs the Claude SDK: pip install "webscout-agent[live]"', file=sys.stderr)
             return None
+    if args.openai:
+        _load_env()
+        try:
+            return OpenAIBrain(args.openai)
+        except ImportError:
+            print('--openai needs the OpenAI SDK: pip install "webscout-agent[openai]"',
+                  file=sys.stderr)
+            return None
     return StubBrain()
 
 
@@ -305,7 +314,7 @@ def _scan(args) -> int:
         findings += found
 
     assessments = None
-    if args.agent or args.live or args.ollama:
+    if args.agent or args.live or args.ollama or args.openai:
         with SafeClient(
             target, verified=verified, rate_per_second=rate, audit=audit,
             allowed_ports=allowed_ports,
@@ -333,7 +342,7 @@ def _scan(args) -> int:
     if assessments is not None:
         print()
         print(format_report(target, assessments))
-        if args.live:
+        if args.live or args.openai:
             print(f"\nAI cost: ${brain.cost_usd:.4f}")
     if exit_code:
         print(f"fail-on: a finding is at or above '{args.fail_on}' severity", file=sys.stderr)
@@ -526,6 +535,11 @@ def main(argv=None) -> int:
         action="store_true",
         help="judge findings with Claude Haiku; costs money and sends findings and "
         "fetched pages to the Claude API",
+    )
+    brain.add_argument(
+        "--openai", nargs="?", const="gpt-4o-mini", metavar="MODEL",
+        help="judge findings with an OpenAI model (default gpt-4o-mini); costs money and "
+        "sends findings and fetched pages to the OpenAI API",
     )
 
     scan = sub.add_parser("scan", parents=[target], help="scan a target you own")

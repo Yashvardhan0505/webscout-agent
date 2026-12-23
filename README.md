@@ -157,7 +157,7 @@ pip install "webscout-agent[app]"
 webscout serve
 ```
 
-It opens a page where you enter a site you own, prove ownership, pick the checks, and see each finding with its fix — then download the HTML or JSON report. With `ANTHROPIC_API_KEY` set, a **Use AI** toggle appears: tick it to have the model write the report's executive summary and prioritise which pages to probe first; left off (or with no key), the scan runs fully offline on the free stub. The HTML report is client-ready: it opens with a letter grade, a plain-language summary of what was found and what to do, and an optional "Prepared by" line for your own name or company, before the technical findings — print it to PDF straight from the browser. The Scan button stays locked until the ownership check passes, so it can't be pointed at someone else's site. Your token for each site is kept in `.webscout/tokens.json` in your home folder, so you only place it once.
+It opens a page where you enter a site you own, prove ownership, pick the checks, and see each finding with its fix — then download the HTML or JSON report. With an `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` set, a **Use AI** toggle appears (and a provider picker if both are): tick it to have the model write the report's executive summary and prioritise which pages to probe first; left off (or with no key), the scan runs fully offline on the free stub. The HTML report is client-ready: it opens with a letter grade, a plain-language summary of what was found and what to do, and an optional "Prepared by" line for your own name or company, before the technical findings — print it to PDF straight from the browser. The Scan button stays locked until the ownership check passes, so it can't be pointed at someone else's site. Your token for each site is kept in `.webscout/tokens.json` in your home folder, so you only place it once.
 
 (If the `webscout` command isn't found, `python -m webscout serve` does the same thing.)
 
@@ -242,12 +242,16 @@ It writes the fix in the format your stack uses, detected from the repo's own ma
 webscout scan http://127.0.0.1:3000 --agent   # free: re-fetches evidence, no AI
 pip install "webscout-agent[live]"            # once, for the Claude SDK
 webscout scan http://127.0.0.1:3000 --live    # Claude Haiku judges each finding
+pip install "webscout-agent[openai]"          # once, for the OpenAI SDK
+webscout scan http://127.0.0.1:3000 --openai  # an OpenAI model judges each finding
 webscout engage http://127.0.0.1:3000 --ollama qwen3:8b   # free: a model on your own PC
 ```
 
-`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 easy findings right with thinking and 3 of 10 without. It sees only the start of a page, so on longer pages WebScout reports "inconclusive" instead of "false alarm". It fits an 8 GB graphics card. `--live` and `--ollama` work with both `scan` and `engage`.
+The model is your choice — the brain is a small interface (`decide`/`narrate`/`rank_inputs`), so Claude, OpenAI and a local Ollama model all plug in the same way, and the checks and safety never change with it. Exactly one of `--live`, `--openai` or `--ollama` may be given; all work with both `scan` and `engage`.
 
-`--live` costs money and sends the findings and fetched page text to the Claude API. Put `ANTHROPIC_API_KEY=...` in a local `.env` (gitignored). `max_cost_usd` in the RoE file stops the scan (default $0.50).
+`--ollama` needs [Ollama](https://ollama.com) and a downloaded model that supports tools. Use one that thinks before it answers: `qwen3:8b` got 10 of 10 easy findings right with thinking and 3 of 10 without. It sees only the start of a page, so on longer pages WebScout reports "inconclusive" instead of "false alarm". It fits an 8 GB graphics card.
+
+`--live` (Claude) and `--openai` cost money and send the findings and fetched page text to that provider's API. Put `ANTHROPIC_API_KEY=...` or `OPENAI_API_KEY=...` in a local `.env` (gitignored); `--openai` defaults to `gpt-4o-mini`, or name a model (`--openai gpt-4o`). `max_cost_usd` in the RoE file stops the scan (default $0.50).
 
 ## Report
 
