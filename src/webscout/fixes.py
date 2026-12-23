@@ -52,6 +52,9 @@ GUIDANCE = {
     "Server-side template injection":
         "never render user input as a template; pass it as data to a fixed template and keep "
         "the template engine in a sandbox",
+    "Session fixation (session id not changed at login)":
+        "issue a fresh session id on login (and on any privilege change); never keep the "
+        "pre-login session id after the user authenticates",
     "Open folder listing":
         "turn listings off (Apache: `Options -Indexes`) and move private files out of the web folder",
     "Server version disclosed":

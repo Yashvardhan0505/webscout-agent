@@ -12,6 +12,9 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from .cookies import _CSRF, _SESSION
+from .findings import Finding
+
 PASSWORD_VARIABLE = "WEBSCOUT_PASSWORD"
 PASSWORD2_VARIABLE = "WEBSCOUT_PASSWORD2"  # the second account, for the IDOR check
 
@@ -72,11 +75,22 @@ def _fill(page: httpx.Response, login: Login, password: str) -> tuple[str, dict[
     )
 
 
-def log_in(client, login: Login, password: str) -> str:
-    """Log in and return the URL of the first logged-in page."""
+def _session_values(client) -> dict[str, str]:
+    """Session-looking cookies the client currently holds, by name -> value, so the
+    session-fixation check can compare them across the login boundary."""
+    return {c.name: c.value for c in client._client.cookies.jar
+            if _SESSION.search(c.name) and not _CSRF.search(c.name)}
+
+
+def log_in(client, login: Login, password: str, *, trace: dict | None = None) -> str:
+    """Log in and return the URL of the first logged-in page. If `trace` is given, record
+    the session cookies before and after authenticating (for the session-fixation check)."""
     if not (login.url.startswith("https://") or client.scope.is_local):
         raise LoginError("refusing to send a password over plain http")
-    action, fields = _fill(client.get(login.url), login, password)
+    page = client.get(login.url)  # sets the pre-auth session cookie, if any
+    if trace is not None:
+        trace["pre"] = _session_values(client)
+    action, fields = _fill(page, login, password)
     response = client.request("POST", action, data=fields)
     for _ in range(5):
         if not response.has_redirect_location:
@@ -84,7 +98,25 @@ def log_in(client, login: Login, password: str) -> str:
         response = client.get(urljoin(str(response.url), response.headers["location"]))
     if not shows_login(response, login):
         raise LoginError(f"login failed: {login.logged_in_text!r} is not on the page after it")
+    if trace is not None:
+        trace["post"] = _session_values(client)
     return str(response.url)
+
+
+def session_fixation_check(url: str, trace: dict) -> list[Finding]:
+    """Flag a session cookie whose value is unchanged across login: an attacker who plants
+    a known id in a victim's browser is then logged in as them. Proof, not a guess -- the
+    same id was seen before and after a real authentication."""
+    pre, post = trace.get("pre", {}), trace.get("post", {})
+    fixated = [name for name, value in pre.items() if value and post.get(name) == value]
+    if not fixated:
+        return []
+    return [Finding(
+        "session", "high", "Session fixation (session id not changed at login)", url,
+        "The session cookie keeps the same value before and after login, so an attacker who "
+        "plants a known session id in a victim's browser is logged in as them once they sign "
+        "in. Issue a fresh session id on login.",
+        evidence=f"cookie {', '.join(fixated)} unchanged across login")]
 
 
 def shows_login(response: httpx.Response, login: Login) -> bool:

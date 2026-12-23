@@ -25,7 +25,7 @@ from .cors import cors_check
 from .exposure import exposure_check
 from .findings import DOUBT, Finding
 from .idor import idor_check
-from .login import Login, LoginError, log_in, shows_login
+from .login import Login, LoginError, log_in, session_fixation_check, shows_login
 from .pipeline import Assessment, investigate
 from .postforms import post_form_check
 from .redirectcheck import open_redirect_check
@@ -306,7 +306,9 @@ class Engagement:
         return f"{len(found)} exposed file(s) or folder(s)"
 
     def _log_in(self) -> str:
-        self._home = log_in(self._client, self.login, self._password)
+        trace: dict = {}
+        self._home = log_in(self._client, self.login, self._password, trace=trace)
+        self.findings += session_fixation_check(self.login.url, trace)
         return f"logged in, landed on {self._home}"
 
     def _still_logged_in(self) -> bool:

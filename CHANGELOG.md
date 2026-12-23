@@ -35,6 +35,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Session-fixation check: when a login is configured, flags a session cookie whose value
+  is unchanged across the login boundary (the pre-auth id is still valid once
+  authenticated). Zero extra requests — it reads the session cookie before and after the
+  login WebScout already performs — and zero-FP: it fires only on the exact-same-value
+  case. Runs automatically whenever a login is set.
 - AI-prioritised probing: with a live model, the active checks' request budget is spent
   on the pages the model judges most promising first. Bounded by design — the model only
   reorders already-discovered, scope-filtered pages (never adds a URL or widens scope),
