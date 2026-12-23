@@ -94,7 +94,9 @@ What it shows, honestly:
 - **None of the local three spots a safe reflection.** All three called an HTML-escaped reflection and a reflection inside a JSON response "real" XSS.
 - **The hosted models never cry wolf, and their one miss is code-covered.** All three Claude models confirmed zero false alarms as real; each dismissed the same real reflected XSS, which WebScout confirms in code anyway, so it never reaches the model in a real scan. Haiku is the sweet spot: most right answers, for a tenth of a cent.
 
-So the AI is a weak sorter, not a safety net — which is why WebScout leans on it least: headers, redirects, XSS, SQL injection and path traversal are confirmed in code, and anything the model doubts is kept and marked to check by hand. [Method, per-model answers and earlier rounds](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/NOTES.md).
+So the AI is a weak sorter, not a safety net — which is why WebScout leans on it least for judging: headers, redirects, XSS, SQL injection and path traversal are confirmed in code, and anything the model doubts is kept and marked to check by hand. [Method, per-model answers and earlier rounds](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/NOTES.md).
+
+Where the model earns its place is as the report's **author**: with a live model configured, it writes the client-facing executive summary from the confirmed findings (see [Report](#report)). That is the right division of labour — code decides what is true, the model puts it in plain language for a non-technical reader.
 
 ## What I learned
 
@@ -253,6 +255,8 @@ webscout> /report report.html
 ```
 
 It lists every issue with its verdict, evidence and fix, most severe first, and says plainly when a run was incomplete. All page and model text is HTML-escaped, so a report about an XSS bug can't run that script when you open it.
+
+When a live model is configured (`--live` or `--ollama`), the model **writes the executive summary** at the top of the report from the confirmed findings — their severity, title and location, never raw evidence — and the report labels it as AI-written. Without a model, a rule-based summary is used instead, so the report is never blank and never waits on the network. Either way, every technical finding below the summary is still confirmed in code.
 
 ## JSON output (scripts and CI)
 

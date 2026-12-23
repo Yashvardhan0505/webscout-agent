@@ -34,6 +34,25 @@ def _posture(counts: dict[str, int]) -> tuple[str, str]:
     return "A", "No issues of concern were confirmed."
 
 
+def _ai_summary(engagement, assessments) -> str | None:
+    """Let the configured model write the executive summary from the confirmed findings
+    -- their severity, title and location only, never raw evidence. Returns None (so the
+    caller falls back to the rule-based summary) when there is no model that can write
+    prose, nothing to summarise, or the call fails."""
+    narrate = getattr(engagement.brain, "narrate", None)
+    if narrate is None or not assessments:
+        return None
+    findings = "\n".join(f"- [{a.finding.severity}] {a.finding.title} at {a.finding.url}"
+                         for a in assessments)
+    prompt = (f"Site scanned: {engagement.target}\nConfirmed findings:\n{findings}\n\n"
+              "Write the executive summary.")
+    try:
+        text = narrate(prompt)
+    except Exception:  # any model/network failure: use the rule-based summary instead
+        return None
+    return _clean(text).strip() or None
+
+
 def _summary(target: str, assessments, counts: dict[str, int]) -> str:
     """A plain-language paragraph a non-technical client can read: what was scanned,
     the headline result, and what to do next."""
@@ -63,6 +82,7 @@ h1 { margin-bottom: .2rem; } .meta { color: #666; margin-top: 0; }
 .grade { font-size: 2.2rem; font-weight: 700; color: #fff; min-width: 3rem; height: 3rem;
          display: flex; align-items: center; justify-content: center; border-radius: .5rem; flex: none; }
 .posture p { margin: .3rem 0 0; }
+.ai-note { color: #666; font-size: .8rem; font-style: italic; }
 .issue { border: 1px solid #ddd; border-left-width: .35rem; border-radius: .4rem;
          padding: .5rem 1rem 1rem; margin: 1rem 0; }
 .issue h2 { font-size: 1.1rem; }
@@ -99,7 +119,7 @@ def _verdict_class(verdict: str) -> str:
     return "open"
 
 
-def html_report(engagement, *, prepared_by: str = "") -> str:
+def html_report(engagement, *, prepared_by: str = "", ai_summary: bool = False) -> str:
     assessments = sorted(
         engagement.assessments,
         key=lambda a: -(SEVERITIES.index(a.finding.severity) if a.finding.severity in SEVERITIES
@@ -113,7 +133,10 @@ def html_report(engagement, *, prepared_by: str = "") -> str:
     brain = type(engagement.brain).__name__
     model = getattr(engagement.brain, "model", "")
     grade, headline = _posture(counts)
-    summary = _summary(engagement.target, assessments, counts)
+    summary = (_ai_summary(engagement, assessments) if ai_summary else None)
+    ai_written = summary is not None
+    if not ai_written:
+        summary = _summary(engagement.target, assessments, counts)
     by = f" · Prepared by {_esc(prepared_by)}" if prepared_by else ""
     out = [
         "<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
@@ -126,7 +149,10 @@ def html_report(engagement, *, prepared_by: str = "") -> str:
         f'<section class="posture"><div class="grade" '
         f'style="background:{_GRADE_COLOR[grade]}">{grade}</div>'
         f'<div><strong>{_esc(headline)}</strong>'
-        f'<p>{_esc(summary)}</p></div></section>',
+        f'<p>{_esc(summary)}</p>'
+        + (f'<p class="ai-note">Executive summary written by {_esc(model or brain)}; every '
+           'technical finding below is confirmed in code.</p>' if ai_written else '')
+        + '</div></section>',
         f"<p>Coverage: {_esc(engagement.coverage)}</p>",
         '<ul class="counts">',
         *(f'<li style="background:{_COLOR.get(sev, "#555")}">{counts[sev]} {sev}</li>'

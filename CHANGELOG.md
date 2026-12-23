@@ -35,6 +35,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- AI-authored executive summary: with a live model (`--live`/`--ollama`), the model
+  writes the client report's executive summary from the confirmed findings (severity,
+  title and location only — never raw evidence), and the report labels it as AI-written.
+  Falls back to the rule-based summary with no model or on any failure. New `narrate()`
+  method on the Claude and Ollama brains; `html_report(..., ai_summary=True)`.
 - Server-side template injection (SSTI) check: a safe arithmetic-differential probe
   that sends `{{a*b}}` / `${a*b}` / `#{a*b}` with random factors and flags an input
   only when the product is computed in place of the expression (not echoed). Active

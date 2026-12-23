@@ -110,7 +110,7 @@ def run_app(engagement: Engagement, roe: RoE, *, read=input, write=print) -> Non
             if not path:
                 write(_printable(_report(engagement)))
                 continue
-            text = html_report(engagement) if path.lower().endswith(
+            text = html_report(engagement, ai_summary=True) if path.lower().endswith(
                 (".html", ".htm")) else _printable(_report(engagement))
             try:
                 with Path(path).open("x", encoding="utf-8") as f:  # never overwrite

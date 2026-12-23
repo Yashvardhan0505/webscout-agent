@@ -88,7 +88,7 @@ def _show_results(engagement, host: str) -> None:
     prepared_by = st.text_input("Prepared by (optional, shown on the report)").strip()
     col1, col2 = st.columns(2)
     col1.download_button("Download HTML report",
-                         html_report(engagement, prepared_by=prepared_by),
+                         html_report(engagement, prepared_by=prepared_by, ai_summary=True),
                          file_name="webscout-report.html", mime="text/html")
     col2.download_button(
         "Download JSON",

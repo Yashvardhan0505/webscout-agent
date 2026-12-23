@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 
 from .agentloop import Done, ToolCall
-from .claude import FETCH, SYSTEM, BrainError
+from .claude import _SUMMARY_SYSTEM, FETCH, SYSTEM, BrainError
 
 _TOOL = {"type": "function", "function": {
     "name": FETCH["name"],
@@ -68,3 +68,22 @@ class OllamaBrain:
             return ToolCall(function["name"], function.get("arguments") or {})
         text = (message.get("content") or "").strip()
         return Done(text or "INCONCLUSIVE: the model gave no answer")
+
+    def narrate(self, prompt: str) -> str:
+        """One free-form completion for the report's executive summary (no tools)."""
+        try:
+            response = self._http.post("/api/chat", json={
+                "model": self.model,
+                "messages": [{"role": "system", "content": _SUMMARY_SYSTEM},
+                             {"role": "user", "content": prompt}],
+                "stream": False,
+                "options": {"num_ctx": 8192, "temperature": 0},
+            })
+            if response.is_error:
+                raise BrainError(f"Ollama: {response.json().get('error', response.status_code)}")
+            text = (response.json()["message"].get("content") or "").strip()
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise BrainError(f"Ollama call failed: {exc}") from exc
+        if not text:
+            raise BrainError("the model gave no summary")
+        return text

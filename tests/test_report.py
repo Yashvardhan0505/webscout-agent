@@ -68,6 +68,34 @@ def test_control_characters_are_stripped():
     assert "\x1b" not in html_report(e)
 
 
+class _Narrator(MockLLM):
+    """A brain that can also write prose, like the live brains, for the summary test."""
+    def narrate(self, prompt):
+        self.prompt = prompt
+        return "Your site has one high-risk issue. Fix the cross-site scripting first."
+
+
+def test_ai_summary_is_used_and_labelled_when_the_brain_can_write():
+    finding = Finding("xss", "high", "Reflected XSS", URL)
+    e = _engagement(_Narrator([Done("CONFIRMED yes")]), scanners={"x": lambda: [finding]})
+    while (o := e.next_objective()) is not None:
+        e.run(o)
+    html = html_report(e, ai_summary=True)
+    assert "Fix the cross-site scripting first." in html          # the model's words
+    assert "Executive summary written by" in html                 # labelled as AI-written
+    assert "Reflected XSS" in e.brain.prompt                       # given the finding
+
+
+def test_ai_summary_falls_back_to_the_rule_based_one():
+    finding = Finding("xss", "high", "Reflected XSS", URL)
+    e = _engagement(StubBrain(), scanners={"x": lambda: [finding]})  # StubBrain has no narrate
+    while (o := e.next_objective()) is not None:
+        e.run(o)
+    html = html_report(e, ai_summary=True)
+    assert "Executive summary written by" not in html            # no AI summary
+    assert "WebScout scanned" in html                            # the rule-based summary
+
+
 def test_report_shows_the_fix_for_each_finding():
     finding = Finding("security-headers", "medium", "No clickjacking protection", URL)
     e = _engagement(StubBrain(), scanners={"x": lambda: [finding]})
