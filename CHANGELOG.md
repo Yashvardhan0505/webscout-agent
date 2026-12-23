@@ -15,6 +15,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Change detection: `webscout diff --db <file>` compares a target's two most recent
+  saved scans and lists what newly appeared and what was fixed. With `--fail-on
+  <severity>` it exits non-zero only when a *new* finding is at or above that level,
+  so a scheduled scan fails CI on a regression rather than on the same known issues
+  every run. Severity is part of a finding's identity, so one that gets worse counts
+  as new; the first scan has no baseline and passes.
 - A GitHub Action (`action.yml` at the repo root) and a `scan --fail-on <severity>`
   flag, so a scan can gate CI: run WebScout against a site you own on a schedule or
   per deploy, and fail the build when any finding is at or above the chosen severity.

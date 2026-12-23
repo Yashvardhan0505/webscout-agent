@@ -27,3 +27,21 @@ class Finding:
     url: str
     detail: str = ""
     evidence: str = ""
+
+
+def finding_key(f: Finding) -> tuple[str, str, str]:
+    """What makes two findings the same issue across scans: what it is, where, and
+    how bad. Severity is in the key so a finding that got worse reads as a new one."""
+    return (f.severity, f.title, f.url)
+
+
+def diff_findings(
+    old: list[Finding], new: list[Finding]
+) -> tuple[list[Finding], list[Finding]]:
+    """Comparing a later scan `new` to an earlier `old`, return (newly appeared,
+    now gone). Used to gate CI on regressions and to show what changed."""
+    old_keys = {finding_key(f) for f in old}
+    new_keys = {finding_key(f) for f in new}
+    appeared = [f for f in new if finding_key(f) not in old_keys]
+    gone = [f for f in old if finding_key(f) not in new_keys]
+    return appeared, gone

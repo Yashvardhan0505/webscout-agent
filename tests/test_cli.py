@@ -30,6 +30,36 @@ def test_fail_on_threshold():
     assert _fails([], "high") is False          # no findings -> pass
 
 
+def test_diff_reports_new_and_fixed_and_gates(tmp_path, capsys):
+    from webscout.findings import Finding
+    from webscout.store import FindingStore
+
+    db = str(tmp_path / "s.db")
+    t = "http://127.0.0.1:3000"
+    old = [Finding("h", "medium", "Missing CSP", t), Finding("h", "low", "Old low", t)]
+    new = [Finding("h", "medium", "Missing CSP", t), Finding("h", "high", "New SQLi", t)]
+    with FindingStore(db) as s:
+        s.save_scan(t, old)
+        s.save_scan(t, new)
+
+    rc = main(["diff", t, "--db", db, "--fail-on", "high"])
+    out = capsys.readouterr().out
+    assert rc == 1  # a new high finding trips the gate
+    assert "1 new, 1 fixed" in out
+    assert "New SQLi" in out and "Old low" in out
+
+
+def test_diff_first_scan_has_no_baseline(tmp_path, capsys):
+    from webscout.findings import Finding
+    from webscout.store import FindingStore
+
+    db = str(tmp_path / "s.db")
+    with FindingStore(db) as s:
+        s.save_scan("http://127.0.0.1:3000", [Finding("h", "high", "X", "http://127.0.0.1:3000")])
+    assert main(["diff", "--db", db, "--fail-on", "high"]) == 0  # nothing to compare -> pass
+    assert "no baseline" in capsys.readouterr().out
+
+
 def test_cli_rejects_malformed_target(capsys):
     assert main(["scan", "http://"]) == 2
     assert "invalid target" in capsys.readouterr().err

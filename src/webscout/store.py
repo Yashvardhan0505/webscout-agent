@@ -94,6 +94,14 @@ class FindingStore:
         ).fetchone()
         return (row[1], self.findings_for(row[0])) if row else None
 
+    def recent_scans(self, target: str, limit: int = 2) -> list[tuple[int, str]]:
+        """The (id, started_at) of the most recent scans for a target, newest first,
+        so the last two can be compared for what changed."""
+        return self._conn.execute(
+            "SELECT id, started_at FROM scans WHERE target = ? ORDER BY id DESC LIMIT ?",
+            (target, limit),
+        ).fetchall()
+
     def close(self) -> None:
         self._conn.close()
 

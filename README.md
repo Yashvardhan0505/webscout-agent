@@ -280,6 +280,17 @@ jobs:
 
 `token` is the ownership proof (served at `/.well-known/webscout-verify.txt` or a DNS TXT record); keep it in a repository secret. The findings also appear in the run summary. The action installs WebScout from this repo, so no separate publish step is needed.
 
+### Only alert on what's new
+
+Save each scan to a SQLite file with `--db`, then compare runs so a scheduled scan fails only on a **regression**, not on the same known issues every time:
+
+```bash
+webscout scan https://your-site.example --token "..." --db scans.db
+webscout diff --db scans.db --fail-on high   # exit non-zero only if a NEW high appeared
+```
+
+`diff` lists what appeared and what was fixed since the previous scan of that target (severity is part of a finding's identity, so one that gets worse counts as new). The first run has no baseline and always passes. Keep `scans.db` between runs - a cron job on your own machine, or `actions/cache` in a workflow - so the baseline persists.
+
 ## Development
 
 ```bash

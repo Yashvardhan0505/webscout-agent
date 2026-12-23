@@ -19,7 +19,7 @@ from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
 from .errors import ScopeError
-from .findings import SEVERITIES, Finding
+from .findings import SEVERITIES, Finding, diff_findings
 from .fixes import APPLY, FILENAME, fix_config, fix_hint, propose_fixes
 from .login import PASSWORD2_VARIABLE, PASSWORD_VARIABLE
 from .nuclei import run_nuclei
@@ -339,6 +339,38 @@ def _scan(args) -> int:
     return exit_code
 
 
+def _diff(args) -> int:
+    """Show what changed between the two most recent scans of a target, and, with
+    --fail-on, exit non-zero when a new finding is at or above a severity - so a
+    scheduled scan can fail CI on a regression, not on the same known issues."""
+    with FindingStore(args.db) as store:
+        latest = store.latest_scan()
+        if latest is None:
+            print(f"no scans in {args.db}; run `scan --db {args.db}` first", file=sys.stderr)
+            return 2
+        target = args.target or latest[0]
+        scans = store.recent_scans(target, limit=2)
+        if not scans:
+            print(f"no scans for {target} in {args.db}", file=sys.stderr)
+            return 2
+        current = store.findings_for(scans[0][0])
+        if len(scans) < 2:
+            print(f"first scan for {target} (#{scans[0][0]}); no baseline to compare yet")
+            return 0
+        appeared, gone = diff_findings(store.findings_for(scans[1][0]), current)
+        print(f"since scan #{scans[1][0]} ({scans[1][1][:19]}): "
+              f"{len(appeared)} new, {len(gone)} fixed")
+        for f in appeared:
+            print(f"  + [{f.severity}] {f.title} at {f.url}")
+        for f in gone:
+            print(f"  - [fixed] {f.title} at {f.url}")
+        if _fails(appeared, args.fail_on):
+            print(f"fail-on: a new finding is at or above '{args.fail_on}' severity",
+                  file=sys.stderr)
+            return 1
+        return 0
+
+
 def _fix(args) -> int:
     """Write proposed header fixes into a repo and print the git/PR commands."""
     if not (Path(args.repo) / ".git").exists():
@@ -506,6 +538,15 @@ def main(argv=None) -> int:
         "engage", parents=[target], help="open the app: approve a plan, then watch it run"
     )
 
+    diff_p = sub.add_parser("diff", help="show what changed since the last scan (needs --db)")
+    diff_p.add_argument("target", nargs="?",
+                        help="which target to compare (default: the most recent scan's)")
+    diff_p.add_argument("--db", required=True, help="the SQLite file scan --db wrote")
+    diff_p.add_argument(
+        "--fail-on", choices=(*SEVERITIES, "never"), default="never",
+        help="exit non-zero if any NEW finding is at or above this severity (CI gate)",
+    )
+
     fix = sub.add_parser("fix", help="write proposed header fixes into a repo you review")
     fix.add_argument("--db", required=True, help="results saved with --db by scan or engage")
     fix.add_argument("--repo", required=True, help="path to the site's git repository")
@@ -532,4 +573,6 @@ def main(argv=None) -> int:
         return _engage(args)
     if args.command == "fix":
         return _fix(args)
+    if args.command == "diff":
+        return _diff(args)
     return _scan(args)
