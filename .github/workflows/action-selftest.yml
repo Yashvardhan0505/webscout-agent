@@ -69,11 +69,14 @@ jobs:
       # 4) Change detection, the real CI pattern: a baseline DB persisted across runs with
       #    actions/cache. Run 1 is a cache miss (first scan, no baseline); re-run this
       #    workflow (workflow_dispatch) for a cache hit that compares against the baseline.
+      #    The key is scoped to the scanner + target code, so the baseline is reseeded
+      #    whenever the set of findings could change (a new check, or a change to the
+      #    target) instead of flagging that change as a "new high" and failing this gate.
       - name: Restore the baseline DB
         uses: actions/cache@v4
         with:
           path: baseline.db
-          key: webscout-baseline-${{ github.ref_name }}
+          key: webscout-baseline-${{ github.ref_name }}-${{ hashFiles('src/webscout/**', 'lab/live-target/app.py', 'action.yml') }}
 
       - name: Scan into the baseline DB and diff against it
         run: |
