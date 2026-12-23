@@ -47,6 +47,12 @@ _PLAIN = {
         "Someone could read private files on your server, such as passwords.",
         "Let this page open only files from a fixed list.", _DEV),
     "Broken access control (missing authentication)": _PRIVATE,
+    "Private page open to everyone": (
+        "A page you said is private can be opened by anyone.",
+        "Ask for a login before showing it, and check whose page it is.", _DEV),
+    "Page with an id opens without a login": (
+        "Anyone can open this kind of page.",
+        "Check that it is meant to be public.", _DEV),
     "Broken access control (IDOR)": (
         "One customer could open another customer's information.",
         "Check that each order or account belongs to the person asking for it.", _DEV),

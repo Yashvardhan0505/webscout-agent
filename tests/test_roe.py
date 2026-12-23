@@ -45,3 +45,18 @@ def test_example_file_is_valid():
     # the shipped example must always load
     roe = load_roe("roe.example.yaml")
     assert roe.target and roe.allowed_ports == (3000,)
+
+
+def test_private_paths_and_form_values(tmp_path):
+    roe = load_roe(_write(tmp_path, "target: http://127.0.0.1\nprivate: [/orders]\n"
+                                    "form_values:\n  gst: '0123'\n"))
+    assert roe.private == ("/orders",) and roe.form_values == {"gst": "0123"}
+
+
+@pytest.mark.parametrize("line", [
+    "private: /orders", "private: [orders]", "private: [//evil.example]", "private: [5]",
+    "form_values: [a]", "form_values: {pin: 0123}",  # without quotes YAML turns 0123 into 83
+])
+def test_bad_private_paths_and_form_values_are_refused(tmp_path, line):
+    with pytest.raises(ValueError, match="private|form_values"):
+        load_roe(_write(tmp_path, f"target: http://127.0.0.1\n{line}\n"))

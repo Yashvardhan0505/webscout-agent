@@ -248,7 +248,7 @@ def _engage(args) -> int:
         scanners["ZAP"] = lambda: external("zap", run_zap_baseline)
     with SafeClient(
         roe.target, verified=verified, rate_per_second=roe.rate_per_second, audit=audit,
-        allowed_ports=roe.allowed_ports, avoid=roe.avoid,
+        allowed_ports=roe.allowed_ports, avoid=roe.avoid, form_values=roe.form_values,
     ) as client:
         engagement = Engagement(
             roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
@@ -265,6 +265,7 @@ def _engage(args) -> int:
             test_post_write="post-write" in roe.checks,
             test_authz="access-control" in roe.checks,
             allow_state_changing=roe.allow_state_changing,
+            private=roe.private if "access-control" in roe.checks else (),
         )
         run_app(engagement, roe)
     if args.db and engagement.findings:
@@ -292,8 +293,9 @@ def _scan(args) -> int:
     roe, verified = authorized
     target, rate, allowed_ports = roe.target, roe.rate_per_second, roe.allowed_ports
     host = ScopeGuard(target).host
-    if roe.login or roe.avoid:
-        print("scan ignores the roe's login and avoid; use `engage` for them", file=sys.stderr)
+    if roe.login or roe.avoid or roe.private:
+        print("scan ignores the roe's login, avoid and private; use `engage` for them",
+              file=sys.stderr)
         return 2
     brain = _brain(args)  # before the scan, so a missing setup fails at once
     if brain is None:

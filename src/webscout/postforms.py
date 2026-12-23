@@ -54,7 +54,7 @@ def _placeholder(inp: dict) -> str:
     stored). It follows the format the field asks for.
 
     shortcut: a `pattern` is met by trying the page's own example and common formats, so an
-    unusual one can still be missed; generate from the pattern itself if that matters."""
+    unusual one needs the owner's own example (form_values in the rules file)."""
     kind = inp.get("type", "text").lower()
     if kind in ("text", ""):
         name = " ".join(re.findall(r"[A-Z]?[a-z]+", inp.get("name", ""))).lower()
@@ -76,7 +76,7 @@ def _placeholder(inp: dict) -> str:
     return fits[0] if fits else value.ljust(low, "x")[:high]
 
 
-def _post_forms(page_url: str, html: str):
+def _post_forms(page_url: str, html: str, form_values):
     """(action, fields, text_field_names) for each POST form that is not a login."""
     forms = _Forms()
     forms.feed(html or "")
@@ -92,7 +92,7 @@ def _post_forms(page_url: str, html: str):
         action = urldefrag(urljoin(page_url, attrs.get("action", "") or page_url)).url
         # empty fields get a valid placeholder so other required fields don't block the
         # submit; the field we inject is overwritten with the payload by the caller.
-        fields = {i["name"]: (i.get("value") or _placeholder(i))
+        fields = {i["name"]: (form_values.get(i["name"]) or i.get("value") or _placeholder(i))
                   for i in inputs if i.get("name")}
         yield action, fields, text
 
@@ -140,7 +140,7 @@ def confirm_command_injection(client, action: str) -> str | None:
         html = client.get(action).text
     except Exception:
         return None
-    for act, fields, text in _post_forms(action, html):
+    for act, fields, text in _post_forms(action, html, client.form_values):
         for field in text:
             _used, finding = _command_injection(client, act, fields, field, budget=2)
             if finding:
@@ -155,7 +155,7 @@ def post_form_check(client, pages, *, max_requests: int = 30) -> list[Finding]:
     submitted: list[tuple[str, str, bool]] = []  # (marker, action, seen_in_post_response)
 
     for page_url, response in pages:
-        for action, fields, text in _post_forms(page_url, response.text):
+        for action, fields, text in _post_forms(page_url, response.text, client.form_values):
             for field in text:
                 if (action, field) in seen:
                     continue

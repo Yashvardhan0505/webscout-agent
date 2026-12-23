@@ -106,6 +106,11 @@ GUIDANCE = {
     "Broken access control (missing authentication)":
         "require a valid session on this route (check it in middleware, not per-handler) "
         "and return 401/redirect to login when it is missing",
+    "Private page open to everyone":
+        "require a login on this address and everything below it, and check that the page belongs "
+        "to the person asking",
+    "Page with an id opens without a login":
+        "nothing, if it is meant to be public; otherwise require a login",
     "Broken access control (IDOR)":
         "check every object against the logged-in user before returning it; derive the "
         "owner from the session, never from an id the client supplies",

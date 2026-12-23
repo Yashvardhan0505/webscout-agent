@@ -16,6 +16,9 @@ All notable changes to WebScout Agent are recorded here. The format follows
 - Ids in the path, such as `/item/5`, are tested like query values, also in the two-account IDOR check.
 - Forms with dropdowns, dates, numbers, length limits and common patterns are filled in with valid
   values, and dropdowns are tested as inputs too.
+- `private` in the rules file: `engage` reports any page under those paths that opens without a login.
+  With a login, it also notes pages with an id in the address that anyone can open.
+- `form_values` in the rules file: a valid value for a form field with an unusual format.
 
 ## [0.5.0]
 

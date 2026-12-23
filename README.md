@@ -122,9 +122,9 @@ A clean result does not mean a site is safe. These are known gaps, checked again
 - **SQL injection that shows no database error** is missed when nothing on the page stays the same between two loads. Those inputs are counted as not tested. A page where only parts change, such as a token or a clock, is now covered.
 - **Login SQL injection** (opt-in) is still missed on a form that returns the same status *and* the same redirect for both a failed and a successful login, differing only in the page body.
 - **XSS** that happens only in the browser (DOM XSS) is missed, because WebScout does not run the page. Input the server puts inside a script or an event handler is now checked.
-- **Stored XSS** (opt-in) can still be missed when a required field has an unusual format. Dropdowns, dates, numbers, lengths and common patterns are now filled in.
+- **Stored XSS** (opt-in) can still be missed when a required field has an unusual format. Dropdowns, dates, numbers, lengths and common patterns are filled in; for anything else, give a valid value under `form_values` in the rules file.
 - **JavaScript apps** are only partly covered: WebScout reads the app's own scripts for the query addresses it calls (any path, not just `/rest` and `/api`), but with no real browser a URL assembled from pieces as the page runs is still not found.
-- **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the query or the path (not in a header, and missed on pages with a per-request token). An object behind a path id that is open to everyone is treated as a public page, not reported.
+- **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the query or the path (not in a header, and missed on pages with a per-request token). WebScout cannot know that `/orders/5` is private and `/product/5` is not, so list private paths under `private` in the rules file (this works without a login too).
 - **Not tested at all:** business logic and file uploads.
 
 Run ZAP as well (`--zap`), and have a person test anything that matters.

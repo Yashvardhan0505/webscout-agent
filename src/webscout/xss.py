@@ -11,7 +11,15 @@ from __future__ import annotations
 import re
 import secrets
 from html.parser import HTMLParser
-from urllib.parse import parse_qsl, quote, unquote, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import (
+    parse_qsl,
+    quote,
+    unquote,
+    urlencode,
+    urljoin,
+    urlsplit,
+    urlunsplit,
+)
 
 from .errors import Blocked
 from .findings import Finding
@@ -37,7 +45,7 @@ def path_ids(url: str) -> dict[PathId, str]:
     return {i: part for i, part in path_parts(url).items() if ID.fullmatch(part)}
 
 
-def _targets(page_url: str, html: str):
+def _targets(page_url: str, html: str, form_values=None):
     """Yield (where, action_url, fields, field_to_inject) for every GET input on
     the page: the ids in its own path, its URL query, and its GET forms."""
     for part, value in path_ids(page_url).items():
@@ -53,7 +61,8 @@ def _targets(page_url: str, html: str):
         if attrs.get("method", "get").lower() != "get":
             continue  # POST forms change state; left to a later, opt-in check
         action = urljoin(page_url, attrs.get("action", ""))
-        fields = {i["name"]: i.get("value", "") for i in inputs if i.get("name")}
+        fields = {i["name"]: (form_values or {}).get(i["name"], i.get("value", ""))
+                  for i in inputs if i.get("name")}
         for i in inputs:
             if i.get("name") and i.get("type", "text").lower() in _TEXT:
                 yield f"form field {i['name']}", action, dict(fields), i["name"]
@@ -82,7 +91,8 @@ def unique_inputs(client, targets, limit: int) -> list:
 
 
 def page_inputs(client, pages, limit: int) -> list:
-    return unique_inputs(client, (t for url, r in pages for t in _targets(url, r.text)), limit)
+    return unique_inputs(client, (
+        t for url, r in pages for t in _targets(url, r.text, client.form_values)), limit)
 
 
 def prioritise(brain, target: str, pages):
