@@ -12,6 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from webscout import aikey, desktop  # noqa: E402
 from webscout.findings import Finding  # noqa: E402
+from webscout.verify import Ownership  # noqa: E402
 
 LOCAL, REMOTE = "http://127.0.0.1:3000", "https://example.com"
 
@@ -51,29 +52,63 @@ def engagement(target=LOCAL, status="done", findings=()):
 
 
 def test_a_remote_site_is_locked_until_verified(window, monkeypatch):
-    answers = [False, True]
-    monkeypatch.setattr(desktop, "verify_ownership", lambda *a, **kw: answers.pop(0))
+    answers = [Ownership(False, "secret"), Ownership(False, "not there yet"), Ownership(True)]
+    monkeypatch.setattr(desktop, "check_ownership", lambda *a, **kw: answers.pop(0))
     enter(window, REMOTE)
-    assert "webscout-verify=" in window.steps.text() and "webscout verify" not in window.steps.text()
+    assert "webscout-verify=" in window.steps.text()
+    wait(window.verify.isEnabled)  # the first look is ours, so finding nothing is not an error
+    assert not window.scan.isEnabled() and "unlocks once" in window.note.text()
     window._verify()
     wait(window.verify.isEnabled)
-    assert not window.scan.isEnabled() and "not found" in window.note.text()
+    assert not window.scan.isEnabled() and window.note.text() == "not there yet"
     window._verify()
     wait(window.verify.isEnabled)
     assert window.scan.isEnabled()
     window.url.setText(REMOTE + ".evil.test.com")  # proof for one site is not proof for another
     assert not window.scan.isEnabled()
+    answers.append(Ownership(False))
     window._continue()
+    wait(window.verify.isEnabled)
     assert not window.scan.isEnabled()
+
+
+def test_a_site_already_proven_unlocks_by_itself_but_a_crash_does_not(window, monkeypatch):
+    def crash(*a, **kw):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(desktop, "check_ownership", crash)
+    enter(window, REMOTE)
+    wait(window.verify.isEnabled)
+    assert not window.scan.isEnabled()
+    monkeypatch.setattr(desktop, "check_ownership", lambda *a, **kw: Ownership(True))
+    window.url.setText("")
+    enter(window, REMOTE)
+    wait(window.scan.isEnabled)
+    assert not window.ownership.isVisible()
+
+
+def test_the_saved_file_and_copied_tag_carry_this_sites_line(window, monkeypatch, tmp_path):
+    monkeypatch.setattr(desktop, "check_ownership", lambda *a, **kw: Ownership(False))
+    enter(window, REMOTE)
+    wait(window.verify.isEnabled)
+    line = desktop.saved_token("example.com")
+    out = tmp_path / "webscout-verify.txt"
+    monkeypatch.setattr(desktop.QFileDialog, "getSaveFileName", lambda *a: (str(out), ""))
+    window._save_proof()
+    assert out.read_bytes().strip() == line.encode()
+    copied = []
+    monkeypatch.setattr(desktop.QApplication, "clipboard", lambda: NS(setText=copied.append))
+    next(b for b in window.findChildren(desktop.QPushButton) if b.text() == "Copy the tag").click()
+    assert copied == [f'<meta name="webscout-verify" content="{line}">']
 
 
 def test_verifying_one_site_does_not_unlock_the_one_typed_meanwhile(window, monkeypatch):
     go = threading.Event()
-    monkeypatch.setattr(desktop, "verify_ownership", lambda *a, **kw: go.wait(5))
+    monkeypatch.setattr(desktop, "check_ownership",
+                        lambda target, *a, **kw: Ownership(go.wait(5) and target == REMOTE))
     enter(window, REMOTE)
-    window._verify()
     enter(window, "https://example.org")
     go.set()
+    wait(lambda: window._verified)
     wait(window.verify.isEnabled)
     assert not window.scan.isEnabled() and window._verified == {"example.com"}
 

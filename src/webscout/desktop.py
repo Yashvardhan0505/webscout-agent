@@ -46,12 +46,12 @@ from PySide6.QtWidgets import (
 )
 
 from . import aikey
-from .cli import _json_report, _load_env, _ownership_steps
+from .cli import _json_report, _load_env
 from .fixes import fix_config, fix_hint
 from .login import Login
 from .report import html_report
-from .scope import ScopeGuard, is_local_target
-from .verify import saved_token, verify_ownership
+from .scope import ScopeGuard, is_local_target, root_url
+from .verify import WELL_KNOWN_PATH, check_ownership, meta_tag, saved_token
 from .webrun import (
     CHECKS,
     GLYPH,
@@ -251,11 +251,19 @@ class _Window(QMainWindow):
         self.steps = _label()
         self.steps.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                            | Qt.TextInteractionFlag.TextSelectableByKeyboard)
-        copy = QPushButton("Copy the line")
-        copy.clicked.connect(lambda: QApplication.clipboard().setText(saved_token(self._host)))
+        self.tag_step, self.file_step, self.dns_step = _label(), _label(), _label()
+        copy_tag = QPushButton("Copy the tag")
+        copy_tag.clicked.connect(lambda: self._copy(meta_tag(saved_token(self._host))))
+        save_file = QPushButton("Save the file...")
+        save_file.clicked.connect(self._save_proof)
+        copy_line = QPushButton("Copy the DNS value")
+        copy_line.clicked.connect(lambda: self._copy(saved_token(self._host)))
         self.verify = QPushButton("Verify ownership")
-        self.verify.clicked.connect(self._verify)
-        self.ownership = _column(_label("Prove you own this site", "heading"), self.steps, copy, self.verify)
+        self.verify.clicked.connect(lambda: self._verify())
+        self.ownership = _column(
+            _label("Prove you own this site", "heading"), self.steps,
+            self.tag_step, copy_tag, self.file_step, save_file, self.dns_step, copy_line,
+            _label("Then come back and check. You only do this once per site.", "hint"), self.verify)
 
         self.checks = {}
         for key, name in CHECKS.items():
@@ -387,11 +395,31 @@ class _Window(QMainWindow):
         elif host in self._verified:
             self._unlock(f"✓ Verified: you own {host}.")
         else:
-            # without the last line, which is a command for the CLI
-            self.steps.setText(_ownership_steps(target, saved_token(host)).rsplit("\n", 1)[0])
-            self._hint("The scan unlocks once the line is found on your site.")
+            home = root_url(target)
+            self.steps.setText(f"Do any one of these. Your line is:\n{saved_token(host)}")
+            self.tag_step.setText(f"1. Paste a tag inside the <head> of your home page, {home}")
+            self.file_step.setText(f"2. Or upload a file so that it opens at {home.rstrip('/')}{WELL_KNOWN_PATH}")
+            self.dns_step.setText(f"3. Or add a DNS TXT record for {host}")
             self.next.hide()
             self.ownership.show()
+            self._verify(first_look=True)  # the proof may be in place already
+
+    def _copy(self, text: str) -> None:
+        QApplication.clipboard().setText(text)
+        self.statusBar().showMessage("Copied", 4000)
+
+    def _save_proof(self) -> None:
+        name = WELL_KNOWN_PATH.rsplit("/", 1)[1]
+        path, _ = QFileDialog.getSaveFileName(self, "Save", str(Path.home() / "Downloads" / name),
+                                              "Text (*.txt)")
+        if not path:
+            return
+        try:
+            Path(path).write_text(saved_token(self._host) + "\n", encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.warning(self, "WebScout", f"The file could not be saved.\n{exc}")
+        else:
+            self.statusBar().showMessage(f"Saved to {path}", 15000)
 
     def _unlock(self, text: str) -> None:
         self._hint(text)
@@ -401,10 +429,11 @@ class _Window(QMainWindow):
         self.options.show()
         self._refresh_scan()
 
-    def _verify(self) -> None:
+    def _verify(self, *, first_look: bool = False) -> None:
         target, host, token = self._target, self._host, saved_token(self._host)
         self.verify.setEnabled(False)
-        self._hint("Looking for the line on your site...")
+        self._hint("Checking whether you already proved this site..." if first_look
+                   else "Looking for your proof on the site...")
 
         def checked(owned, error) -> None:
             self.verify.setEnabled(True)
@@ -414,10 +443,12 @@ class _Window(QMainWindow):
                 return
             if owned:
                 self._unlock(f"✓ Verified: you own {host}.")
+            elif first_look:
+                self._hint("The scan unlocks once you prove this site is yours.")
             else:
-                self._error("The line was not found yet. DNS changes can take a few minutes.")
+                self._error("The check failed. Try again." if owned is None else owned.problem)
 
-        self.in_background(lambda: verify_ownership(target, token, resolver=dns.resolver), checked)
+        self.in_background(lambda: check_ownership(target, token, resolver=dns.resolver), checked)
 
     # --- AI key ---
     def _show_ai(self) -> None:

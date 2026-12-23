@@ -22,7 +22,7 @@ from webscout.fixes import fix_config, fix_hint
 from webscout.login import Login
 from webscout.report import html_report
 from webscout.scope import ScopeGuard, is_local_target
-from webscout.verify import saved_token, verify_ownership
+from webscout.verify import check_ownership, saved_token
 from webscout.webrun import (
     CHECKS,
     GLYPH,
@@ -101,14 +101,20 @@ def _owned(target: str, host: str) -> bool:
         st.html(f'<div class="ws-sub">● {escape(host)} is local, so no ownership check is needed.</div>')
         return True
     token = st.session_state.setdefault(f"token {host}", saved_token(host))
+    first_look = st.session_state.get("looked_at") != host  # the proof may be in place already
+    if first_look:
+        st.session_state["looked_at"] = host
+        with st.spinner("Checking whether you already proved this site..."):
+            if check_ownership(target, token, resolver=dns.resolver):
+                st.session_state["verified_host"] = host
     if st.session_state.get("verified_host") != host:
         st.html(_label("Prove you own this site"))
         st.code(_ownership_steps(target, token), language=None, wrap_lines=True)
         if st.button("Verify ownership"):
-            if verify_ownership(target, token, resolver=dns.resolver):
+            if (owned := check_ownership(target, token, resolver=dns.resolver)):
                 st.session_state["verified_host"] = host
                 st.rerun()
-            st.error("The token was not found yet. DNS changes can take a few minutes.")
+            st.error(owned.problem.replace("<", "&lt;"))
         st.html('<div class="ws-sub">The scan unlocks once the token is found.</div>')
         return False
     st.html(f'<div class="ws-sub">✓ Verified: you own {escape(host)}.</div>')

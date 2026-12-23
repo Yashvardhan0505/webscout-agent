@@ -57,7 +57,7 @@ It started with one page, and reading the scripts led it to a real SQL injection
 
 ```mermaid
 flowchart TD
-    U(["You — a site you own"]) --> GATE{"Ownership gate: a DNS record or a file on the site<br/>(local targets exempt)"}
+    U(["You — a site you own"]) --> GATE{"Ownership gate: a DNS record, a file or a home-page tag<br/>(local targets exempt)"}
     GATE -- "not proven" --> STOP(["Refused — won't scan"])
     GATE -- "proven" --> MAP["Map the site<br/>follow links + read JS for API paths"]
     MAP --> CHK["Run the checks — plain code<br/>passive: headers, CORS, cookies / CSRF, KEV, exposed files<br/>active GET probes: XSS, SQL injection, SSTI, open redirect, path traversal<br/>authed, opt-in: session fixation, missing auth, IDOR"]
@@ -131,7 +131,7 @@ Run ZAP as well (`--zap`), and have a person test anything that matters.
 
 ## Safety
 
-- **Ownership check** before any scan (DNS record or a file on the site); local targets are exempt.
+- **Ownership check** before any scan (DNS record, a file on the site, or a tag on its home page); local targets are exempt.
 - **Scope lock:** requests only go to the approved site; off-site redirects are blocked.
 - **Safe checks only:** no denial-of-service, no destructive tests, and a request rate limit.
 - **Audit log** of requests.
@@ -178,9 +178,10 @@ WebScout only scans a site after you prove you own it, so it can't be aimed at s
    webscout token
    ```
    It prints a line like `webscout-verify=...`.
-2. **Prove you own the site** by placing that token in *either* of:
+2. **Prove you own the site** by placing that token in *one* of:
    - a **DNS TXT record** for your domain, or
-   - a file served at `https://yoursite.com/.well-known/webscout-verify.txt` (one line — just the token).
+   - a file served at `https://yoursite.com/.well-known/webscout-verify.txt` (one line — just the token), or
+   - a tag inside the `<head>` of your home page: `<meta name="webscout-verify" content="webscout-verify=...">`.
 
    Check it's live before scanning:
    ```bash

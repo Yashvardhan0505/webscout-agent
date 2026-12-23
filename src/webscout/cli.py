@@ -30,7 +30,13 @@ from .roe import RoE, load_roe
 from .runner import run_scan
 from .scope import ScopeGuard, is_local_target, page_url, root_url
 from .store import FindingStore
-from .verify import WELL_KNOWN_PATH, is_valid_token, make_token, verify_ownership
+from .verify import (
+    WELL_KNOWN_PATH,
+    check_ownership,
+    is_valid_token,
+    make_token,
+    meta_tag,
+)
 from .zap import run_zap_baseline
 
 # print most severe first; derived from SEVERITIES so it can't drift out of sync
@@ -108,10 +114,12 @@ def _ownership_steps(target: str, token: str) -> str:
     well_known = root_url(target).rstrip("/") + WELL_KNOWN_PATH
     host = ScopeGuard(target).host
     return (
-        f"To prove you own {host}, put this exact line in either place:\n"
+        f"To prove you own {host}, put this exact line in one of these places:\n"
         f"    {token}\n"
         f"  - a file served at {well_known} (the whole file is just that line), or\n"
-        f"  - a DNS TXT record for {host} (its value is that line).\n"
+        f"  - a DNS TXT record for {host} (its value is that line), or\n"
+        f"  - this tag inside the <head> of your home page, {root_url(target)}\n"
+        f"    {meta_tag(token)}\n"
         f"Then confirm with:  webscout verify {target} --token {token}"
     )
 
@@ -171,7 +179,8 @@ def _authorize(args) -> tuple[RoE, bool] | None:
     if not is_valid_token(args.token):
         print("malformed --token: generate one with `webscout token`", file=sys.stderr)
         return None
-    if not verify_ownership(roe.target, args.token, resolver=dns.resolver):
+    if not (owned := check_ownership(roe.target, args.token, resolver=dns.resolver)):
+        print(owned.problem, file=sys.stderr)
         print(f"could not verify that you own {host}.", file=sys.stderr)
         print(_ownership_steps(roe.target, args.token), file=sys.stderr)
         return None
@@ -458,7 +467,7 @@ def _token() -> int:
     print(make_token())
     print(
         f"Put this on its own line at {WELL_KNOWN_PATH} on the target, "
-        "or in a DNS TXT record for the host, then pass it with --token. "
+        "in a DNS TXT record for the host, or in a home-page meta tag, then pass it with --token. "
         "Confirm it is live with `webscout verify <target> --token ...` before scanning.",
         file=sys.stderr,
     )
@@ -496,9 +505,10 @@ def _verify(args) -> int:
     if not is_valid_token(args.token):
         print("malformed --token: generate a fresh one with `webscout token`", file=sys.stderr)
         return 2
-    if verify_ownership(args.target, args.token, resolver=dns.resolver):
+    if (owned := check_ownership(args.target, args.token, resolver=dns.resolver)):
         print(f"verified: you own {host}. You can scan it now.")
         return 0
+    print(owned.problem, file=sys.stderr)
     print(f"not verified yet for {host}.", file=sys.stderr)
     print(_ownership_steps(args.target, args.token), file=sys.stderr)
     return 1

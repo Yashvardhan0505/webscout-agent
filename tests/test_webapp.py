@@ -11,6 +11,9 @@ pytest.importorskip("streamlit")  # needs the `app` extra
 def home(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))  # the same, on Windows
+    import webscout.verify
+    monkeypatch.setattr(webscout.verify, "check_ownership",  # no test looks at the real example.com
+                        lambda *a, **kw: webscout.verify.Ownership(False, "no <head> tag"))
     return tmp_path
 
 
@@ -37,6 +40,18 @@ def test_remote_target_is_gated_until_verified():
     labels = [b.label for b in at.button]
     assert "Verify ownership" in labels and "Scan" not in labels  # locked
     assert not at.exception
+
+
+def test_a_failed_check_says_why_and_a_proven_site_unlocks_by_itself(monkeypatch):
+    at = _app().run(timeout=30)
+    at.text_input[0].set_value("https://example.com").run(timeout=30)
+    assert not at.error
+    next(b for b in at.button if b.label == "Verify ownership").click().run(timeout=30)
+    assert "head" in at.error[0].value
+    import webscout.verify
+    monkeypatch.setattr(webscout.verify, "check_ownership", lambda *a, **kw: webscout.verify.Ownership(True))
+    at.text_input[0].set_value("https://example.org").run(timeout=30)
+    assert "Scan" in [b.label for b in at.button] and not at.exception
 
 
 def test_the_token_survives_reopening_the_app():

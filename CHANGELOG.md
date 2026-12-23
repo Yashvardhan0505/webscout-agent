@@ -6,6 +6,22 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- **A third way to prove ownership:** a meta tag in the `<head>` of the site's home page. Only the
+  home page counts, and only its head, so text that visitors post cannot prove a site.
+- The Windows app saves the proof file for you, copies the tag or DNS value, and checks for an
+  existing proof by itself, so a site proven once unlocks without a click.
+
+### Fixed
+
+- Ownership checks now follow a redirect from `http` to `https` on the same host. An address typed
+  without `https://` used to fail even with the file in place.
+- A failed check now says why: not published yet, a different line, blocked, or forwarded elsewhere.
+- A proof file saved by Notepad with an invisible byte-order mark is accepted.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
