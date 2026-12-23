@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_call:   # release.yml runs these tests before it publishes
 
 jobs:
   test:
@@ -16,6 +17,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,app]"   # app: without Streamlit the web app tests are skipped
       - run: ruff check .
       - run: pytest -q

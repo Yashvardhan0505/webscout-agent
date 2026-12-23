@@ -11,6 +11,11 @@ on:
     tags: ["v*"]
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   # first, so a broken installer stops the release before anything is published
   installer:
     runs-on: windows-latest   # has Inno Setup 6
@@ -35,7 +40,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: installer
+    needs: [test, installer]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
