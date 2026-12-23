@@ -4,9 +4,13 @@ WebScout checks **websites you own** for security problems from your terminal. I
 
 > A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
 
+![The WebScout app after scanning OWASP Juice Shop, a practice site. It lists 5 findings, with a confirmed SQL injection opened to show its proof and fix.](https://raw.githubusercontent.com/Yashvardhan0505/webscout-agent/main/docs/app.png)
+
+*The app after scanning [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), a practice site. [Get it for Windows](#windows-app).*
+
 ## Demo
 
-A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 19 seconds. Some lines are left out, and long ones are shortened with `...`.
+A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 28 seconds and confirmed all 8 issues it found. Some lines are left out, and long ones are shortened with `...`.
 
 ```text
 webscout> /run
@@ -15,12 +19,15 @@ webscout> /run
 [x] 139 finding(s) on 28 page(s)
 [x] 1 reflected-XSS finding(s)
 [x] 1 SQL-injection finding(s)
-[>] Confirm [high] Reflected cross-site scripting (XSS) at .../vulnerabilities/xss_r/?name=ws47351a8a%3Cx%3E
+[x] 1 open-redirect finding(s)
+[>] Confirm [high] Reflected cross-site scripting (XSS) at .../vulnerabilities/xss_r/?name=wsffd306e2%3Cx%3E
 [x] CONFIRMED (checked in code): the same proof came back. Fix: escape this input where it is output ...
 [>] Confirm [high] SQL injection (error-based) at .../vulnerabilities/sqli/?id=1%27&Submit=Submit
 [x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query ...
 [>] Confirm [medium] Missing Content-Security-Policy at http://127.0.0.1:4280/ (and 26 more page(s))
 [x] CONFIRMED (checked in code): a fresh response has this problem. ...
+[>] Confirm [medium] Open redirect at .../vulnerabilities/open_redirect/source/low.php?redirect=...
+[x] CONFIRMED (checked in code): it forwarded to the test address again. ...
 ```
 
 WebScout's own tests leave proof that code can check again, so the AI was not needed here. It judges what code cannot, mostly findings from outside scanners such as ZAP.
