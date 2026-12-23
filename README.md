@@ -1,5 +1,8 @@
 # WebScout Agent
 
+[![CI](https://github.com/Yashvardhan0505/webscout-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Yashvardhan0505/webscout-agent/actions/workflows/ci.yml)
+[![Action self-test](https://github.com/Yashvardhan0505/webscout-agent/actions/workflows/action-selftest.yml/badge.svg)](https://github.com/Yashvardhan0505/webscout-agent/actions/workflows/action-selftest.yml)
+
 WebScout checks **websites you own** for security problems from your terminal. It tests safely, shows the evidence for each finding, and writes fixes for you to review. The scanning and the proof are plain code; an optional AI, free on your own PC, only judges the findings code cannot settle. The rules that keep it safe are in code, not in a prompt.
 
 > A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
