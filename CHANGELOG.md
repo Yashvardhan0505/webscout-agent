@@ -6,7 +6,7 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.4.1]
+## [0.4.1] - 2026-12-23
 
 ### Fixed
 
