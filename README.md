@@ -39,6 +39,27 @@ webscout> /run
 
 WebScout's own tests leave proof that code can check again, so the AI was not needed here. It judges what code cannot, mostly findings from outside scanners such as ZAP.
 
+## How it works
+
+```mermaid
+flowchart TD
+    U(["You — a site you own"]) --> GATE{"Ownership gate: a DNS record or a file on the site<br/>(local targets exempt)"}
+    GATE -- "not proven" --> STOP(["Refused — won't scan"])
+    GATE -- "proven" --> MAP["Map the site<br/>follow links + read JS for API paths"]
+    MAP --> CHK["Run the checks — plain code<br/>passive: headers, CORS, cookies / CSRF, KEV, exposed files<br/>active GET probes: XSS, SQL injection, SSTI, open redirect, path traversal<br/>authed, opt-in: session fixation, missing auth, IDOR"]
+    CHK --> CONF{"Confirm in code<br/>re-fetch the evidence"}
+    CONF -- "proof reproduced" --> OUT["Confirmed finding + fix"]
+    CONF -- "code can't decide" --> AI["Optional AI brain — bounded<br/>Stub / Claude / OpenAI / Ollama<br/>judges only the leftovers · writes the summary · ranks pages"]
+    AI -- "verdict or inconclusive" --> OUT
+    OUT --> REP["HTML / JSON report<br/>+ fix proposals you review"]
+    SAFE["SafeClient — every request passes through:<br/>scope lock · rate limit · audit log · safe GET only<br/>page content is data, never instructions"]
+    MAP -.-> SAFE
+    CHK -.-> SAFE
+    AI -.-> SAFE
+```
+
+The scanning and the proof are plain code; the AI is optional and bounded. Every network request — the crawl, each check, and any page the AI fetches — passes through **SafeClient**, so the scope lock, rate limit and audit log hold everywhere, and page content can never redirect the scan to another host (the prompt-injection defence is structural, not a prompt).
+
 ## Single-page apps
 
 Many modern sites build their pages with JavaScript, so there may be no plain links to follow. WebScout also reads the site's own script files for API addresses, then tests those. Here it is on [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), another practice site, with no outside scanner and no address given by hand. Some lines are left out.
