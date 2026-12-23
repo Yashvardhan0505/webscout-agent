@@ -6,6 +6,13 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The crawler spends its request budget on real pages: it never fetches non-HTML
+  files (stylesheets, images, PDFs, archives, README/`.md`, `.yml`), and it visits
+  low-value pages (source viewers, help, docs, `about`, `phpinfo`) only after the
+  feature pages. On DVWA this cut the links left at the limit from ~22 to 6.
+
 ### Added
 
 - A path traversal / file inclusion check: it reads a known-safe system file

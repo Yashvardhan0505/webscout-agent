@@ -51,6 +51,20 @@ def test_map_follows_links_but_stays_in_scope():
     assert sent == [URL, URL + "about", URL + "gone"]
 
 
+def test_crawl_skips_assets_and_defers_low_value_pages():
+    site = {
+        "/": '<a href="/feat1">1</a><a href="/feat2">2</a><a href="/app.css">c</a>'
+             '<a href="/README.md">r</a><a href="/about.php">a</a>',
+        "/feat1": "", "/feat2": "", "/about.php": "",
+    }
+    sent = []
+    pages, note = map_site(_client(sent, site), URL, max_pages=3)
+    assert [u for u, _ in pages] == [URL, URL + "feat1", URL + "feat2"]  # features win
+    assert URL + "app.css" not in sent and URL + "README.md" not in sent  # assets skipped
+    assert URL + "about.php" not in sent  # low-value deferred past the budget
+    assert "1 link(s) left" in note  # the deferred low-value page, not the assets
+
+
 def test_map_follows_in_scope_redirect_and_respects_the_page_limit():
     def handler(request):
         if request.url.path == "/":

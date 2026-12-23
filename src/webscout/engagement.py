@@ -51,19 +51,37 @@ class _Links(HTMLParser):
             self.found.append(href)
 
 
+# files that are never an HTML page to test (stylesheets, images, docs, archives),
+# by the link's path extension - so the request budget is not spent fetching them
+_ASSET = re.compile(
+    r"\.(?:css|js|mjs|map|png|jpe?g|gif|svg|ico|webp|woff2?|ttf|eot|pdf|zip|gz|tgz|"
+    r"tar|rar|7z|mp4|webm|mp3|wav|md|markdown|rst|yml|yaml|toml|ini|dist|lock)$",
+    re.I,
+)
+# pages with little to test (source viewers, help, docs, meta) - visited only
+# after the real feature pages, so a small budget reaches the latter first
+_LOW_VALUE = re.compile(
+    r"view_source|view_help|/about|/instructions|/phpinfo|/security\.|/setup|"
+    r"/docs?/|readme|/changelog|/copying|/licen[cs]e|/help\b|log_viewer",
+    re.I,
+)
+
+
 def map_site(
     client, start: str, *, max_pages: int = 30
 ) -> tuple[list[tuple[str, httpx.Response]], str]:
     """Follow links from `start`. Returns the HTML pages that answered 200, and a
-    note about any links that were not opened.
+    note about any links that were not opened. The request budget goes to real
+    feature pages first: non-HTML files are never fetched, and low-value pages
+    (source viewers, help, docs) are left until the feature pages are done.
 
     shortcut: reads plain <a> links only, so pages a JavaScript app builds are
     missed; use a real browser (Playwright) when that matters.
     """
-    queue, seen, pages = [start], {start}, []
+    queue, defer, seen, pages = [start], [], {start}, []
     requests = risky = 0
-    while queue and requests < max_pages:
-        url = queue.pop(0)
+    while (queue or defer) and requests < max_pages:
+        url = queue.pop(0) if queue else defer.pop(0)
         requests += 1
         try:
             response = client.get(url)
@@ -85,15 +103,21 @@ def map_site(
                 wanted = client.scope.in_scope(absolute)
             except ValueError:  # a malformed link on the page
                 continue
-            if wanted and absolute not in seen:
-                seen.add(absolute)
-                if client.is_risky(absolute):
-                    risky += 1
-                else:
-                    queue.append(absolute)
+            if not wanted or absolute in seen:
+                continue
+            seen.add(absolute)
+            if client.is_risky(absolute):
+                risky += 1
+            elif _ASSET.search(urlsplit(absolute).path):
+                pass  # a stylesheet, image, document or archive: not a page to test
+            elif _LOW_VALUE.search(absolute):
+                defer.append(absolute)
+            else:
+                queue.append(absolute)
     note = f", {risky} risky link(s) skipped" if risky else ""
-    if queue:
-        note += f", stopped at the {max_pages}-request limit with {len(queue)} link(s) left"
+    left = len(queue) + len(defer)
+    if left:
+        note += f", stopped at the {max_pages}-request limit with {left} link(s) left"
     return pages, note
 
 
