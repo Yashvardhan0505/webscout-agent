@@ -5,7 +5,7 @@ target: http://127.0.0.1:3000          # the single host in scope
 allowed_ports: [3000]                  # omit or [] = any port on that host
 rate_per_second: 5                     # cap on requests/second (also Nuclei -rl)
 max_cost_usd: 0.50                      # per-scan AI budget (enforced in the agent stage)
-checks: [security-headers, nuclei, zap, xss, sqli, traversal, exposure, redirect, cookies] # which checks may run;
+checks: [security-headers, nuclei, zap, xss, sqli, traversal, exposure, redirect, cookies, access-control] # which checks may run;
                                         # xss, sqli and exposure send extra GETs, engage only
                                         # add "auth-post" to test a login for SQL injection
                                         # (a POST, but a failed login changes nothing); engage only

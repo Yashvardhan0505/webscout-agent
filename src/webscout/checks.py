@@ -248,6 +248,16 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): " + proof + ". "
                 f"Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "authz":  # re-prove with no session: the page must still leak
+        anon = client.without_session()
+        try:
+            body = anon.get(finding.url).text
+        except (httpx.HTTPError, ScopeError):
+            return None
+        if finding.evidence not in re.sub(r"\s+", " ", body):
+            return None
+        return ("CONFIRMED (checked in code): the page served its logged-in content to a "
+                f"request with no session. Fix: {GUIDANCE[finding.title]}.")
     if finding.check == "traversal":
         from .traversal import _MARKER  # re-prove by the file's contents, not a snippet
         try:

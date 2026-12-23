@@ -17,6 +17,7 @@ import httpx
 from .agent import rank
 from .agentloop import BudgetExceeded
 from .authsqli import auth_sqli_check
+from .authz import missing_auth_check
 from .checks import evaluate_headers
 from .claude import BrainError
 from .cookies import cookies_check
@@ -194,7 +195,8 @@ class Engagement:
         login: Login | None = None, password: str = "", test_xss: bool = False,
         test_sqli: bool = False, test_exposure: bool = False, test_redirect: bool = False,
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
-        test_post_write: bool = False, allow_state_changing: bool = False,
+        test_post_write: bool = False, test_authz: bool = False,
+        allow_state_changing: bool = False,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
@@ -212,6 +214,7 @@ class Engagement:
         self._test_traversal = test_traversal
         self._test_auth_post = test_auth_post
         self._test_post_write = test_post_write
+        self._test_authz = test_authz
         self._allow_state_changing = allow_state_changing
         self._script_text = ""
         self.coverage = "no pages mapped"
@@ -236,6 +239,9 @@ class Engagement:
             *([Objective("Submit POST forms for stored XSS, SQL errors and command injection "
                          "(writes data, opt-in)", self._post_write)]
               if test_post_write else []),
+            *([Objective("Check that logged-in pages require a session (access control)",
+                         self._authz)]
+              if test_authz and login else []),
             *([Objective("Look for open redirects (safe GET probes)", self._redirect)]
               if test_redirect else []),
             *([Objective("Check how cookies are set", self._cookies)]
@@ -358,6 +364,15 @@ class Engagement:
         found = path_traversal_check(self._client, self._pages + self._api)
         self.findings += found
         return f"{len(found)} path-traversal finding(s)"
+
+    def _authz(self) -> str:
+        if not self._home:
+            raise LoginError("not logged in")
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = missing_auth_check(self._client, self._pages, self.login.logged_in_text)
+        self.findings += found
+        return f"{len(found)} page(s) open without a session"
 
     def _redirect(self) -> str:
         if not self._pages:

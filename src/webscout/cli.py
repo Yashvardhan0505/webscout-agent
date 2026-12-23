@@ -233,6 +233,7 @@ def _engage(args) -> int:
             test_cookies="cookies" in roe.checks,
             test_auth_post="auth-post" in roe.checks,
             test_post_write="post-write" in roe.checks,
+            test_authz="access-control" in roe.checks,
             allow_state_changing=roe.allow_state_changing,
         )
         run_app(engagement, roe)

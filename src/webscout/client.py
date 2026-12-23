@@ -57,6 +57,16 @@ class SafeClient:
         self._client = httpx.Client(
             transport=transport, timeout=timeout, follow_redirects=False
         )
+        self._config = dict(  # to clone a fresh, cookie-less client with the same rules
+            target=target, verified=verified, rate_per_second=rate_per_second,
+            audit=audit, allowed_ports=allowed_ports, avoid=avoid,
+            transport=transport, timeout=timeout,
+        )
+
+    def without_session(self) -> SafeClient:
+        """A new client with the same scope, ports and limits but a fresh cookie
+        jar, to test whether a page is served to a visitor who is not logged in."""
+        return SafeClient(**self._config)
 
     def is_risky(self, url: str) -> bool:
         """True for a URL the owner excluded, or one that looks like it changes

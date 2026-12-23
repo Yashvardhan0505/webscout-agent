@@ -66,6 +66,9 @@ GUIDANCE = {
     "Reflected XSS (HTML attribute)":
         "escape the value for the HTML-attribute context (quotes included), or keep user "
         "input out of attributes; a template engine's auto-escaping does this",
+    "Broken access control (missing authentication)":
+        "require a valid session on this route (check it in middleware, not per-handler) "
+        "and return 401/redirect to login when it is missing",
     "SQL injection (boolean-based)":
         "use a parameterised query / prepared statement for this input",
     "SQL injection (login authentication bypass)":

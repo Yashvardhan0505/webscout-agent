@@ -15,6 +15,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- An access-control check (`access-control`, on by default, needs a login): it
+  re-requests each page mapped while logged in with no session and reports any that
+  still serve their logged-in content to an anonymous visitor — a missing
+  authentication check, confirmed in code by a second cookie-less fetch.
 - A path traversal / file inclusion check: it reads a known-safe system file
   (never /etc/passwd) through each input and confirms the hit in code. Finds and
   confirms the bug on DVWA's file-inclusion page.
