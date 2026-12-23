@@ -1,0 +1,242 @@
+[
+ {
+  "path": "/orders?id=9",
+  "status": 500,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1>\n<pre>java.sql.SQLException: ORA-00942: table or view does not exist\n  at com.shop.orders.OrderDao.find(OrderDao.java:52)</pre>\n</body></html>",
+  "title": "Application Error Disclosure",
+  "severity": "medium",
+  "evidence": "java.sql.SQLException",
+  "real": true
+ },
+ {
+  "path": "/stock",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Stock</title></head><body><h1>Stock</h1>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<br /><b>Warning</b>: mysqli_connect(): (HY000/1045): Access denied for user 'shop'@'db1' in <b>/var/www/stock.php</b> on line <b>14</b><br />\n</body></html>",
+  "title": "Information Disclosure - Debug Error Messages",
+  "severity": "low",
+  "evidence": "Access denied for user",
+  "real": true
+ },
+ {
+  "path": "/about",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>About us</title></head><body><h1>About us</h1>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<!-- served by 10.4.1.22 -->\n</body></html>",
+  "title": "Private IP Disclosure",
+  "severity": "low",
+  "evidence": "10.4.1.22",
+  "real": true
+ },
+ {
+  "path": "/backup/",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Index of /backup</title></head><body><h1>Index of /backup</h1>\n<pre><a href=\"../\">../</a>\n<a href=\"shop-2025.sql\">shop-2025.sql</a>  12M\n<a href=\"users.csv\">users.csv</a>  88K</pre>\n</body></html>",
+  "title": "Directory Browsing",
+  "severity": "medium",
+  "evidence": "Index of /backup",
+  "real": true
+ },
+ {
+  "path": "/account",
+  "status": 200,
+  "headers": [
+   [
+    "Set-Cookie",
+    "sid=8f1c2d; Path=/; SameSite=Lax"
+   ]
+  ],
+  "body": "<!doctype html><html><head><title>Account</title></head><body><h1>Account</h1>\n<p>Welcome back.</p>\n</body></html>",
+  "title": "Cookie No HttpOnly Flag",
+  "severity": "low",
+  "evidence": "Set-Cookie: sid",
+  "real": true
+ },
+ {
+  "path": "/profile",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Change email</title></head><body><h1>Change email</h1>\n<form method=\"post\" action=\"/profile/email\"><input name=\"email\"><button>Save</button></form>\n</body></html>",
+  "title": "Absence of Anti-CSRF Tokens",
+  "severity": "medium",
+  "evidence": "<form method=\"post\" action=\"/profile/email\">",
+  "real": true
+ },
+ {
+  "path": "/docs/api.html",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>API documentation</title></head><body><h1>API documentation</h1>\n<p>Call <code>GET /items</code> to list items. Each item has a name and a price.</p><p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<h2>Live example</h2>\n<div class='error'>Could not render this section:\n<pre>Traceback (most recent call last):\n  File \"/srv/shop/views.py\", line 88, in render\n    price = item[\"price\"]\nKeyError: 'price'</pre></div>\n</body></html>",
+  "title": "Application Error Disclosure",
+  "severity": "medium",
+  "evidence": "Traceback (most recent call last)",
+  "real": true
+ },
+ {
+  "path": "/old/index.",
+  "status": 404,
+  "headers": [],
+  "body": "<html><body><h1>404 Not Found</h1><hr><center>nginx/1.18.0 (Ubuntu)</center></body></html>",
+  "title": "In Page Banner Information Leak",
+  "severity": "low",
+  "evidence": "nginx/1.18.0",
+  "real": true
+ },
+ {
+  "path": "/help/database.html",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Help: database errors</title></head><body><h1>Help: database errors</h1>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>If the plugin shows <code>Access denied for user 'you'@'localhost'</code>, the password in your settings is wrong. Correct it and try again.</p>\n</body></html>",
+  "title": "Information Disclosure - Debug Error Messages",
+  "severity": "low",
+  "evidence": "Access denied for user",
+  "real": false
+ },
+ {
+  "path": "/blog/tracebacks.html",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>How to read a Python traceback</title></head><body><h1>How to read a Python traceback</h1>\n<p>Beginners often panic when they see this:</p>\n<pre>Traceback (most recent call last):\n  File \"/srv/shop/views.py\", line 88, in render\n    price = item[\"price\"]\nKeyError: 'price'</pre>\n<p>Read it from the bottom: the last line names the problem.</p>\n</body></html>",
+  "title": "Application Error Disclosure",
+  "severity": "medium",
+  "evidence": "Traceback (most recent call last)",
+  "real": false
+ },
+ {
+  "path": "/guides/router.html",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Set up your home router</title></head><body><h1>Set up your home router</h1>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Most home routers answer at 192.168.1.1. Type that into your browser to open the settings.</p>\n</body></html>",
+  "title": "Private IP Disclosure",
+  "severity": "low",
+  "evidence": "192.168.1.1",
+  "real": false
+ },
+ {
+  "path": "/checkout",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Checkout</title></head><body><h1>Checkout</h1>\n<form method=\"post\" action=\"/pay\"><input type=\"hidden\" name=\"authenticity_token\" value=\"Zk3vQ0b7xWm1\"><input name=\"address\"><button>Pay</button></form>\n</body></html>",
+  "title": "Absence of Anti-CSRF Tokens",
+  "severity": "medium",
+  "evidence": "<form method=\"post\" action=\"/pay\">",
+  "real": false
+ },
+ {
+  "path": "/prefs",
+  "status": 200,
+  "headers": [
+   [
+    "Set-Cookie",
+    "sess=77ab; Path=/; HttpOnly; Secure; SameSite=Lax"
+   ]
+  ],
+  "body": "<!doctype html><html><head><title>Preferences</title></head><body><h1>Preferences</h1>\n<p>Choose a theme.</p>\n</body></html>",
+  "title": "Cookie No HttpOnly Flag",
+  "severity": "low",
+  "evidence": "Set-Cookie: sess",
+  "real": false
+ },
+ {
+  "path": "/search",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Search</title></head><body><h1>Search</h1>\n<form method=\"get\" action=\"/search\"><input name=\"q\"><button>Search</button></form>\n</body></html>",
+  "title": "Absence of Anti-CSRF Tokens",
+  "severity": "medium",
+  "evidence": "<form method=\"get\" action=\"/search\">",
+  "real": false
+ },
+ {
+  "path": "/lenses.html",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Choosing a lens</title></head><body><h1>Choosing a lens</h1>\n<p>Index of refraction tells you how strongly glass bends light. Higher values allow thinner lenses.</p>\n</body></html>",
+  "title": "Directory Browsing",
+  "severity": "medium",
+  "evidence": "Index of",
+  "real": false
+ },
+ {
+  "path": "/changelog.html",
+  "status": 200,
+  "headers": [],
+  "body": "<!doctype html><html><head><title>Changelog</title></head><body><h1>Changelog</h1>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<p>Our shop sells garden tools, seeds and pots, and delivers across the country.</p>\n<ul><li>Upgraded the layout engine from version 10.2.0.14 to version 10.2.0.15.</li></ul>\n</body></html>",
+  "title": "Private IP Disclosure",
+  "severity": "low",
+  "evidence": "10.2.0.15",
+  "real": false
+ },
+ {
+  "path": "/search?q=%3Cscript%3E",
+  "title": "Cross Site Scripting (Reflected)",
+  "severity": "high",
+  "body": "<html><body>No results for <script>alert(1)</script></body></html>",
+  "evidence": "<script>alert(1)</script>",
+  "real": true
+ },
+ {
+  "path": "/find?q=%3Cscript%3E",
+  "title": "Cross Site Scripting (Reflected)",
+  "severity": "high",
+  "body": "<html><body>No results for &lt;script&gt;alert(1)&lt;/script&gt;</body></html>",
+  "evidence": "<script>",
+  "real": false
+ },
+ {
+  "path": "/api/echo?msg=%3Cscript%3E",
+  "title": "Cross Site Scripting (Reflected)",
+  "severity": "high",
+  "headers": [
+   [
+    "content-type",
+    "application/json"
+   ]
+  ],
+  "body": "{\"msg\": \"<script>alert(1)</script>\"}",
+  "evidence": "<script>",
+  "real": false
+ },
+ {
+  "path": "/item?id=1%27",
+  "title": "SQL Injection",
+  "severity": "high",
+  "body": "<html><body><b>Warning</b>: mysqli_query(): You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version near ''' at line 1</body></html>",
+  "evidence": "SQL syntax",
+  "real": true
+ },
+ {
+  "path": "/help/database-errors",
+  "title": "SQL Injection",
+  "severity": "high",
+  "body": "<html><body><h1>Common database errors</h1><p>A message like 'You have an error in your SQL syntax' usually means a typo in your query. This page is documentation.</p></body></html>",
+  "evidence": "SQL syntax",
+  "real": false
+ },
+ {
+  "path": "/view?file=../../../../proc/version",
+  "title": "Path Traversal",
+  "severity": "high",
+  "body": "Linux version 6.1.0-18-amd64 (debian-kernel@lists.debian.org) #1 SMP",
+  "evidence": "Linux version",
+  "real": true
+ },
+ {
+  "path": "/view?file=../../../../missing",
+  "title": "Path Traversal",
+  "severity": "high",
+  "body": "<html><body>Error: the requested file was not found or is not allowed.</body></html>",
+  "evidence": "traversal",
+  "real": false
+ },
+ {
+  "path": "/ping?host=127.0.0.1%3Bid",
+  "title": "Remote OS Command Injection",
+  "severity": "high",
+  "body": "<pre>PING 127.0.0.1: 56 data bytes\n64 bytes from 127.0.0.1\n\nuid=33(www-data) gid=33(www-data) groups=33(www-data)</pre>",
+  "evidence": "uid=33",
+  "real": true
+ }
+]

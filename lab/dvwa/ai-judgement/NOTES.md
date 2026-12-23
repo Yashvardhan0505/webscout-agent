@@ -110,3 +110,59 @@ Found on the way: Ollama silently drops text that does not fit in the model's me
 **Decision:** the limit went back to 2,000 characters. The memory fix stayed.
 
 Raw answers: `dvwa-whole.jsonl`, `holdout-whole.jsonl`.
+
+# Broadened eval: three models, high severity added (2026-12-23)
+
+Now reproducible. `judge.py` runs any local model over a labelled case file and
+scores it against the labels; earlier sections were scored by hand.
+
+```
+ollama serve &
+python lab/dvwa/ai-judgement/judge.py --cases broad-cases.json --model qwen3:8b
+python lab/dvwa/ai-judgement/judge.py --selftest     # scoring logic, no model
+```
+
+**Cases:** the 16 medium/low holdout cases plus 8 new high-severity ones
+(reflected XSS, SQL injection, path traversal, OS command injection; 4 real, 4
+false) in `broad-cases.json`. 24 total, 12 real, 12 false, labelled by
+construction (each case is a self-contained page served from a mock). One round
+each. "Right" = a real finding confirmed or a false one dismissed; dismissing a
+real finding is the costly miss, tracked on its own.
+
+| of 24 | qwen3:8b | llama3.1:8b | qwen2.5:14b |
+|---|---|---|---|
+| Right answers | **14** | 11 | 10 |
+| Real confirmed (of 12) | 9 | 11 | 9 |
+| Real dismissed (costly) | **0** | **0** | 1 |
+| False dismissed (of 12) | **5** | 0 | 1 |
+| False confirmed | 4 | 12 | 9 |
+| Inconclusive | 6 | 1 | 4 |
+| Time, 24 cases | 11m | 0.9m | 5.8m |
+
+High-severity 8 (4 real, 4 false): all three confirmed **4/4 real**. False alarms
+caught: qwen3:8b 2/4, qwen2.5:14b 1/4, llama3.1:8b 0/4.
+
+## What it shows
+- **A bigger model did not help.** qwen2.5:14b scored below qwen3:8b and made the
+  one dangerous mistake: it dismissed a real "In Page Banner Information Leak". It
+  fetched `/old/index.`, dropped the trailing dot, got a 404 and called it a false
+  alarm. The dropped-dot guard in `fetch_tool` only rewrites the exact finding URL.
+- **llama3.1:8b is a rubber stamp.** ~2 seconds per case: it confirmed 23 of 24,
+  often without meaningfully checking the page, so it caught almost every real
+  issue and every false one. A judge that never says "false alarm" is no safer
+  than no judge.
+- **None of the three can spot a safe reflection.** All confirmed both fake XSS
+  cases: HTML-escaped output (`&lt;script&gt;`) and a reflection inside a JSON
+  response. Telling a real reflected XSS from a harmless one is beyond these
+  8B/14B models here.
+- **qwen3:8b is the best of the three:** most right answers, no real finding
+  dismissed, and the only one to catch a fair share of false alarms.
+
+## Why this matters for WebScout
+The AI is a weak sorter, not a safety net, and a larger model did not change that.
+WebScout leans on it least: headers, redirects, XSS, SQL injection and path
+traversal are confirmed in code; doubted findings are kept and marked to check by
+hand. This eval backs that choice with numbers anyone can reproduce.
+
+Raw per-case answers: `broad-<model>.jsonl` (written by `--out`). The model files
+themselves are multi-GB and not committed; pull with `ollama pull <model>`.
