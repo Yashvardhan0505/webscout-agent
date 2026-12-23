@@ -51,9 +51,11 @@ from .fixes import fix_config, fix_hint
 from .login import Login
 from .report import html_report
 from .scope import ScopeGuard, is_local_target, root_url
+from .shopcheck import fixes_heading, top_fixes, verdict
 from .verify import WELL_KNOWN_PATH, check_ownership, meta_tag, saved_token
 from .webrun import (
     CHECKS,
+    GENTLE,
     GLYPH,
     SEVERITIES,
     ai_providers,
@@ -74,6 +76,7 @@ QLabel#title { font-size: 17pt; font-weight: 600; }
 QLabel#heading { font-size: 11pt; font-weight: 600; }
 QLabel#hint { color: #b6c7c7; }
 QLabel#error { color: #ff8a94; }
+QLabel#verdict { font-size: 15pt; font-weight: 600; }
 QLineEdit, QComboBox, QListWidget, QTextBrowser {
   background: #0b1012; border: 1px solid #3a474a; border-radius: 6px; padding: 6px; }
 QLineEdit:focus, QListWidget:focus, QTextBrowser:focus { border-color: #ee6674; }
@@ -297,6 +300,8 @@ class _Window(QMainWindow):
         self.scan = QPushButton("Scan")
         self.scan.setObjectName("scan")
         self.scan.clicked.connect(self._scan_or_stop)
+        self.shop_check = QPushButton("Shop check")
+        self.shop_check.clicked.connect(lambda: self._start_scan(list(GENTLE)))
 
         inside = _column(
             _label("WebScout", "title"),
@@ -309,7 +314,9 @@ class _Window(QMainWindow):
         scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(inside)
-        foot = _column(self.scan)
+        foot = _column(self.shop_check,
+                       _label("Runs only the gentle checks, whatever is ticked above. Use it on a busy site.", "hint"),
+                       self.scan)
         foot.layout().setContentsMargins(18, 0, 18, 12)
         side = _column(scroll, foot)  # Scan stays in view however long the options are
         side.setMinimumWidth(380)
@@ -319,6 +326,8 @@ class _Window(QMainWindow):
         self.progress = QProgressBar(textVisible=False)
         self.plan = QListWidget(wordWrap=True)
         self.plan.setAccessibleName("Scan steps")
+        self.verdict = _label(name="verdict")
+        self.verdict_note = _label()
         self.summary = _label("No scan yet.")
         self.warning = _label(name="error")
         self.findings = QListWidget(wordWrap=True)
@@ -345,7 +354,7 @@ class _Window(QMainWindow):
         for widget in (self.prepared_by, self.save_html, self.save_json):
             row.addWidget(widget)
         top = _column(_label("Progress", "heading"), self.progress, self.plan)
-        bottom = _column(_label("Findings", "heading"), self.summary, self.warning, lists, saving)
+        bottom = _column(self.verdict, self.verdict_note, _label("Findings", "heading"), self.summary, self.warning, lists, saving)
         bottom.layout().setStretchFactor(lists, 1)
         split = QSplitter(Qt.Orientation.Vertical)
         split.addWidget(top)
@@ -479,6 +488,7 @@ class _Window(QMainWindow):
         allowed = bool(self._host) and (is_local_target(self._host) or self._host in self._verified)
         self.scan.setEnabled(allowed or self._scanning)
         self.scan.setText("Stop" if self._scanning else "Scan")
+        self.shop_check.setEnabled(allowed and not self._scanning)
 
     def _scan_or_stop(self) -> None:
         if self._scanning:
@@ -486,6 +496,9 @@ class _Window(QMainWindow):
             self.scan.setEnabled(False)
             self.scan.setText("Stopping after this step...")
             return
+        self._start_scan([key for key, box in self.checks.items() if box.isChecked()])
+
+    def _start_scan(self, chosen: list[str]) -> None:
         login, password = None, ""
         if self.login.isChecked():
             fields = [f.text().strip() for f in (self.login_url, self.username, self.marker)]
@@ -495,7 +508,6 @@ class _Window(QMainWindow):
                 return
             login = Login(*fields)
         target, local = self._target, is_local_target(self._host)
-        chosen = [key for key, box in self.checks.items() if box.isChecked()]
         kind = self.provider.currentData() if self.use_ai.isChecked() else None
         latest = []  # kept even if the scan stops early, so what it found is not lost
 
@@ -552,6 +564,8 @@ class _Window(QMainWindow):
         self.details.clear()
         self.warning.clear()
         self.warning.hide()
+        self.verdict.setVisible(engagement is not None)
+        self.verdict_note.setVisible(engagement is not None)
         self.save_html.setEnabled(engagement is not None)
         self.save_json.setEnabled(engagement is not None)
         if engagement is None:
@@ -559,6 +573,12 @@ class _Window(QMainWindow):
             self.summary.setText("No scan yet.")
             return
         self._show_plan([(o.status, o.title, o.result) for o in engagement.objectives])
+        headline, meaning = verdict(engagement)
+        self.verdict.setText(headline)
+        fixes = [f"{n}. {harm} {todo} Send this to {who}."
+                 for n, (harm, todo, who) in enumerate(top_fixes(engagement), 1)]
+        self.verdict_note.setText("\n".join(
+            [meaning, *([f"\n{fixes_heading(headline)}:", *fixes] if fixes else [])]))
         found = engagement.assessments
         counts = Counter(a.finding.severity for a in found)
         summary = " · ".join(f"{counts[s]} {s}" for s in SEVERITIES if counts[s])

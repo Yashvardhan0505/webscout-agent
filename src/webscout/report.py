@@ -11,27 +11,20 @@ from html import escape
 
 from .findings import SEVERITIES
 from .fixes import fix_config, fix_hint
+from .shopcheck import fixes_heading, top_fixes, verdict
 
 _COLOR = {"critical": "#7b1fa2", "high": "#d32f2f", "medium": "#f57c00",
           "low": "#fbc02d", "info": "#0277bd"}
 
-# the worst severity present decides a client-friendly letter grade and headline
-_POSTURE = [
-    ("critical", "F", "Critical issues found — act now."),
-    ("high", "D", "Serious issues need prompt attention."),
-    ("medium", "C", "Some issues to fix."),
-    ("low", "B", "Minor hardening recommended."),
-]
+# the worst severity present decides a client-friendly letter grade
+_POSTURE = [("critical", "F"), ("high", "D"), ("medium", "C"), ("low", "B")]
 _GRADE_COLOR = {"A": "#2e7d32", "B": "#fbc02d", "C": "#f57c00", "D": "#d32f2f", "F": "#7b1fa2", "?": "#616161"}
 
 
-def _posture(counts: dict[str, int]) -> tuple[str, str]:
-    """A letter grade and one-line headline from the severity counts, for a reader
-    who is not going to read the finding list."""
-    for sev, grade, headline in _POSTURE:
-        if counts.get(sev):
-            return grade, headline
-    return "A", "No issues of concern were confirmed."
+def _posture(counts: dict[str, int]) -> str:
+    """A letter grade from the severity counts, for a reader who is not going to read
+    the finding list."""
+    return next((grade for sev, grade in _POSTURE if counts.get(sev)), "A")
 
 
 def _ai_summary(engagement, assessments) -> str | None:
@@ -132,11 +125,13 @@ def html_report(engagement, *, prepared_by: str = "", ai_summary: bool = False) 
     login = engagement.login.username if engagement.login else "not logged in"
     brain = type(engagement.brain).__name__
     model = getattr(engagement.brain, "model", "")
-    grade, headline = _posture(counts)
+    grade = _posture(counts)
     unfinished = [o for o in engagement.objectives if o.status != "done"]
     skipped = engagement.untested()
     if grade == "A" and (unfinished or skipped):  # a top grade needs a full scan
-        grade, headline = "?", "No serious issues found, but not everything was tested."
+        grade = "?"
+    headline, meaning = verdict(engagement)
+    fixes = top_fixes(engagement)
     summary = (_ai_summary(engagement, assessments) if ai_summary else None)
     ai_written = summary is not None
     if not ai_written:
@@ -152,11 +147,15 @@ def html_report(engagement, *, prepared_by: str = "", ai_summary: bool = False) 
         f'AI: {_esc(model or brain)}{by}</p>',
         f'<section class="posture"><div class="grade" '
         f'style="background:{_GRADE_COLOR[grade]}">{grade}</div>'
-        f'<div><strong>{_esc(headline)}</strong>'
+        f'<div><strong>{_esc(headline)}</strong><p>{_esc(meaning)}</p>'
         f'<p>{_esc(summary)}</p>'
         + (f'<p class="ai-note">Executive summary written by {_esc(model or brain)}; every '
            'technical finding below is confirmed in code.</p>' if ai_written else '')
         + '</div></section>',
+        *([f"<h2>{fixes_heading(headline)}</h2><ol>"
+           + "".join(f"<li><strong>{_esc(harm)}</strong><br>{_esc(todo)} "
+                     f'<span class="meta">Send this to {_esc(who)}.</span></li>'
+                     for harm, todo, who in fixes) + "</ol>"] if fixes else []),
         f"<p>Coverage: {_esc(engagement.coverage)}</p>",
         '<ul class="counts">',
         *(f'<li style="background:{_COLOR.get(sev, "#555")}">{counts[sev]} {sev}</li>'

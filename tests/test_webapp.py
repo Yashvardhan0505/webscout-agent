@@ -73,7 +73,7 @@ def test_local_target_unlocks_the_scan():
 def _engagement(target, status="done"):
     from types import SimpleNamespace as NS
     step = NS(title="Map the site", status=status, untested=0, result="<img src=x>")
-    return NS(untested=lambda: [], target=target, findings=[], assessments=[], objectives=[step], coverage="",
+    return NS(untested=lambda: [], attack_checks_off=False, target=target, findings=[], assessments=[], objectives=[step], coverage="",
               login=None, brain=None)
 
 

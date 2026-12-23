@@ -17,7 +17,7 @@ from urllib.parse import unquote, urlsplit
 import httpx
 
 from .audit import AuditLog
-from .errors import ScopeError, VerificationError
+from .errors import Blocked, ScopeError, VerificationError
 from .ratelimit import RateLimiter
 from .scope import ScopeGuard
 
@@ -41,6 +41,7 @@ class SafeClient:
         audit: AuditLog | None = None,
         allowed_ports=(),
         avoid=(),
+        form_values: dict[str, str] | None = None,
         transport: httpx.BaseTransport | None = None,
         timeout: float = 10.0,
     ) -> None:
@@ -53,6 +54,7 @@ class SafeClient:
         self._rl = RateLimiter(rate_per_second)
         self._audit = audit
         self._avoid = tuple(avoid)
+        self.form_values = form_values or {}  # field name -> a value the owner says is valid
         self.cut_short = 0  # responses larger than MAX_BODY
         self.untested = 0  # inputs, pages and scripts a check had to skip; reports must say so
         self._client = httpx.Client(
@@ -61,6 +63,7 @@ class SafeClient:
         self._config = dict(  # to clone a fresh, cookie-less client with the same rules
             target=target, verified=verified, rate_per_second=rate_per_second,
             audit=audit, allowed_ports=allowed_ports, avoid=avoid,
+            form_values=form_values,
             transport=transport, timeout=timeout,
         )
 
@@ -97,6 +100,8 @@ class SafeClient:
                 if len(body) > MAX_BODY:
                     self.cut_short += 1
                     break
+        if response.status_code in (429, 503):  # too many requests, or down for now
+            raise Blocked(f"the site is refusing requests for now (HTTP {response.status_code})")
         # the body is already decoded, so the headers that describe its encoding must go
         headers = [(k, v) for k, v in response.headers.multi_items()
                    if k not in ("content-encoding", "content-length", "transfer-encoding")]

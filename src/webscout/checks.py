@@ -266,7 +266,13 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): " + proof + ". "
                 f"Fix: {GUIDANCE[finding.title]}.")
-    if finding.check == "authz":  # re-prove with no session: the page must still leak
+    if finding.check == "private":
+        from .authz import confirm_private
+        if not confirm_private(client, finding.url):
+            return None
+        return ("CONFIRMED (checked in code): the page opened again with no session. "
+                f"Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "authz" and finding.severity != "info":  # re-prove with no session: the page must still leak
         anon = client.without_session()
         try:
             body = anon.get(finding.url).text

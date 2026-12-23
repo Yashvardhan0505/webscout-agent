@@ -17,7 +17,7 @@ import httpx
 
 from .errors import ScopeError
 from .findings import Finding
-from .xss import MAX_REQUESTS, _build, unique_inputs
+from .xss import MAX_REQUESTS, _build, probe, unique_inputs
 
 _CANARY = "webscout-redirect.example"  # reserved name, never resolves; we never fetch it
 _PAYLOADS = (f"https://{_CANARY}/", f"//{_CANARY}/")
@@ -70,7 +70,7 @@ def open_redirect_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> l
         for payload in _PAYLOADS:
             url = _build(action, {**fields, param: payload})
             try:
-                r = client.get(url)
+                r = probe(client, url)
             except (httpx.HTTPError, ScopeError):
                 failed = True
                 continue

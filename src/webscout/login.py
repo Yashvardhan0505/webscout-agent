@@ -34,6 +34,8 @@ class _Forms(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.forms: list[tuple[dict, list[dict]]] = []
+        self._select: dict | None = None  # the open dropdown
+        self._option: dict | None = None  # its open choice
 
     def handle_starttag(self, tag, attrs) -> None:
         values = {name: value or "" for name, value in attrs}
@@ -42,6 +44,31 @@ class _Forms(HTMLParser):
         elif tag in ("input", "button", "textarea") and self.forms:
             values.setdefault("type", "submit" if tag == "button" else "text")
             self.forms[-1][1].append(values)
+        elif tag == "select" and self.forms:
+            self._select = {**values, "type": "select", "value": ""}
+            self.forms[-1][1].append(self._select)
+        elif tag == "option" and self._select is not None:
+            self._choose()  # the closing tag of the choice before is optional
+            self._option = {"text": "", **values}
+
+    def handle_data(self, data) -> None:
+        if self._option is not None:
+            self._option["text"] += data
+
+    def handle_endtag(self, tag) -> None:
+        if tag in ("option", "select"):
+            self._choose()
+        if tag == "select":
+            self._select = None
+
+    def _choose(self) -> None:
+        """Give the dropdown this choice if it is the preselected one, or the first real one."""
+        option, self._option = self._option, None
+        if option is None or "disabled" in option:
+            return
+        value = option.get("value", " ".join(option["text"].split()))
+        if value and ("selected" in option or not self._select["value"]):
+            self._select["value"] = value
 
 
 def _fill(page: httpx.Response, login: Login, password: str) -> tuple[str, dict[str, str]]:

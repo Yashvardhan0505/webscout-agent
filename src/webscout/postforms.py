@@ -11,36 +11,72 @@ capped to a small number of submissions.
 """
 from __future__ import annotations
 
+import re
 import secrets
 from urllib.parse import urldefrag, urljoin
 
 from .findings import Finding
 from .login import _Forms
 from .sqli import _ERROR
-from .xss import _snippet
+from .xss import _TEXT, _snippet
 
-_TEXT = ("text", "search", "email", "url", "tel", "")
 _SKIP = ("password",)  # a login form is the auth check's job, not this one
+
+
+# values in common formats, for fields that accept only one
+_BY_TYPE = {
+    "url": "https://ws.test/", "number": "1", "range": "1", "tel": "5550100", "date": "2026-01-15",
+    "time": "10:30", "datetime-local": "2026-01-15T10:30", "month": "2026-01", "week": "2026-W03",
+    "color": "#336699",
+}
+# a server may check a format the page does not declare; the field's name is the only clue
+_BY_NAME = (
+    (r"e?mail", "email"), (r"phone|mobile|tel", "tel"), (r"url|website|homepage", "url"),
+    (r"date|dob|birthday", "date"), (r"qty|quantity|amount|price|age|count|number|rating", "number"),
+)
+_FORMATS = (
+    *_BY_TYPE.values(), "15/01/2026", "01/15/2026", "15-01-2026", "+15555550100", "+1 555 555 0100",
+    "555-555-0100", "(555) 555-0100", "12345-6789", "SW1A 1AA", "A1A 1A1", "AB-1234", "ABC-1234",
+    "9876543210", "AB1234", "ABC123", "Abcdef1!", "192.0.2.1", "10.00",
+    *("1234567890123456"[:n] for n in range(2, 17)),
+    *(letters[:n] for letters in ("ABCDEFGH", "abcdefgh") for n in range(1, 9)),
+)
+
+
+def _int(inp: dict, name: str, default: int) -> int:
+    value = inp.get(name, "")
+    return int(value) if value.isascii() and value.isdigit() and len(value) < 6 else default
 
 
 def _placeholder(inp: dict) -> str:
     """A valid-looking value for a field we are not injecting, so a form with other
     required fields still submits (an empty required field would be rejected and nothing
-    stored). Shaped by input type where the shape matters."""
-    t = inp.get("type", "text").lower()
+    stored). It follows the format the field asks for.
+
+    shortcut: a `pattern` is met by trying the page's own example and common formats, so an
+    unusual one needs the owner's own example (form_values in the rules file)."""
+    kind = inp.get("type", "text").lower()
+    if kind in ("text", ""):
+        name = " ".join(re.findall(r"[A-Z]?[a-z]+", inp.get("name", ""))).lower()
+        kind = next((k for words, k in _BY_NAME if re.search(rf"\b(?:{words})\b", name)), kind)
     tag = "ws" + secrets.token_hex(2)
-    if t == "email":
-        return f"{tag}@ws.test"
-    if t == "url":
-        return f"https://ws.test/{tag}"
-    if t in ("number", "range"):
-        return "1"
-    if t == "tel":
-        return "5550100"
-    return tag
+    value = f"{tag}@ws.test" if kind == "email" else _BY_TYPE.get(kind, tag)
+    if kind in ("number", "range", "date", "month", "week", "time", "datetime-local") \
+            and not inp.get("pattern"):
+        return inp.get("min") or inp.get("max") or value
+    low, high = _int(inp, "minlength", 0), _int(inp, "maxlength", 99_999)
+    fits = [v for v in (value, inp.get("placeholder", ""), *_FORMATS) if v and low <= len(v) <= high]
+    if pattern := inp.get("pattern"):
+        try:
+            rule = re.compile(pattern)
+        except re.error:  # JavaScript's patterns are not quite Python's
+            rule = None
+        if rule:
+            fits = [v for v in fits if len(v) <= 40 and rule.fullmatch(v)]
+    return fits[0] if fits else value.ljust(low, "x")[:high]
 
 
-def _post_forms(page_url: str, html: str):
+def _post_forms(page_url: str, html: str, form_values):
     """(action, fields, text_field_names) for each POST form that is not a login."""
     forms = _Forms()
     forms.feed(html or "")
@@ -56,7 +92,7 @@ def _post_forms(page_url: str, html: str):
         action = urldefrag(urljoin(page_url, attrs.get("action", "") or page_url)).url
         # empty fields get a valid placeholder so other required fields don't block the
         # submit; the field we inject is overwritten with the payload by the caller.
-        fields = {i["name"]: (i.get("value") or _placeholder(i))
+        fields = {i["name"]: (form_values.get(i["name"]) or i.get("value") or _placeholder(i))
                   for i in inputs if i.get("name")}
         yield action, fields, text
 
@@ -104,7 +140,7 @@ def confirm_command_injection(client, action: str) -> str | None:
         html = client.get(action).text
     except Exception:
         return None
-    for act, fields, text in _post_forms(action, html):
+    for act, fields, text in _post_forms(action, html, client.form_values):
         for field in text:
             _used, finding = _command_injection(client, act, fields, field, budget=2)
             if finding:
@@ -119,7 +155,7 @@ def post_form_check(client, pages, *, max_requests: int = 30) -> list[Finding]:
     submitted: list[tuple[str, str, bool]] = []  # (marker, action, seen_in_post_response)
 
     for page_url, response in pages:
-        for action, fields, text in _post_forms(page_url, response.text):
+        for action, fields, text in _post_forms(page_url, response.text, client.form_values):
             for field in text:
                 if (action, field) in seen:
                     continue

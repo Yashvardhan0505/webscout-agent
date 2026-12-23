@@ -119,12 +119,12 @@ A live model also **drives** the probing a little: before the active checks run,
 
 A clean result does not mean a site is safe. These are known gaps, checked against small test pages:
 
-- **SQL injection that shows no database error** is still missed on a page that changes on every load: a CSRF token or a clock makes the before/after comparison unreliable, so it is skipped rather than guessed. (Numeric-context inputs and pages that echo the probe encoded are now covered.)
+- **SQL injection that shows no database error** is missed when nothing on the page stays the same between two loads. Those inputs are counted as not tested. A page where only parts change, such as a token or a clock, is now covered.
 - **Login SQL injection** (opt-in) is still missed on a form that returns the same status *and* the same redirect for both a failed and a successful login, differing only in the page body.
-- **XSS** in a `<script>` or event-handler (JavaScript) context is missed — the attribute check now covers both single- and double-quoted attributes (it reports only when the attribute's own delimiter quote survives unescaped), but not a value reflected into JavaScript.
-- **Stored XSS** (opt-in) is still missed when a required field is a `<select>` (dropdown) or has a server-side format the filled-in placeholder doesn't match; plain required text/email/url/number fields are now filled in so they no longer block it.
+- **XSS** that happens only in the browser (DOM XSS) is missed, because WebScout does not run the page. Input the server puts inside a script or an event handler is now checked.
+- **Stored XSS** (opt-in) can still be missed when a required field has an unusual format. Dropdowns, dates, numbers, lengths and common patterns are filled in; for anything else, give a valid value under `form_values` in the rules file.
 - **JavaScript apps** are only partly covered: WebScout reads the app's own scripts for the query addresses it calls (any path, not just `/rest` and `/api`), but with no real browser a URL assembled from pieces as the page runs is still not found.
-- **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the *query* (not an id in the path or a header, and missed on pages with a per-request token).
+- **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the query or the path (not in a header, and missed on pages with a per-request token). WebScout cannot know that `/orders/5` is private and `/product/5` is not, so list private paths under `private` in the rules file (this works without a login too).
 - **Not tested at all:** business logic and file uploads.
 
 Run ZAP as well (`--zap`), and have a person test anything that matters.
@@ -213,6 +213,14 @@ To scan pages behind a login, add a **test account** to the rules file (see `roe
 
 It judges a link by the words in its URL, so use a test copy of the site if a plain link can change data. Login forms built by JavaScript don't work yet, and ZAP and Nuclei still run logged out.
 
+## Checking what bots attacked
+
+```bash
+webscout bots http://127.0.0.1:8200 --caught caught.json
+```
+
+Reads the export of an AI bot trap (a separate demo project) and runs WebScout's own check on each place the likely bots attacked: SQL injection, reflected XSS or exposed files. Each place gets one plain result: weakness confirmed, possible weakness, none found or **not tested**. Attackers wrote that file, so nothing in it is replayed and it cannot change the target. Ownership proof and the rules file apply as usual. Attacks sent through a form (POST) are listed as not tested.
+
 ## Finding real bugs: reflected XSS
 
 Beyond missing headers, WebScout actively tests the inputs it finds for **reflected cross-site scripting**: it sends a harmless random marker into each search box and URL parameter and checks whether it comes back into the page uncleaned. Only safe GET requests, never a form that changes something. It catches two contexts: a raw marker that survives into the page body (so `<` and `>` are not escaped), and a marker reflected inside a quoted HTML attribute — single- or double-quoted — where the attribute's own delimiter quote survives unescaped, which allows an event-handler injection even when `<` and `>` are escaped.
@@ -228,6 +236,8 @@ It also tests those inputs for **server-side template injection** (SSTI): it sen
 Before any login it also looks for **exposed files and folders**: config backups, `.env`, `.git`, private keys, AI coding-tool configs (`.cursor/mcp.json`, `.claude/`), Spring Boot admin pages, debug pages and open folder listings. A "200 OK" is not enough, because some sites answer that for every address, so each file must contain text only the real one would have. On the two practice sites it found 3 of 8 known exposures with no false alarms ([what it missed and why](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/bug-checks/NOTES.md)). It also checks for **open redirects** (a link that can forward a visitor to any other site, proven with a canary host), **cookie settings** (a login cookie a script can read, one with no SameSite, or one set `SameSite=None` so the browser sends it cross-site — a provable CSRF exposure), and a **permissive CORS policy** (a server that echoes any site's `Origin` back, letting that site read the response — proven by sending a made-up origin it has never seen).
 
 It also looks for **what bots hunt for now**: secret keys (Claude, OpenAI, Stripe, Supabase admin, GitHub and others) in the site's own pages and scripts, AI model endpoints and MCP servers that answer without a login, a Vite development server left public, and frameworks on CISA's list of bugs used in real attacks (Next.js, WordPress, Drupal, Livewire). A key is never written to the report, the log or an AI prompt, and keys that are meant to be public are not reported. A framework is an information note, because the page does not show whether it is patched. Based on [SANS](https://isc.sans.edu/diary/33150) honeypot logs and [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog). Runs under `engage` when `leaks` is in the RoE `checks` (it is by default).
+
+**Shop check** is for owners who are not technical. It runs only the gentle checks (headers, CORS, cookies, exposed files, leaked keys), so it suits a site with customers on it. Every scan, gentle or full, opens with a plain verdict ("Fix these first", "Couldn't check everything" or "No serious problems found") and the top 3 fixes in everyday words. The wording is fixed text, so it needs no AI, and it never claims a site is safe.
 
 ## Proven over the internet
 

@@ -7,7 +7,7 @@ stage. Rules in code, not just in a document.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 
 import yaml
 
@@ -24,6 +24,8 @@ class RoE:
         "security-headers", "nuclei", "zap", "xss", "sqli", "ssti", "traversal", "exposure", "leaks",
         "redirect", "cookies", "access-control")
     avoid: tuple[str, ...] = ()  # never request a URL whose path contains one of these
+    private: tuple[str, ...] = ()  # pages under these paths must not open without a login
+    form_values: dict[str, str] = field(default_factory=dict)  # field name -> a valid value
     login: Login | None = None
     login2: Login | None = None  # a second account, only for the opt-in `idor` check
     # second opt-in for the `post-write` check, which submits forms and may create
@@ -57,6 +59,14 @@ def load_roe(path: str) -> RoE:
     avoid = data.get("avoid") or []
     if not isinstance(avoid, list) or not all(isinstance(a, str) and a for a in avoid):
         raise ValueError("roe: 'avoid' must be a list of paths")
+    private = data.get("private") or []
+    if not isinstance(private, list) or not all(
+            isinstance(p, str) and p.startswith("/") and not p.startswith("//") for p in private):
+        raise ValueError("roe: 'private' must be a list of paths that start with /")
+    form_values = data.get("form_values") or {}
+    if not isinstance(form_values, dict) or not all(
+            isinstance(x, str) for pair in form_values.items() for x in pair):
+        raise ValueError("roe: 'form_values' must be field names with values in quotes")
     login = data.get("login")
     if login is not None:
         needed = ("url", "username", "logged_in_text")
@@ -76,6 +86,8 @@ def load_roe(path: str) -> RoE:
         max_cost_usd=float(data.get("max_cost_usd", 0.50)),
         checks=tuple(checks),
         avoid=tuple(avoid),
+        private=tuple(private),
+        form_values=form_values,
         login=login,
         login2=login2,
         allow_state_changing=allow_state_changing,

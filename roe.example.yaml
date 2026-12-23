@@ -33,3 +33,8 @@ checks: [security-headers, nuclei, zap, xss, sqli, traversal, exposure, leaks, r
 #   logged_in_text: Logout
 # avoid: [/admin/run-job]               # paths never to open; logout, delete, reset and
 #                                       # similar links are always skipped
+# private: [/orders, /account]          # pages that must need a login; engage reports any of them,
+#                                       # or a page found below them, that opens without one
+# form_values:                          # a valid value for a form field with an unusual format,
+#   gst_number: "22AAAAA0000A1Z5"       # always in quotes. Test data only, never a password:
+#                                       # it is sent to the site and can show up in reports

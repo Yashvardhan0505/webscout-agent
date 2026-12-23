@@ -1,0 +1,178 @@
+"""The result in plain words, for an owner who is not technical: one verdict and the few
+fixes that matter most. Fixed text of ours, so it costs nothing and needs no AI.
+
+It never says a site is safe: a scan can only say what it found and what it could not check.
+"""
+from __future__ import annotations
+
+from .findings import SEVERITIES
+from .fixes import fix_hint
+
+FIX_FIRST = "Fix these first"
+NOT_ALL_CHECKED = "Couldn't check everything"
+NOTHING_SERIOUS = "No serious problems found"
+
+_DEV, _HOST = "your web developer", "your web developer or hosting company"
+_SQL = ("Someone could read or change your database, including customer details and orders.",
+        "Fix the page so that what visitors type can never become a database command.", _DEV)
+_SCRIPT = ("Someone could run their own code in a visitor's browser, for example to steal a login or "
+           "show a fake payment form.",
+           "Make the page show what visitors type as plain text.", _DEV)
+_RUN = ("Someone could run their own commands on your server and take over the site.",
+        "Fix this page before anything else, and take it offline until then if you can.", _DEV)
+_PRIVATE = ("Pages meant for logged-in people can be opened by someone who should not see them.",
+            "Check who is asking before showing any private page or order.", _DEV)
+_COOKIE = ("Someone could take over a customer's login.",
+           "Tighten the settings of the login cookie.", _DEV)
+_CORS = ("Another website could read information from yours.",
+         "Allow only the websites you trust to read from yours.", _DEV)
+
+# finding title -> (what could happen, what to do, who can do it)
+_PLAIN = {
+    "SQL injection (error-based)": _SQL,
+    "SQL injection (error-based, form)": _SQL,
+    "SQL injection (boolean-based)": _SQL,
+    "SQL injection (error-based, login)": _SQL,
+    "SQL injection (login authentication bypass)": (
+        "Someone could log in without a password, possibly as you.",
+        "Fix the login so that what people type can never become a database command.", _DEV),
+    "Reflected cross-site scripting (XSS)": _SCRIPT,
+    "Reflected XSS (HTML attribute)": _SCRIPT,
+    "Reflected XSS (inside JavaScript)": _SCRIPT,
+    "Stored cross-site scripting (XSS)": _SCRIPT,
+    "Server-side template injection": _RUN,
+    "OS command injection": _RUN,
+    "Remote file inclusion (code execution)": _RUN,
+    "Path traversal / file inclusion": (
+        "Someone could read private files on your server, such as passwords.",
+        "Let this page open only files from a fixed list.", _DEV),
+    "Broken access control (missing authentication)": _PRIVATE,
+    "Private page open to everyone": (
+        "A page you said is private can be opened by anyone.",
+        "Ask for a login before showing it, and check whose page it is.", _DEV),
+    "Page with an id opens without a login": (
+        "Anyone can open this kind of page.",
+        "Check that it is meant to be public.", _DEV),
+    "Broken access control (IDOR)": (
+        "One customer could open another customer's information.",
+        "Check that each order or account belongs to the person asking for it.", _DEV),
+    "Session fixation (session id not changed at login)": _COOKIE,
+    "Session cookie readable by scripts": _COOKIE,
+    "Session cookie allowed over plain HTTP": _COOKIE,
+    "Session cookie sent on cross-site requests (SameSite=None)": (
+        "Another website could act on yours as a logged-in customer.",
+        "Tighten the settings of the login cookie.", _DEV),
+    "Cookie has no SameSite setting": (
+        "Another website could make a visitor's browser use your site without them noticing.",
+        "Add the missing cookie setting.", _DEV),
+    "Permissive CORS policy (any origin reflected)": _CORS,
+    "CORS allows any origin with credentials": _CORS,
+    "Open redirect": (
+        "Someone could send your customers a link that starts with your address but opens a fake site.",
+        "Let this link lead only to pages on your own site.", _DEV),
+    "Secret key in public page or script": (
+        "A secret key is visible to anyone, who could use that service in your name or on your bill.",
+        "Cancel the key today and make a new one, then keep it out of the website's code.", _DEV),
+    "Exposed config or password file": (
+        "Anyone can open a file that may hold your passwords.",
+        "Delete the file from the website, then change every password in it.", _HOST),
+    "Exposed private key": (
+        "Anyone can download a private key that may open your server.",
+        "Delete the file and replace the key. Treat it as stolen.", _HOST),
+    "Exposed Git folder": (
+        "Anyone may be able to download your site's code, and any passwords in it.",
+        "Block this folder, then change any password that was ever in the code.", _HOST),
+    "Exposed AI tool config": (
+        "Anyone can open the settings of an AI coding tool, which often hold keys.",
+        "Delete the file from the website and replace every key in it.", _DEV),
+    "Exposed Spring Boot admin pages": (
+        "Anyone can open admin pages that may reveal your passwords.",
+        "Turn these pages off for the public.", _DEV),
+    "Exposed debug or status page": (
+        "Anyone can open a page meant only for whoever runs the server.",
+        "Remove the page, or put it behind a login.", _HOST),
+    "Open folder listing": (
+        "Anyone can browse a list of your files, and may find private ones.",
+        "Turn off folder listing.", _HOST),
+    "AI model endpoint open to anyone": (
+        "Strangers could use your AI model, possibly on your bill.",
+        "Put it behind a key or a login.", _DEV),
+    "MCP server answers without a login": (
+        "Strangers' AI tools can connect to yours.",
+        "Require a login, unless it is meant to be public.", _DEV),
+    "Development server open to the public": (
+        "The site is running in a mode meant only for building it, which attackers look for.",
+        "Publish the finished version of the site instead.", _DEV),
+    "Software with known-exploited vulnerabilities": (
+        "The site says it uses software that attackers have broken into before.",
+        "Check the version and update it if it is old.", _HOST),
+    "Server version disclosed": (
+        "The site tells attackers exactly which server software it runs.",
+        "Hide the version number.", _HOST),
+    "Missing Content-Security-Policy": (
+        "If someone sneaks code into a page, the browser will not stop it.",
+        "Add a list of the places your site may load code from, and test it first.", _DEV),
+    "Weak Content-Security-Policy": (
+        "The rule meant to stop sneaked-in code is too loose to help.",
+        "Tighten the list of places your site may load code from.", _DEV),
+    "Missing X-Content-Type-Options: nosniff": (
+        "A browser could mistake an uploaded file for code and run it.",
+        "Add one missing safety setting.", _HOST),
+    "Missing Referrer-Policy": (
+        "Other websites can see which of your pages a visitor came from.",
+        "Add one missing privacy setting.", _HOST),
+    "Missing Strict-Transport-Security (HSTS)": (
+        "On public Wi-Fi, someone could push a visitor to an unprotected copy of your site.",
+        "Tell browsers to always use the secure (https) address.", _HOST),
+    "No clickjacking protection": (
+        "Another website could hide yours under a fake button and trick people into clicking.",
+        "Stop other websites from showing yours inside theirs.", _HOST),
+}
+
+
+def plain(title: str) -> tuple[str, str, str]:
+    if title.startswith("Framework that attackers target: "):
+        name = title.split(": ", 1)[1]
+        return (f"The site uses {name}, which attackers look for.",
+                f"Make sure {name} and its plugins are up to date.", _DEV)
+    return _PLAIN.get(title) or (title, fix_hint(title), _DEV)  # another scanner's finding
+
+
+def _open(engagement) -> list:
+    """Everything but what a fresh look in code cleared. An AI's "false alarm" stays: it
+    sometimes dismisses a real problem."""
+    return [a for a in engagement.assessments
+            if not a.verdict.startswith("FALSE ALARM (checked in code)")]
+
+
+def verdict(engagement) -> tuple[str, str]:
+    """(headline, what it means)."""
+    serious = any(a.finding.severity in ("critical", "high") for a in _open(engagement))
+    gaps = bool(engagement.untested()) or any(o.status != "done" for o in engagement.objectives)
+    if serious:
+        headline = FIX_FIRST
+        text = "We found at least one serious problem."
+        if gaps:
+            text += " Some parts could not be checked, so there may be more."
+    elif gaps:
+        headline = NOT_ALL_CHECKED
+        text = ("We found nothing serious in what we could check, but some parts were skipped or did "
+                "not answer. This is not a clean result.")
+    else:
+        headline = NOTHING_SERIOUS
+        text = "Everything we were asked to check ran. This does not prove the site is safe."
+    if engagement.attack_checks_off:
+        text += " Some attack-style checks were off, so problems like SQL injection could be missed."
+    return headline, text
+
+
+def top_fixes(engagement, limit: int = 3) -> list[tuple[str, str, str]]:
+    """The most serious problems first, each said once however many pages have it."""
+    ranked = sorted((a for a in _open(engagement) if a.finding.severity in SEVERITIES[1:]),
+                    key=lambda a: (-SEVERITIES.index(a.finding.severity),
+                                   not a.verdict.startswith("CONFIRMED")))
+    return list(dict.fromkeys(plain(a.finding.title) for a in ranked))[:limit]
+
+
+def fixes_heading(headline: str) -> str:
+    return "Your top fixes" if headline == FIX_FIRST else "Worth improving"

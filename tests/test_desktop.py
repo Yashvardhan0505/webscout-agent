@@ -47,7 +47,7 @@ def enter(window, target):
 def engagement(target=LOCAL, status="done", findings=()):
     found = [NS(finding=f, verdict="CONFIRMED") for f in findings]
     return NS(target=target, findings=list(findings), assessments=found, coverage="", login=None,
-              brain=None, untested=lambda: [], also_reported=lambda f: [],
+              brain=None, untested=lambda: [], attack_checks_off=False, also_reported=lambda f: [],
               objectives=[NS(title="Map the site", status=status, result="<img src=x>")])
 
 
@@ -218,3 +218,20 @@ def test_only_one_copy_claims_the_app():
     assert first and desktop._claim(name) is None
     ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(first))
     assert desktop._claim(name)
+
+
+def test_shop_check_runs_only_the_gentle_checks_and_shows_the_verdict(window, monkeypatch):
+    seen = {}
+    bug = Finding("cookies", "high", "Session cookie readable by scripts", LOCAL, "", "x")
+
+    def scan(target, *, checks, **kw):
+        seen["checks"] = set(checks)
+        return engagement(findings=[bug])
+    monkeypatch.setattr(desktop, "scan_site", scan)
+    assert not window.shop_check.isEnabled()  # no site yet
+    enter(window, LOCAL)
+    window.shop_check.click()
+    wait(window.shop_check.isEnabled)
+    assert seen["checks"] == {"exposure", "leaks", "cookies"}
+    assert window.verdict.text() == "Fix these first"
+    assert "take over a customer's login" in window.verdict_note.text()

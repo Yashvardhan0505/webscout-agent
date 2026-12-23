@@ -10,19 +10,47 @@ from __future__ import annotations
 
 import re
 import secrets
-from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+from html.parser import HTMLParser
+from urllib.parse import (
+    parse_qsl,
+    quote,
+    unquote,
+    urlencode,
+    urljoin,
+    urlsplit,
+    urlunsplit,
+)
 
+from .errors import Blocked
 from .findings import Finding
 from .login import _Forms
 
 # per check: about 80 seconds at the default rate
 MAX_REQUESTS = 400
-_TEXT = ("text", "search", "email", "url", "tel", "")
+# a dropdown counts: its choices are easy to change, and sites often trust them
+_TEXT = ("text", "search", "email", "url", "tel", "", "select")
+# a value that looks like an object id: a number, or a long hex / ObjectId / UUID
+ID = re.compile(r"(\d+|[0-9a-fA-F]{8,}|[0-9a-fA-F]{8}-[0-9a-fA-F-]+)")
 
 
-def _targets(page_url: str, html: str):
+class PathId(int):
+    """Names an input that is part of the path, as in /item/5: its position between the slashes."""
+
+
+def path_parts(url: str) -> dict[PathId, str]:
+    return {PathId(i): unquote(part) for i, part in enumerate(urlsplit(url).path.split("/"))}
+
+
+def path_ids(url: str) -> dict[PathId, str]:
+    return {i: part for i, part in path_parts(url).items() if ID.fullmatch(part)}
+
+
+def _targets(page_url: str, html: str, form_values=None):
     """Yield (where, action_url, fields, field_to_inject) for every GET input on
-    the page: its own URL query, and its GET forms."""
+    the page: the ids in its own path, its URL query, and its GET forms."""
+    for part, value in path_ids(page_url).items():
+        yield f"id {value} in the address", page_url, {part: value}, part
+
     params = parse_qsl(urlsplit(page_url).query, keep_blank_values=True)
     for name, _ in params:
         yield f"URL parameter {name}", page_url, dict(params), name
@@ -33,10 +61,19 @@ def _targets(page_url: str, html: str):
         if attrs.get("method", "get").lower() != "get":
             continue  # POST forms change state; left to a later, opt-in check
         action = urljoin(page_url, attrs.get("action", ""))
-        fields = {i["name"]: i.get("value", "") for i in inputs if i.get("name")}
+        fields = {i["name"]: (form_values or {}).get(i["name"], i.get("value", ""))
+                  for i in inputs if i.get("name")}
         for i in inputs:
             if i.get("name") and i.get("type", "text").lower() in _TEXT:
                 yield f"form field {i['name']}", action, dict(fields), i["name"]
+
+
+def probe(client, url: str):
+    """GET an attack-style address. A firewall's refusal says nothing about the page behind it."""
+    response = client.get(url)
+    if response.status_code in (403, 406):
+        raise Blocked(f"the test was refused (HTTP {response.status_code})")
+    return response
 
 
 def unique_inputs(client, targets, limit: int) -> list:
@@ -54,7 +91,8 @@ def unique_inputs(client, targets, limit: int) -> list:
 
 
 def page_inputs(client, pages, limit: int) -> list:
-    return unique_inputs(client, (t for url, r in pages for t in _targets(url, r.text)), limit)
+    return unique_inputs(client, (
+        t for url, r in pages for t in _targets(url, r.text, client.form_values)), limit)
 
 
 def prioritise(brain, target: str, pages):
@@ -79,11 +117,16 @@ def prioritise(brain, target: str, pages):
 def _build(action: str, fields: dict) -> str:
     """The GET URL for `action` with `fields`, dropping any #fragment (a form
     action of "#" would otherwise swallow the query) and keeping action's own
-    query params as defaults."""
+    query params as defaults. A PathId field replaces that part of the path."""
     parts = urlsplit(action)
+    path = parts.path.split("/")
     query = dict(parse_qsl(parts.query, keep_blank_values=True))
-    query.update(fields)
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
+    for name, value in fields.items():
+        if isinstance(name, PathId):
+            path[name] = quote(value, safe="")
+        else:
+            query[name] = value
+    return urlunsplit((parts.scheme, parts.netloc, "/".join(path), urlencode(query), ""))
 
 
 def _in_tag(body: str, idx: int) -> bool:
@@ -111,10 +154,13 @@ def reflected_xss_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> l
         # where < and > are escaped. One probe carries both a raw ' and a raw ", each
         # after its own marker; we report only the quote that delimits the attribute, so
         # a harmless non-delimiter quote (a raw ' left inside a "..." value) is not a hit.
-        attr = f"{needle}a'{needle}b\"ws"  # marker a + raw ', marker b + raw "
+        # The rest is for JavaScript: a backtick, both quotes after a backslash (a site that
+        # escapes the quote but not the backslash is still open), and a call for bare code.
+        attr = (f"{needle}a'{needle}b\"{needle}c`{needle}d\\'{needle}e\\\""
+                f"{needle}f(1){needle}z")
         aurl = _build(action, {**fields, param: attr})
         try:
-            reply = client.get(url)
+            reply = probe(client, url)
             # a payload echoed in JSON or another non-HTML body can't run as script
             if "html" not in reply.headers.get("content-type", "").lower():
                 continue
@@ -126,7 +172,7 @@ def reflected_xss_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> l
                     evidence=_snippet(reply.text, needle),
                 ))
                 continue
-            abody = client.get(aurl).text
+            abody = probe(client, aurl).text
         except Exception:  # off-scope/risky/unreachable: skip this input, keep going
             client.untested += 1
             continue
@@ -139,7 +185,102 @@ def reflected_xss_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> l
                 "that runs script even though < and > are escaped.",
                 evidence=_snippet(abody, needle),
             ))
+        elif (proof := _script_breakout(abody, needle)) is not None:
+            findings.append(Finding(
+                "xss", "high", "Reflected XSS (inside JavaScript)", aurl,
+                f"The {where} is placed inside the page's JavaScript without the escaping that "
+                "needs, so a crafted link can run script in a visitor's browser.",
+                evidence=_snippet(abody, proof if proof in abody else needle),
+            ))
     return findings
+
+
+class _Scripts(HTMLParser):
+    """The JavaScript a browser would run from a page: script tags, on... handlers and
+    javascript: links. Handlers arrive with &#39; and the like already decoded, as in a browser."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.code: list[str] = []
+        self._in_script = False
+
+    def handle_starttag(self, tag, attrs) -> None:
+        for name, value in attrs:
+            value = (value or "").strip()
+            if name.startswith("on"):
+                self.code.append(value)
+            elif name in ("href", "src", "action", "formaction") and value.lower().startswith("javascript:"):
+                self.code.append(unquote(value[len("javascript:"):]))
+        if tag == "script":
+            kind = (dict(attrs).get("type") or "").lower()
+            self._in_script = not kind or kind == "module" or "javascript" in kind
+            self.code.append("")
+
+    def handle_endtag(self, tag) -> None:
+        if tag == "script":
+            self._in_script = False
+
+    def handle_data(self, data) -> None:
+        if self._in_script:
+            self.code[-1] += data
+
+
+_JS_NEXT = re.compile("[/'\"`]")
+_JS_STRING = {q: re.compile(rf"{q}(?:\\.|[^\\{q}])*", re.S) for q in "'\"`"}
+_JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/")
+# after one of these a slash starts a pattern; after a value it divides
+_BEFORE_REGEX = re.compile(r"(?:^|[(,=:\[!&|?{};+\-*%~^<>]|\b(?:return|typeof|case))\s*$")
+
+
+def _js_state(code: str) -> str:
+    """Where JavaScript stands at the end of `code`: inside a quote (which one), inside a
+    "comment", or "code".
+
+    shortcut: a `${...}` inside a backtick string counts as the string, so a value there is
+    judged by whether a backtick gets through; use a real JavaScript parser if that matters."""
+    i = 0
+    while found := _JS_NEXT.search(code, i):
+        i, char = found.start(), found[0]
+        if char != "/":
+            i = _JS_STRING[char].match(code, i).end()
+            if code[i:i + 1] != char:  # never closed
+                return char
+            i += 1
+        elif code[i:i + 2] in ("//", "/*"):
+            end = "\n" if code[i + 1] == "/" else "*/"
+            stop = code.find(end, i + 2)
+            if stop < 0:
+                return "comment"
+            i = stop + len(end)
+        else:
+            pattern = _BEFORE_REGEX.search(code[max(0, i - 40):i]) and _JS_REGEX.match(code, i)
+            i = pattern.end() if pattern else i + 1
+    return "code"
+
+
+def _script_breakout(body: str, needle: str) -> str | None:
+    """The reflected text that breaks out of the JavaScript around it, or None if every
+    reflection there is escaped for the quote it sits in."""
+    parser = _Scripts()
+    parser.feed(body)
+    parser.close()
+    probe_text = re.compile(rf"{needle}a.*?{needle}z", re.S)
+    for code in parser.code:
+        last = 0
+        clean = ""  # the code without earlier reflections, which may have broken it already
+        for hit in probe_text.finditer(code):
+            clean += code[last:hit.start()]
+            last = hit.end()
+            state = _js_state(clean)
+            if state == "code":
+                if f"{needle}f(1)" in hit[0]:
+                    return hit[0]
+            elif state != "comment":
+                marks = {"'": "ad", '"': "be", "`": "c"}[state]
+                for found in re.finditer(rf"{needle}[{marks}](\\*){state}", hit[0]):
+                    if len(found[1]) % 2 == 0:  # an even run of backslashes escapes nothing
+                        return hit[0]
+    return None
 
 
 def _attr_breakout(body: str, needle: str) -> str | None:

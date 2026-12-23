@@ -17,7 +17,7 @@ import httpx
 from .agent import rank
 from .agentloop import BudgetExceeded
 from .authsqli import auth_sqli_check
-from .authz import missing_auth_check
+from .authz import missing_auth_check, private_pages_check
 from .checks import evaluate_headers
 from .claude import BrainError
 from .cookies import cookies_check
@@ -211,7 +211,7 @@ class Engagement:
         test_exposure: bool = False, test_redirect: bool = False,
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
         test_post_write: bool = False, test_authz: bool = False, test_leaks: bool = False,
-        allow_state_changing: bool = False,
+        allow_state_changing: bool = False, private=(),
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
@@ -231,11 +231,13 @@ class Engagement:
         self._test_xss, self._test_sqli = test_xss, test_sqli
         self._test_ssti = test_ssti
         self._test_traversal = test_traversal
+        self._test_redirect = test_redirect
         self._test_auth_post = test_auth_post
         self._test_post_write = test_post_write
         self._test_authz = test_authz
         self._test_leaks = test_leaks
         self._allow_state_changing = allow_state_changing
+        self._private = private
         self._scripts: dict[str, str] = {}
         self._script_text = ""
         self.coverage = "no pages mapped"
@@ -269,6 +271,8 @@ class Engagement:
             *([Objective("Check that logged-in pages require a session (access control)",
                          self._authz)]
               if test_authz and login else []),
+            *([Objective("Check that the pages you call private need a login", self._private_pages)]
+              if private else []),
             *([Objective("Look for IDOR across two accounts (opt-in, reads objects)",
                          self._idor)]
               if test_idor and login and login2 else []),
@@ -305,6 +309,11 @@ class Engagement:
         objective.untested = self._client.untested - before
         if objective.untested:
             objective.result += f", {objective.untested} not tested"
+
+    @property
+    def attack_checks_off(self) -> bool:
+        return not (self._test_xss and self._test_sqli and self._test_ssti
+                    and self._test_traversal and self._test_redirect)
 
     def untested(self) -> list[str]:
         """The finished steps that skipped something, for every report to show."""
@@ -438,7 +447,13 @@ class Engagement:
             raise RuntimeError("no pages to test")
         found = missing_auth_check(self._client, self._pages, self.login.logged_in_text)
         self.findings += found
-        return f"{len(found)} page(s) open without a session"
+        opened = sum(f.severity != "info" for f in found)
+        return f"{opened} page(s) open without a session"
+
+    def _private_pages(self) -> str:
+        found = private_pages_check(self._client, self._start(), self._private, self._pages)
+        self.findings += found
+        return f"{len(found)} private page(s) open to everyone"
 
     def _idor(self) -> str:
         if not self._home:

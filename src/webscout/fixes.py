@@ -97,12 +97,20 @@ GUIDANCE = {
     "Remote file inclusion (code execution)":
         "never pass user input to include/require or a file API; map it to a fixed allow-list "
         "of names and turn off remote URL inclusion (allow_url_include=Off)",
+    "Reflected XSS (inside JavaScript)":
+        "keep user input out of inline script: put it in a data attribute, or write it with a JSON "
+        "encoder that also escapes < and quotes",
     "Reflected XSS (HTML attribute)":
         "escape the value for the HTML-attribute context (quotes included), or keep user "
         "input out of attributes; a template engine's auto-escaping does this",
     "Broken access control (missing authentication)":
         "require a valid session on this route (check it in middleware, not per-handler) "
         "and return 401/redirect to login when it is missing",
+    "Private page open to everyone":
+        "require a login on this address and everything below it, and check that the page belongs "
+        "to the person asking",
+    "Page with an id opens without a login":
+        "nothing, if it is meant to be public; otherwise require a login",
     "Broken access control (IDOR)":
         "check every object against the logged-in user before returning it; derive the "
         "owner from the session, never from an id the client supplies",

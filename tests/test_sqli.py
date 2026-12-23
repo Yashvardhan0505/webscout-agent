@@ -87,9 +87,7 @@ def test_encoded_reflection_does_not_hide_injection():
     assert len(findings) == 1 and "boolean-based" in findings[0].title
 
 
-def test_unstable_page_is_not_probed_for_boolean_sqli():
-    # a page that differs between two identical requests can't be judged by difference;
-    # the check must skip it rather than report a flaky or false result.
+def test_a_safe_page_that_changes_every_time_is_not_reported():
     n = {"i": 0}
 
     def handler(request):

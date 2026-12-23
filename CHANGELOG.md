@@ -6,6 +6,35 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `webscout bots <target> --caught caught.json` reads an AI bot trap's export and runs the matching
+  safe check on each place the bots attacked. The file is treated as hostile: nothing in it is
+  replayed, and it cannot change the target.
+- SQL injection is now tested on pages where part of the content changes on every load.
+- Reflected XSS inside JavaScript: script tags, event handlers and `javascript:` links.
+- Ids in the path, such as `/item/5`, are tested like query values, also in the two-account IDOR check.
+- Forms with dropdowns, dates, numbers, length limits and common patterns are filled in with valid
+  values, and dropdowns are tested as inputs too.
+- `private` in the rules file: `engage` reports any page under those paths that opens without a login.
+  With a login, it also notes pages with an id in the address that anyone can open.
+- `form_values` in the rules file: a valid value for a form field with an unusual format.
+
+## [0.5.0]
+
+### Added
+
+- **Shop check**, for owners who are not technical: a button that runs only the gentle checks, with
+  no attack-style tests.
+- Every scan now opens with a verdict ("Fix these first", "Couldn't check everything" or "No serious
+  problems found") and the top 3 fixes in plain words, in the app, the web app and the HTML report.
+  It works without AI and never says a site is safe.
+
+### Fixed
+
+- A site that refused the scan (HTTP 429 or 503, or a firewall's 403 to a test) could look clean. It
+  now counts as not tested.
+
 ## [0.4.1] - 2026-12-23
 
 ### Fixed
