@@ -4,7 +4,7 @@ All notable changes to WebScout Agent are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.4] - 2026-12-23
 
 ### Security
 
