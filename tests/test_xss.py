@@ -134,3 +134,39 @@ def test_attribute_context_xss_is_not_reported_when_the_quote_is_escaped():
     client = _client(_attr(escape_quote=True))
     assert not any("attribute" in f.title.lower()
                    for f in reflected_xss_check(client, [_page(client, "search?q=1")]))
+
+
+def _attr_sq(escape_quote):
+    """Reflects ?q= inside a single-quoted value='' attribute; <> always escaped, the
+    single quote optionally. Only an unescaped single quote can break out here."""
+    def handler(request):
+        q = request.url.params.get("q", "").replace("<", "&lt;").replace(">", "&gt;")
+        if escape_quote:
+            q = q.replace("'", "&#39;")
+        return httpx.Response(200, html=f"<input name='q' value='{q}'><p>ok</p>")
+    return handler
+
+
+def test_single_quoted_attribute_xss_is_found_when_the_quote_survives():
+    client = _client(_attr_sq(escape_quote=False))
+    attr = [f for f in reflected_xss_check(client, [_page(client, "search?q=1")])
+            if "attribute" in f.title.lower()]
+    assert len(attr) == 1 and "single-quoted" in attr[0].detail
+
+
+def test_single_quoted_attribute_xss_is_not_reported_when_the_quote_is_escaped():
+    client = _client(_attr_sq(escape_quote=True))
+    assert not any("attribute" in f.title.lower()
+                   for f in reflected_xss_check(client, [_page(client, "search?q=1")]))
+
+
+def test_a_raw_non_delimiter_quote_is_not_a_false_positive():
+    # a double-quoted value that leaves a raw ' (but escapes its " delimiter) can't break out
+    def handler(request):
+        q = (request.url.params.get("q", "").replace("<", "&lt;").replace(">", "&gt;")
+             .replace('"', "&quot;"))  # escape the " delimiter, leave ' raw
+        return httpx.Response(200, html=f'<input name="q" value="{q}"><p>ok</p>')
+
+    client = _client(handler)
+    assert not any("attribute" in f.title.lower()
+                   for f in reflected_xss_check(client, [_page(client, "search?q=1")]))

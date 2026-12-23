@@ -8,6 +8,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Changed
 
+- The reflected-XSS attribute check now covers **single-quoted** attributes as well as
+  double-quoted ones. A single combined probe carries both a raw `'` and a raw `"`, and a
+  finding is reported only when the quote that actually *delimits* the attribute survives
+  unescaped — so a harmless non-delimiter quote (a raw `'` left inside a `"..."` value) is
+  never a false positive. Same request budget as before (one attribute probe per input).
 - API discovery reads more of a JavaScript app's addresses: it now finds any site-
   relative path that carries a query parameter in a string literal (including a
   backtick template literal's fixed prefix), not only paths under `/rest` and `/api`,

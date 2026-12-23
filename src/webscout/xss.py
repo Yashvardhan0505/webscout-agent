@@ -111,25 +111,43 @@ def reflected_xss_check(client, pages, *, max_requests: int = 40) -> list[Findin
                     evidence=_snippet(body, needle),
                 ))
                 continue
-            # body-tag escaping is not the whole story: a value reflected inside a
-            # double-quoted attribute is dangerous if the quote itself survives, even
-            # where < and > are escaped. Probe that only when the first probe missed.
+            # body-tag escaping is not the whole story: a value reflected inside a quoted
+            # attribute is dangerous if the attribute's own delimiter quote survives, even
+            # where < and > are escaped. One probe carries both a raw ' and a raw ", each
+            # after its own marker; we report only the quote that delimits the attribute, so
+            # a harmless non-delimiter quote (a raw ' left inside a "..." value) is not a hit.
             if not is_html or sent >= max_requests:
                 continue
-            attr = f'{needle}"ws'  # marker, a raw ", then a tail that is clearly ours
+            attr = f"{needle}a'{needle}b\"ws"  # marker a + raw ', marker b + raw "
             aurl = _build(action, {**fields, param: attr})
             try:
                 abody = client.get(aurl).text
             except Exception:
                 continue
             sent += 1
-            i = abody.find(attr)
-            if i != -1 and _in_tag(abody, i):  # our " survived inside a tag
+            quote = _attr_breakout(abody, needle)
+            if quote:
                 findings.append(Finding(
                     "xss", "high", "Reflected XSS (HTML attribute)", aurl,
-                    f"The {where} is reflected inside an HTML attribute and a double quote "
-                    "is not escaped, so a crafted value can add an event handler that runs "
-                    "script even though < and > are escaped.",
+                    f"The {where} is reflected inside a {quote}-quoted HTML attribute whose "
+                    f"{quote} quote is not escaped, so a crafted value can add an event handler "
+                    "that runs script even though < and > are escaped.",
                     evidence=_snippet(abody, needle),
                 ))
     return findings
+
+
+def _attr_breakout(body: str, needle: str) -> str | None:
+    """If the attribute probe's marker lands inside a tag and the quote that *delimits* its
+    attribute value survived unescaped, return "single" or "double"; else None. Keying on
+    the delimiter avoids flagging a harmless non-delimiter quote (e.g. a raw ' left inside a
+    double-quoted value)."""
+    i = body.find(needle)
+    if i == -1 or not _in_tag(body, i):
+        return None
+    dpos = max(body.rfind('"', 0, i), body.rfind("'", 0, i))  # the attribute's opening quote
+    if dpos == -1:
+        return None  # unquoted attribute: a different break-out, not covered here
+    if body[dpos] == "'":
+        return "single" if f"{needle}a'" in body else None
+    return "double" if f'{needle}b"' in body else None
