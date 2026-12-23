@@ -92,10 +92,10 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 ### Phase 0: Decisions (before coding)
 - [ ] Your security experience level (decides how much learning each phase includes)
 - [ ] Hours per week you can give
-- [ ] Project name and GitHub repo name
-- [ ] Where the project lives on your computer
-- [ ] Confirm the angle: "Proof, not guesses" (or pick another)
-- [ ] License (MIT is the usual choice for portfolio projects)
+- [x] Project name and GitHub repo name
+- [x] Where the project lives on your computer
+- [x] Confirm the angle: "Proof, not guesses" (or pick another)
+- [x] License (MIT is the usual choice for portfolio projects)
 
 ### Phase 1: Practice lab (week 1)
 - [x] *Learn:* HTTP basics (headers, cookies, redirects, TLS) and the OWASP Top 10 at a glance
@@ -151,9 +151,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 **Done when:** the injection test passes and the agent confirms or rejects every finding.
 
 ### Phase 5: Measure (week 4)
-- [ ] Run "scanners alone" vs "scanners + agent" on Juice Shop
-- [ ] Fill in the comparison table in section 1: real issues, false alarms, time, cost
-- [ ] Note honestly where the agent fails
+- [x] Run "scanners alone" vs "scanners + agent" on Juice Shop
+- [x] Fill in the comparison table in section 1: real issues, false alarms, time, cost
+- [x] Note honestly where the agent fails (README, "What it misses")
 
 **Done when:** the table has real numbers.
 
@@ -173,7 +173,7 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 
 ### Phase 7: Showcase (week 5-6)
 - [ ] README: what it does, safety design, prompt-injection defence, architecture diagram, comparison table, how to run
-- [ ] 2-minute demo video
+- [ ] 2-minute demo video (set aside by choice, 2026-12-24)
 - [ ] Resume line and a short LinkedIn/blog post about what you learned
 
 **Done when:** a recruiter understands the project in 60 seconds from the README.
@@ -486,3 +486,9 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
   on one PC. `release.yml` builds it on GitHub and attaches it to each release.
 - Added paste-ready fixes: every missing-header finding now shows the exact nginx and Apache directive to paste, alongside the one-line hint. Reuses the `_HEADERS` map via a new `fix_config()`; surfaced in the CLI scan output, `scan --json` (a `config` field), the HTML report, the engage report, and the web app. 2 new tests; 213 pass.
 - **Later:** this is GET-only. Login, checkout and other POST bugs still need the opt-in POST work or a real browser (Option B).
+
+### 2026-12-24: 0.5.0 finished
+- Added the bot trap import (`webscout bots`), four known-gap fixes, the `private` check and `form_values`. Merged in pull request 5.
+- Bot trap demo shop: SQL injection confirmed with the hole open, none found with it fixed. DVWA, old code against new at three levels: same findings, no new false alarms.
+- Still open: DVWA's medium-level dropdown form gives no finding, cause unknown. The `private` check has not run on a real site.
+- **Later, only if wanted:** a real browser (Playwright) for XSS that happens only in the browser and for pages JavaScript builds; a WebScout vs ZAP comparison on sites it was not built around.
