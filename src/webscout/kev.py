@@ -55,6 +55,11 @@ def known_exploited_from_header(server: str, powered_by: str = "") -> tuple[str,
     return None
 
 
+def product_info(product: str) -> dict | None:
+    """The catalog's {vendor, count, latest} for a product, or None if it has no entry."""
+    return _PRODUCTS.get(product)
+
+
 def distill(catalog: dict) -> dict:
     """Reduce the full KEV feed to {catalog_version, products: {name: {vendor, count, latest}}}."""
     products: dict[str, dict] = {}
@@ -62,6 +67,8 @@ def distill(catalog: dict) -> dict:
         name = str(entry.get("product", "")).lower()
         if not name:
             continue
+        if name == "core":  # WordPress and Drupal both use this name
+            name = f"{entry.get('vendorProject', '')} core".lower()
         info = products.setdefault(name, {"vendor": entry.get("vendorProject", ""),
                                           "count": 0, "latest": ""})
         info["count"] += 1

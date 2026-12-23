@@ -6,6 +6,21 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- **Leaked keys and AI tools**, a new check for what automated attackers look for now: secret keys
+  in pages and scripts, AI model endpoints and MCP servers open to anyone, a public Vite
+  development server, and frameworks on CISA's known-exploited list. Keys are never repeated in
+  the report, the log or an AI prompt.
+- Exposed files now include AI coding-tool configs, `.env.local`, `.env.production` and Spring Boot
+  admin pages.
+
+### Fixed
+
+- WordPress and Drupal were merged into one entry in the bundled CISA catalog.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

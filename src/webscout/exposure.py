@@ -22,9 +22,14 @@ _GIT = ("high", "Exposed Git folder", "Anyone can rebuild the site's source code
         "history from this folder.")
 _DEBUG = ("low", "Exposed debug or status page", "This page tells an attacker how the server "
           "is set up or used.")
+_AI_CONFIG = ("high", "Exposed AI tool config", "Anyone can read this AI coding tool's settings, "
+              "which often hold keys and list the systems it can reach.")
+_ACTUATOR = ("high", "Exposed Spring Boot admin pages", "Anyone can reach pages that can reveal the "
+             "server's settings or a copy of its memory, passwords included.")
 _LISTING = ("medium", "Open folder listing", "Anyone can see and open the files in this folder.")
 
 _ENV = re.compile(r"^(?:export )?[A-Z][A-Z0-9_]*(?:KEY|SECRET|PASSWORD|TOKEN|DATABASE_URL)=", re.M)
+_MCP = re.compile(r'"(?:mcpServers|servers)"\s*:\s*\{')
 _PHP = re.compile(r"\A\s*<\?php")  # source code: a server that ran the file would not show this
 
 # commonly exposed files: path -> (kind, text that proves it is the real file)
@@ -42,6 +47,17 @@ _FILES = {
     "id_rsa": (_KEY, re.compile(r"\A-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     "phpinfo.php": (_DEBUG, re.compile(r"phpinfo\(\)</title>")),
     "server-status": (_DEBUG, re.compile(r"<title>Apache Status</title>")),
+    ".env.local": (_CONFIG, _ENV),
+    ".env.production": (_CONFIG, _ENV),
+    # AI coding tools keep keys in these; bots ask for them by name (isc.sans.edu/diary/33150)
+    ".mcp.json": (_AI_CONFIG, _MCP),
+    ".cursor/mcp.json": (_AI_CONFIG, _MCP),
+    ".claude/mcp.json": (_AI_CONFIG, _MCP),
+    ".vscode/mcp.json": (_AI_CONFIG, _MCP),
+    ".claude/settings.local.json": (_AI_CONFIG, re.compile(r'\A\s*\{\s*"(?:permissions|env|hooks)"\s*:')),
+    ".claude/.credentials.json": (_AI_CONFIG, re.compile(r'"claudeAiOauth"\s*:')),
+    # Spring Boot. heapdump is a copy of the memory: seen in the index, never downloaded
+    "actuator": (_ACTUATOR, re.compile(r'"(?:heapdump|env)"\s*:\s*\{\s*"href"')),
     "metrics": (_DEBUG, re.compile(r"^# HELP \w+", re.M)),
 }
 _FOLDERS = ("backup/", "backups/", "logs/", "uploads/")

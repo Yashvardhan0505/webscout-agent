@@ -31,6 +31,21 @@ GUIDANCE = {
         "delete it from the web folder, then change every password and key in it",
     "Exposed private key":
         "delete it from the web folder and replace the key: treat it as stolen",
+    "Exposed AI tool config":
+        "delete it from the web folder, keep it out of your deploys, and replace every key in it",
+    "Exposed Spring Boot admin pages":
+        "expose only `health` (management.endpoints.web.exposure.include=health) and require a login",
+    "Secret key in public page or script":
+        "cancel this key now and make a new one; then call that service from your server, never "
+        "from code the browser downloads",
+    "AI model endpoint open to anyone":
+        "require a key or login, or let only your own server reach it",
+    "MCP server answers without a login":
+        "require authorization on the MCP server, unless every tool on it is meant to be public",
+    "Development server open to the public":
+        "deploy the built site (`vite build`) instead of the development server",
+    **{f"Framework that attackers target: {name}": "update it and its plugins to the latest release"
+       for name in ("Next.js", "WordPress", "Drupal", "Laravel Livewire")},
     "Exposed Git folder":
         "stop the server from serving `.git`, then change any password in the history",
     "Exposed debug or status page":

@@ -14,7 +14,7 @@ from .login import Login
 
 CHECKS = {
     "xss": "Reflected XSS", "sqli": "SQL injection", "ssti": "Template injection",
-    "exposure": "Exposed files",
+    "exposure": "Exposed files", "leaks": "Leaked keys and AI tools",
     "traversal": "Path traversal", "redirect": "Open redirects", "cookies": "Cookie flags",
 }
 GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
@@ -71,6 +71,7 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
     signs in first and also checks broken access control; without one it scans
     public pages only. `timeout` is per request - raise it for a slow remote host
     that may be waking from sleep. State-changing probes stay in the CLI.
+    `leaks` also sends one POST that changes nothing: an MCP server's opening message.
     `on_update` gets the engagement after every step. Returns the finished Engagement.
     """
     with SafeClient(target, verified=verified, rate_per_second=rate_per_second,
@@ -80,7 +81,7 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
             test_xss="xss" in checks, test_sqli="sqli" in checks,
             test_ssti="ssti" in checks,
             test_traversal="traversal" in checks,
-            test_exposure="exposure" in checks, test_redirect="redirect" in checks,
+            test_exposure="exposure" in checks, test_leaks="leaks" in checks, test_redirect="redirect" in checks,
             test_cookies="cookies" in checks, test_authz=login is not None,
         )
         while (objective := engagement.next_objective()) is not None:

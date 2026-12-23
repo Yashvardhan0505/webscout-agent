@@ -66,7 +66,7 @@ def test_the_token_survives_reopening_the_app():
 def test_local_target_unlocks_the_scan():
     at = _app().run(timeout=30)
     at.text_input[0].set_value("http://127.0.0.1:3000").run(timeout=30)
-    assert "Scan" in [b.label for b in at.button] and _checks(at) == 7
+    assert "Scan" in [b.label for b in at.button] and _checks(at) == 8
     assert not at.exception
 
 

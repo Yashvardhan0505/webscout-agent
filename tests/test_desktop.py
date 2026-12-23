@@ -126,7 +126,7 @@ def test_a_scan_shows_its_findings_and_saves_a_report(window, monkeypatch, tmp_p
     window.checks["sqli"].setChecked(False)
     window.scan.click()
     wait(lambda: not window._scanning)
-    assert seen["target"] == LOCAL and "sqli" not in seen["checks"] and len(seen["checks"]) == 6
+    assert seen["target"] == LOCAL and "sqli" not in seen["checks"] and len(seen["checks"]) == 7
     assert seen["thread"] is not threading.main_thread()  # the window stays usable
     assert window.summary.text() == "1 high" and not window.warning.isVisible()
     assert "<script>alert(1)</script>" in window.details.toPlainText()  # shown, not interpreted

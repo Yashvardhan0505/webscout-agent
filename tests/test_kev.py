@@ -45,3 +45,10 @@ def test_kev_confirm_refetches_and_matches():
                 "http://127.0.0.1:3000/", "", "Server: Apache/2.4.29")
     verdict = proof_verdict(c, f)
     assert verdict and "CONFIRMED" in verdict
+
+
+def test_products_named_only_core_keep_their_vendor():
+    raw = {"vulnerabilities": [
+        {"vendorProject": "Drupal", "product": "Core", "dateAdded": "2026-01-01"},
+        {"vendorProject": "WordPress", "product": "Core", "dateAdded": "2026-01-02"}]}
+    assert set(kev.distill(raw)["products"]) == {"drupal core", "wordpress core"}

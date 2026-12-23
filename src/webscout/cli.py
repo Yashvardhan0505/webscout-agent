@@ -257,6 +257,7 @@ def _engage(args) -> int:
             test_ssti="ssti" in roe.checks,
             test_traversal="traversal" in roe.checks,
             test_exposure="exposure" in roe.checks,
+            test_leaks="leaks" in roe.checks,
             test_redirect="redirect" in roe.checks,
             test_cookies="cookies" in roe.checks,
             test_auth_post="auth-post" in roe.checks,

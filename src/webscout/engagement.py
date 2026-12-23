@@ -25,6 +25,7 @@ from .cors import cors_check
 from .exposure import exposure_check
 from .findings import DOUBT, Finding
 from .idor import idor_check
+from .leaks import leaks_check
 from .login import Login, LoginError, log_in, session_fixation_check, shows_login
 from .pipeline import Assessment, investigate
 from .postforms import post_form_check
@@ -134,9 +135,9 @@ _API_CALL = re.compile(r"""["'`](/[\w/.-]*\?[\w.-]+=)""")
 _SCRIPT_SRC = re.compile(r"""(?:src|href)=["']([^"']+\.js)["']""")
 
 
-def _read_scripts(client, pages, max_scripts: int = 15) -> str:
-    """The concatenated text of the site's own in-scope script files."""
-    scripts, seen_s, text = [], set(), ""
+def _read_scripts(client, pages, max_scripts: int = 15) -> dict[str, str]:
+    """URL -> text of the site's own in-scope script files."""
+    scripts, seen_s, texts = [], set(), {}
     for url, response in pages:
         if "html" not in response.headers.get("content-type", ""):
             continue
@@ -149,10 +150,10 @@ def _read_scripts(client, pages, max_scripts: int = 15) -> str:
             continue
         seen_s.add(absu)
         try:
-            text += client.get(absu).text
+            texts[absu] = client.get(absu).text
         except httpx.HTTPError:
             continue
-    return text
+    return texts
 
 
 def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 20,
@@ -167,7 +168,8 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
     (Playwright) when that matters.
     """
     base = pages[0][0] if pages else ""
-    text = _read_scripts(client, pages, max_scripts) if script_text is None else script_text
+    text = ("".join(_read_scripts(client, pages, max_scripts).values()) if script_text is None
+            else script_text)
     found, seen_u = [], set()
     for path in sorted(set(_API_CALL.findall(text))):
         if len(found) >= max_endpoints:
@@ -204,7 +206,7 @@ class Engagement:
         test_sqli: bool = False, test_ssti: bool = False,
         test_exposure: bool = False, test_redirect: bool = False,
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
-        test_post_write: bool = False, test_authz: bool = False,
+        test_post_write: bool = False, test_authz: bool = False, test_leaks: bool = False,
         allow_state_changing: bool = False,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
@@ -228,7 +230,9 @@ class Engagement:
         self._test_auth_post = test_auth_post
         self._test_post_write = test_post_write
         self._test_authz = test_authz
+        self._test_leaks = test_leaks
         self._allow_state_changing = allow_state_changing
+        self._scripts: dict[str, str] = {}
         self._script_text = ""
         self.coverage = "no pages mapped"
         self._start_url = ""
@@ -241,6 +245,9 @@ class Engagement:
             Objective("Map the site", self._map),
             Objective("Check security headers on every page", self._check_headers),
             Objective("Check the CORS policy", self._cors),
+            *([Objective("Look for leaked keys, open AI endpoints and targeted frameworks",
+                         self._leaks)]
+              if test_leaks else []),
             *([Objective("Look for reflected XSS (active, safe GET probes)", self._xss)]
               if test_xss else []),
             *([Objective("Look for SQL injection (active, safe GET probes)", self._sqli)]
@@ -325,8 +332,10 @@ class Engagement:
             raise LoginError("the session ended while mapping, so the pages can't be trusted")
         if not self._pages:
             raise RuntimeError("the target returned no HTML page")
-        if self._test_xss or self._test_sqli or self._test_ssti or self._test_auth_post:
-            self._script_text = _read_scripts(self._client, self._pages)
+        if (self._test_xss or self._test_sqli or self._test_ssti or self._test_auth_post
+                or self._test_leaks):
+            self._scripts = _read_scripts(self._client, self._pages)
+            self._script_text = "".join(self._scripts.values())
         if self._test_xss or self._test_sqli or self._test_ssti:
             self._api = discover_api(self._client, self._pages, script_text=self._script_text)
             if self._api:
@@ -356,6 +365,13 @@ class Engagement:
         found = cors_check(self._client, self._start())
         self.findings += found
         return f"{len(found)} CORS finding(s)"
+
+    def _leaks(self) -> str:
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = leaks_check(self._client, self._start(), self._pages, self._scripts)
+        self.findings += found
+        return f"{len(found)} finding(s) in {len(self._pages)} page(s) and {len(self._scripts)} script(s)"
 
     def _xss(self) -> str:
         if not self._pages:
@@ -469,8 +485,8 @@ class Engagement:
                       - {finding.url})
 
     def _confirm(self, finding: Finding) -> str:
-        # an exposed file is open to anyone, so a failed login must not block its re-check
-        if self.login and finding.check != "exposure" and not self._still_logged_in():
+        # these are open to anyone, so a failed login must not block their re-check
+        if self.login and finding.check not in ("exposure", "leaks") and not self._still_logged_in():
             self._log_in()
         assessment = investigate(
             [finding], self._client, self.brain, max_cost_usd=self._max_cost_usd,

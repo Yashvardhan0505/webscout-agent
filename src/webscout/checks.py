@@ -311,7 +311,10 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): the injected code ran again and returned its "
                 f"computed output. Fix: {GUIDANCE[finding.title]}.")
-    if finding.check not in ("xss", "sqli", "exposure") or not finding.evidence:
+    if finding.check == "leaks":
+        from .leaks import leak_verdict  # looks again without a session
+        return leak_verdict(client, finding, GUIDANCE[finding.title])
+    if finding.check not in ("xss", "sqli", "exposure", "framework") or not finding.evidence:
         return None
     try:
         body = client.get(finding.url).text
