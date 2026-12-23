@@ -14,6 +14,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Fixed
 
+- Blind (boolean-based) SQL injection is now found on a page that does not
+  reflect its input: the page comparison stripped a short probe value like "1"
+  from one response only, so two identical pages looked different. Confirmed on
+  DVWA's `sqli_blind` page.
 - After a failed login, later steps now say "not logged in" instead of
   "'' is outside the allowed scope".
 

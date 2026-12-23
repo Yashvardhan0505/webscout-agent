@@ -44,6 +44,20 @@ def test_boolean_based_injection_is_reported():
     assert len(findings) == 1 and "boolean-based" in findings[0].title
 
 
+def test_blind_injection_on_a_page_that_does_not_reflect_input():
+    # DVWA's sqli_blind: the page never echoes the id, and carries a stray "1",
+    # so the old per-response normalisation made true != base and missed it.
+    def handler(request):
+        v = request.url.params.get("id", "")
+        present = not v.endswith("'2")  # only the false condition hides the row
+        rows = "<tr>admin</tr>" if present else ""
+        return httpx.Response(200, html=f"{FORM}<p>User ID 1 lookup</p><table>{rows}</table>")
+
+    client = _client(handler)
+    findings = sqli_check(client, [_page(client)])
+    assert len(findings) == 1 and "boolean-based" in findings[0].title
+
+
 def test_parameterised_input_is_not_reported():
     def handler(request):  # the value never changes the page: nothing to find
         return httpx.Response(200, html=FORM + "<tr>Alice</tr> fixed")

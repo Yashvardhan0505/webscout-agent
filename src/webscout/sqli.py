@@ -22,10 +22,15 @@ _ERROR = re.compile(
 )
 
 
-def _norm(body: str, payload: str) -> str:
-    """The page with its own reflected payload and whitespace removed, so two
-    responses differ only where the *result* differs, not where the input does."""
-    return re.sub(r"\s+", " ", body.replace(payload, "")).strip()
+def _norm(body: str, *payloads: str) -> str:
+    """The page with the probe values and whitespace removed, so two responses
+    differ only where the *result* differs, not where the input does. Every
+    probe value is stripped from every response (longest first), so a short
+    value like "1" cannot make two otherwise-identical pages look different -
+    the bug that hid blind injection on a page that does not reflect its input."""
+    for p in sorted(payloads, key=len, reverse=True):
+        body = body.replace(p, "")
+    return re.sub(r"\s+", " ", body).strip()
 
 
 def sqli_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
@@ -72,8 +77,9 @@ def sqli_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
                 is_true, is_false = probe(true_val), probe(false_val)
             except Exception:
                 continue
+            toks = (base_val, true_val, false_val)  # strip the same values from all three
             base_n, true_n, false_n = (
-                _norm(base, base_val), _norm(is_true, true_val), _norm(is_false, false_val)
+                _norm(base, *toks), _norm(is_true, *toks), _norm(is_false, *toks)
             )
             if true_n == base_n and false_n != base_n:
                 findings.append(Finding(
