@@ -6,8 +6,15 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 
+- **Shop check**, for owners who are not technical: a button that runs only the gentle checks, with
+  no attack-style tests.
+- Every scan now opens with a verdict ("Fix these first", "Couldn't check everything" or "No serious
+  problems found") and the top 3 fixes in plain words, in the app, the web app and the HTML report.
+  It works without AI and never says a site is safe.
 - `webscout bots <target> --caught caught.json` reads an AI bot trap's export and runs the matching
   safe check on each place the bots attacked. The file is treated as hostile: nothing in it is
   replayed, and it cannot change the target.
@@ -20,20 +27,14 @@ All notable changes to WebScout Agent are recorded here. The format follows
   With a login, it also notes pages with an id in the address that anyone can open.
 - `form_values` in the rules file: a valid value for a form field with an unusual format.
 
-## [0.5.0]
-
-### Added
-
-- **Shop check**, for owners who are not technical: a button that runs only the gentle checks, with
-  no attack-style tests.
-- Every scan now opens with a verdict ("Fix these first", "Couldn't check everything" or "No serious
-  problems found") and the top 3 fixes in plain words, in the app, the web app and the HTML report.
-  It works without AI and never says a site is safe.
-
 ### Fixed
 
 - A site that refused the scan (HTTP 429 or 503, or a firewall's 403 to a test) could look clean. It
   now counts as not tested.
+
+### Changed
+
+- `scan` refuses a rules file that lists `private` paths, because only `engage` checks them.
 
 ## [0.4.1] - 2026-12-23
 
