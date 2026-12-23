@@ -1,9 +1,16 @@
-# Live over-the-internet scan — results
+# Scan results against the live test target
 
-WebScout run against the target app deployed on a real host (Render free tier) at
-`https://webscout-agent.onrender.com`, over the public internet — not localhost.
-This exercises the full remote path: DNS, TLS, the ownership-verification flow, and
-the scan itself. Date: 2026-12-23.
+Two runs are recorded here, both against the project's own deliberately vulnerable
+target app (`app.py`). Date: 2026-12-23.
+
+1. **A reproducible local scan** — see "Executed local scan" below — against the target
+   on `127.0.0.1`, which anyone can re-run straight from this repo, no hosting needed.
+   This is the durable proof.
+2. **A one-time public deployment** on a real host (Render free tier) at
+   `https://webscout-agent.onrender.com`, which exercised the full remote path: DNS, TLS,
+   the ownership-verification flow, and the scan. **That service has since been taken
+   down** — a deliberately vulnerable app must not stay online — so the commands in the
+   next two sections are a record of that run, not a live endpoint.
 
 ## Ownership gate (over the internet)
 ```

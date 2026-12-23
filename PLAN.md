@@ -154,16 +154,16 @@ Each of these became a lesson the hard way in Phase 1 (`lab/dvwa/NOTES.md`); the
 **Done when:** the table has real numbers.
 
 ### Phase 6: Report (week 4-5)
-- [ ] One HTML report (printable to PDF): summary, confirmed issues with evidence, fix steps
+- [x] One HTML report (printable to PDF): summary, confirmed issues with evidence, fix steps (`report.html_report`; client-ready, letter grade, optional AI-written summary)
 
 **Done when:** someone non-technical reads a report and knows what to fix.
 
 ### Phase 6b: Fix proposals (week 5)
-- [ ] For each confirmed finding, the agent writes the exact fix as a diff against the site's code or config
+- [~] For each confirmed finding, the agent writes the exact fix as a diff against the site's code or config (`webscout fix` writes header fixes into a repo you review; other finding types still to come)
 - [ ] Create a branch and open a pull request on the target site's repo; a human reviews and merges
-- [ ] Never edits a live server and never merges by itself
+- [x] Never edits a live server and never merges by itself (by design: `fix` writes into a repo you review; scans are read-only GET probes)
 - [ ] Re-scan after the fix is merged to prove the finding is gone
-- [ ] Test it on a small vulnerable app we control (a fork of a practice app in its own repo)
+- [x] Test it on a small vulnerable app we control (`lab/live-target/`; scanned locally this session, see `lab/live-target/RESULTS.md`)
 
 **Done when:** a finding goes from "confirmed" to a reviewed pull request to "fixed" on re-scan.
 
