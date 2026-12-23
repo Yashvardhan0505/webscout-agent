@@ -82,7 +82,7 @@ class SafeClient:
             body = bytearray()
             for chunk in response.iter_bytes():
                 body += chunk
-                if len(body) >= MAX_BODY:
+                if len(body) > MAX_BODY:
                     self.cut_short += 1
                     break
         # the body is already decoded, so the headers that describe its encoding must go

@@ -27,6 +27,7 @@ All notable changes to WebScout Agent are recorded here. The format follows
 - The web app's JSON report said "ok" when the scan had failed, and so did a crashed Nuclei.
 - CSRF cookies were reported as stealable login cookies, and a cookie with "secure" in
   its name passed the Secure check.
+- `checks: []` in the rules file turned every check on. A rate of 0 crashed the scan.
 
 ## [0.1.3] - 2026-12-23
 

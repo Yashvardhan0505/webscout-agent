@@ -154,11 +154,13 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
     return found
 
 
-def _issue(finding: Finding) -> tuple[str, str]:
+def _issue(finding: Finding) -> tuple[str, ...]:
     """What counts as one issue: a site-wide setting is one across all its pages,
     but each serious bug is its own, so one verdict never settles another."""
     serious = finding.severity in ("high", "critical")
-    return finding.title.casefold(), finding.url if serious else ""
+    title = finding.title.casefold()
+    # the evidence too: one page can hold two bad cookies or two unsafe fields
+    return (title, finding.url, finding.evidence) if serious else (title,)
 
 
 class Engagement:
@@ -338,7 +340,7 @@ class Engagement:
 
     def _plan_confirms(self) -> None:
         """One objective per issue (see _issue), to keep AI calls down."""
-        issues: dict[tuple[str, str], list[Finding]] = {}
+        issues: dict[tuple[str, ...], list[Finding]] = {}
         for f in rank(self.findings):
             issues.setdefault(_issue(f), []).append(f)
         for group in issues.values():

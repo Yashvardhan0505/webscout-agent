@@ -135,6 +135,31 @@ def test_csrf_cookies_are_not_session_cookies_and_names_are_not_flags():
         ("Session cookie allowed over plain HTTP", "Set-Cookie: secure_session=…")]
 
 
+def test_a_body_of_exactly_the_limit_is_not_called_cut_short(monkeypatch):
+    monkeypatch.setattr(client_module, "MAX_BODY", 10)
+    client = _client(lambda r: httpx.Response(200, content=b"a" * 10))
+    assert client.get(URL).text == "a" * 10 and client.cut_short == 0
+
+
+def test_two_bad_cookies_on_one_page_are_two_issues(tmp_path):
+    headers = [("set-cookie", "authtoken=1; SameSite=Lax"), ("set-cookie", "sid=1; SameSite=Lax")]
+    e = scan_site(URL, verified=True, checks=["cookies"], audit_path=str(tmp_path / "a.jsonl"),
+                  transport=httpx.MockTransport(lambda r: httpx.Response(200, headers=headers)))
+    assert len([a for a in e.assessments if a.finding.severity == "high"]) == 2
+
+
+def test_an_empty_checks_list_does_not_turn_every_check_on(tmp_path):
+    path = tmp_path / "roe.yaml"
+    path.write_text(f"target: {URL}\nchecks: []\n", encoding="utf-8")
+    assert load_roe(str(path)).checks == ()
+
+
+@pytest.mark.parametrize("rate", ["0", "-1", "nan"])
+def test_a_useless_rate_is_refused_without_a_crash(rate, capsys):
+    assert main(["scan", URL, "--rate", rate]) == 2
+    assert "more than 0" in capsys.readouterr().err
+
+
 def test_one_verdict_never_settles_another_serious_bug():
     e = Engagement(URL, _client(lambda r: httpx.Response(200, text="x")),
                    MockLLM([Done("FALSE ALARM: fine"), Done("CONFIRMED: real")]))

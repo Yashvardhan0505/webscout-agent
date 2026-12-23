@@ -43,7 +43,9 @@ def load_roe(path: str) -> RoE:
     unknown = set(data) - {f.name for f in fields(RoE)}
     if unknown:
         raise ValueError(f"roe: unknown setting(s): {', '.join(sorted(map(str, unknown)))}")
-    checks = data.get("checks") or list(RoE.checks)
+    checks = data.get("checks")
+    if checks is None:  # left out; an empty list means no optional checks
+        checks = list(RoE.checks)
     known = (*RoE.checks, *OPT_IN_CHECKS)
     if not isinstance(checks, list) or any(c not in known for c in checks):
         raise ValueError(f"roe: 'checks' must be a list from: {', '.join(known)}")

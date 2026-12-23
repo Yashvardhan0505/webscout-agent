@@ -132,6 +132,9 @@ def _authorize(args) -> tuple[RoE, bool] | None:
             print("give a target, or --roe <file>", file=sys.stderr)
             return None
         roe = RoE(target=args.target, rate_per_second=args.rate)
+    if not roe.rate_per_second > 0:
+        print("the request rate must be more than 0", file=sys.stderr)
+        return None
 
     try:
         guard = ScopeGuard(roe.target, allowed_ports=roe.allowed_ports)
