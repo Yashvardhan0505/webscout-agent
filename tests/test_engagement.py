@@ -218,6 +218,30 @@ def test_discover_api_reads_endpoints_from_scripts_and_sqli_reaches_them():
     assert [f.title for f in found] == ["SQL injection (error-based)"]
 
 
+def test_discover_api_finds_query_endpoints_outside_rest_and_api():
+    from webscout.engagement import discover_api
+
+    site = {
+        "/": '<html><head><script src="/app.js"></script></head><body>x</body></html>',
+        "/app.js": 'fetch(`/search?term=${q}`); const u = "/products/list?page=1";',
+    }
+    ctype = {"/": "text/html", "/app.js": "application/javascript"}
+
+    def handler(request):
+        path = request.url.path
+        if path in ("/search", "/products/list"):
+            return httpx.Response(200, text="ok", headers={"content-type": "text/html"})
+        if path not in site:
+            return httpx.Response(404, text="missing")
+        return httpx.Response(200, text=site[path], headers={"content-type": ctype[path]})
+
+    client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+    pages, _ = map_site(client, URL)
+    urls = [u for u, _ in discover_api(client, pages)]
+    assert URL + "search?term=" in urls          # a backtick template literal's prefix
+    assert URL + "products/list?page=" in urls   # a plain path, outside /rest and /api
+
+
 def test_discover_api_returns_nothing_when_scripts_have_no_api_calls():
     from webscout.engagement import discover_api
 

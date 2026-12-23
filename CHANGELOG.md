@@ -8,6 +8,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Changed
 
+- API discovery reads more of a JavaScript app's addresses: it now finds any site-
+  relative path that carries a query parameter in a string literal (including a
+  backtick template literal's fixed prefix), not only paths under `/rest` and `/api`,
+  so the XSS and SQL-injection checks reach more endpoints that have no plain link.
+  URLs assembled at runtime still need a real browser and are out of scope.
 - The opt-in POST-form checks (stored/reflected XSS, create-time SQL errors) fill a
   form's other fields with a valid, type-appropriate placeholder instead of leaving
   them empty, so a form with more than one required field now submits and its stored

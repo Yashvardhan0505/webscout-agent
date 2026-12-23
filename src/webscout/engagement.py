@@ -123,9 +123,12 @@ def map_site(
     return pages, note
 
 
-# API addresses a JavaScript app calls, taking a query parameter, as written in
-# its script files. Group 1 is the path; the query marks it as testable.
-_API_CALL = re.compile(r"(/(?:rest|api)/[\w/.-]+\?[\w.-]+=)")
+# API addresses a JavaScript app calls, as written in its script files: any site-
+# relative path carrying a query parameter, inside a "..." / '...' / `...` string
+# literal (a template literal's fixed prefix counts). Group 1 is the path+parameter;
+# the leading quote keeps it to literals, and the query marks it testable. Broader
+# than /rest and /api so a path like /products/search?q= is reached too.
+_API_CALL = re.compile(r"""["'`](/[\w/.-]*\?[\w.-]+=)""")
 _SCRIPT_SRC = re.compile(r"""(?:src|href)=["']([^"']+\.js)["']""")
 
 
