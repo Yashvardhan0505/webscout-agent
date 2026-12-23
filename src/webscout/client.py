@@ -17,7 +17,7 @@ from urllib.parse import unquote, urlsplit
 import httpx
 
 from .audit import AuditLog
-from .errors import ScopeError, VerificationError
+from .errors import Blocked, ScopeError, VerificationError
 from .ratelimit import RateLimiter
 from .scope import ScopeGuard
 
@@ -97,6 +97,8 @@ class SafeClient:
                 if len(body) > MAX_BODY:
                     self.cut_short += 1
                     break
+        if response.status_code in (429, 503):  # too many requests, or down for now
+            raise Blocked(f"the site is refusing requests for now (HTTP {response.status_code})")
         # the body is already decoded, so the headers that describe its encoding must go
         headers = [(k, v) for k, v in response.headers.multi_items()
                    if k not in ("content-encoding", "content-length", "transfer-encoding")]

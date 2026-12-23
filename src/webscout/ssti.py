@@ -16,7 +16,7 @@ import secrets
 from urllib.parse import unquote_plus
 
 from .findings import Finding
-from .xss import MAX_REQUESTS, _build, _snippet, page_inputs
+from .xss import MAX_REQUESTS, _build, _snippet, page_inputs, probe
 
 # one wrapper per common engine family: Jinja2/Twig, Freemarker/JSP EL, Ruby/Thymeleaf
 _WRAP = (("{{", "}}"), ("${", "}"), ("#{", "}"))
@@ -33,7 +33,7 @@ def ssti_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Findi
             expr = f"{pre}{a}*{b}{suf}"
             payload = marker + expr
             try:
-                body = client.get(_build(action, {**fields, param: payload})).text
+                body = probe(client, _build(action, {**fields, param: payload})).text
             except Exception:  # off-scope/risky/unreachable: skip, keep going
                 failed = True
                 continue

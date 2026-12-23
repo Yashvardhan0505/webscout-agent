@@ -12,6 +12,7 @@ import re
 import secrets
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
+from .errors import Blocked
 from .findings import Finding
 from .login import _Forms
 
@@ -37,6 +38,14 @@ def _targets(page_url: str, html: str):
         for i in inputs:
             if i.get("name") and i.get("type", "text").lower() in _TEXT:
                 yield f"form field {i['name']}", action, dict(fields), i["name"]
+
+
+def probe(client, url: str):
+    """GET an attack-style address. A firewall's refusal says nothing about the page behind it."""
+    response = client.get(url)
+    if response.status_code in (403, 406):
+        raise Blocked(f"the test was refused (HTTP {response.status_code})")
+    return response
 
 
 def unique_inputs(client, targets, limit: int) -> list:
@@ -114,7 +123,7 @@ def reflected_xss_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> l
         attr = f"{needle}a'{needle}b\"ws"  # marker a + raw ', marker b + raw "
         aurl = _build(action, {**fields, param: attr})
         try:
-            reply = client.get(url)
+            reply = probe(client, url)
             # a payload echoed in JSON or another non-HTML body can't run as script
             if "html" not in reply.headers.get("content-type", "").lower():
                 continue
@@ -126,7 +135,7 @@ def reflected_xss_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> l
                     evidence=_snippet(reply.text, needle),
                 ))
                 continue
-            abody = client.get(aurl).text
+            abody = probe(client, aurl).text
         except Exception:  # off-scope/risky/unreachable: skip this input, keep going
             client.untested += 1
             continue

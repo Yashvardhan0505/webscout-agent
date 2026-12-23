@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 from urllib.parse import quote as _url_quote
 
 from .findings import Finding
-from .xss import MAX_REQUESTS, _build, _snippet, page_inputs
+from .xss import MAX_REQUESTS, _build, _snippet, page_inputs, probe
 
 BOOLEAN_TITLE = "SQL injection (boolean-based)"
 _ERROR = re.compile(
@@ -63,15 +63,15 @@ def sqli_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Findi
     for where, action, fields, param in page_inputs(client, pages, max_requests // _COST):
         base_val = fields.get(param) or "1"
 
-        def probe(value: str, action=action, fields=fields, param=param) -> str:
-            return client.get(_build(action, {**fields, param: value})).text
+        def ask(value: str, action=action, fields=fields, param=param) -> str:
+            return probe(client, _build(action, {**fields, param: value})).text
 
         try:
-            base = probe(base_val)
-            quote = probe(base_val + "'")
+            base = ask(base_val)
+            quote = ask(base_val + "'")
             error = _ERROR.search(quote)
             # any unknown value may lead to a page that merely mentions SQL errors
-            if error and _ERROR.search(probe(base_val + "x")):
+            if error and _ERROR.search(ask(base_val + "x")):
                 error = None
             if error and not _ERROR.search(base):
                 findings.append(Finding(
@@ -84,7 +84,7 @@ def sqli_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Findi
                 continue
             # a page that differs between two identical requests (a CSRF token, a clock)
             # can't be judged by difference: skip it rather than guess from the churn.
-            if _norm(base, base_val) != _norm(probe(base_val), base_val):
+            if _norm(base, base_val) != _norm(ask(base_val), base_val):
                 continue
         except Exception:  # off-scope/risky/unreachable: skip this input
             client.untested += 1
@@ -92,7 +92,7 @@ def sqli_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Findi
         failed = False
         for pair in _PAIRS:
             try:
-                bodies = [probe(base_val + suffix) for suffix in pair]
+                bodies = [ask(base_val + suffix) for suffix in pair]
             except Exception:
                 failed = True
                 continue

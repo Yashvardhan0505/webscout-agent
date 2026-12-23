@@ -14,7 +14,7 @@ import re
 import secrets
 
 from .findings import Finding
-from .xss import MAX_REQUESTS, _build, _snippet, page_inputs
+from .xss import MAX_REQUESTS, _build, _snippet, page_inputs, probe
 
 # Known-safe files to read as proof. /etc/passwd is deliberately absent: its name
 # trips the safety filter, and these prove the same bug.
@@ -45,10 +45,7 @@ def _rfi_probe(client, action: str, fields: dict, param: str) -> Finding | None:
     url = _build(action, {**fields, param: payload})
     if client.is_risky(url):
         return None
-    try:
-        body = client.get(url).text
-    except Exception:  # off-scope/risky/unreachable
-        return None
+    body = probe(client, url).text
     if f"WSr{a * b}z" not in body:  # the exact product this probe asked for
         return None
     return Finding(
@@ -66,7 +63,11 @@ def path_traversal_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> 
     findings: list[Finding] = []
     cost = 2 + len(_PAYLOADS)
     for where, action, fields, param in page_inputs(client, pages, max_requests // cost):
-        rfi = _rfi_probe(client, action, fields, param)  # code execution is the worst case
+        failed = False
+        try:
+            rfi = _rfi_probe(client, action, fields, param)  # code execution is the worst case
+        except Exception:  # off-scope/risky/unreachable
+            rfi, failed = None, True
         if rfi:
             findings.append(rfi)
             continue
@@ -77,11 +78,10 @@ def path_traversal_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> 
             continue
         if _MARKER.search(base):  # the page says this on its own; no signal here
             continue
-        failed = False
         for payload in _PAYLOADS:
             url = _build(action, {**fields, param: payload})
             try:
-                body = client.get(url).text
+                body = probe(client, url).text
             except Exception:
                 failed = True
                 continue

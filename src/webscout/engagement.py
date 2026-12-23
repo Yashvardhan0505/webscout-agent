@@ -231,6 +231,7 @@ class Engagement:
         self._test_xss, self._test_sqli = test_xss, test_sqli
         self._test_ssti = test_ssti
         self._test_traversal = test_traversal
+        self._test_redirect = test_redirect
         self._test_auth_post = test_auth_post
         self._test_post_write = test_post_write
         self._test_authz = test_authz
@@ -305,6 +306,11 @@ class Engagement:
         objective.untested = self._client.untested - before
         if objective.untested:
             objective.result += f", {objective.untested} not tested"
+
+    @property
+    def attack_checks_off(self) -> bool:
+        return not (self._test_xss and self._test_sqli and self._test_ssti
+                    and self._test_traversal and self._test_redirect)
 
     def untested(self) -> list[str]:
         """The finished steps that skipped something, for every report to show."""

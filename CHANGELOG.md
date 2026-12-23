@@ -6,6 +6,21 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### Added
+
+- **Shop check**, for owners who are not technical: a button that runs only the gentle checks, with
+  no attack-style tests.
+- Every scan now opens with a verdict ("Fix these first", "Couldn't check everything" or "No serious
+  problems found") and the top 3 fixes in plain words, in the app, the web app and the HTML report.
+  It works without AI and never says a site is safe.
+
+### Fixed
+
+- A site that refused the scan (HTTP 429 or 503, or a firewall's 403 to a test) could look clean. It
+  now counts as not tested.
+
 ## [0.4.1] - 2026-12-23
 
 ### Fixed

@@ -17,6 +17,8 @@ CHECKS = {
     "exposure": "Exposed files", "leaks": "Leaked keys and AI tools",
     "traversal": "Path traversal", "redirect": "Open redirects", "cookies": "Cookie flags",
 }
+# Shop check: no attack-style tests, so it suits a live shop
+GENTLE = ("exposure", "leaks", "cookies")
 GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 

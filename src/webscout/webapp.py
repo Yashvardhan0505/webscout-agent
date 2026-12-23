@@ -22,9 +22,11 @@ from webscout.fixes import fix_config, fix_hint
 from webscout.login import Login
 from webscout.report import html_report
 from webscout.scope import ScopeGuard, is_local_target
+from webscout.shopcheck import fixes_heading, top_fixes, verdict
 from webscout.verify import check_ownership, saved_token
 from webscout.webrun import (
     CHECKS,
+    GENTLE,
     GLYPH,
     SEVERITIES,
     ai_providers,
@@ -60,6 +62,13 @@ def _rail_html(engagement) -> str:
 
 def _show_results(engagement, host: str) -> None:
     assessments = engagement.assessments
+    headline, meaning = verdict(engagement)
+    st.subheader(headline)
+    st.html(f"<p>{escape(meaning)}</p>")
+    if fixes := top_fixes(engagement):
+        st.html(f"<b>{fixes_heading(headline)}</b><ol>" + "".join(
+            f"<li>{escape(harm)} {escape(todo)} Send this to {escape(who)}.</li>"
+            for harm, todo, who in fixes) + "</ol>")
     counts = Counter(a.finding.severity for a in assessments)
     summary = " · ".join(f"{counts[s]} {s}" for s in SEVERITIES if counts[s])
     st.html(_label("Findings", len(assessments)) + f'<div class="ws-sub">{escape(summary)}</div>')
@@ -197,8 +206,12 @@ def _workspace(rail) -> None:
             st.rerun()
         login, password = _login_inputs(target)
         scan = st.button("Scan", type="primary", key="scan")
+        shop_check = st.button("Shop check", key="shop",
+                               help="Runs only the gentle checks, whatever is ticked above. Use it on a busy site.")
 
-    if scan:
+    if scan or shop_check:
+        if shop_check:
+            chosen = GENTLE
         st.session_state.pop("engagement", None)
         brain = None
         if use_ai and brain_kind:

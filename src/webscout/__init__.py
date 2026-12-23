@@ -17,7 +17,7 @@ from .store import FindingStore
 from .verify import make_token, verify_ownership
 from .zap import parse_zap_json, run_zap_baseline
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 
 __all__ = [
     "Assessment",
