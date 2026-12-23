@@ -31,6 +31,28 @@ matched, so the active scan was allowed. A non-local host with no proof is refus
 returned 0 on a target with none of those bugs. Every confirmation re-fetched the
 page and re-checked the proof in code, so no AI budget was spent.
 
+## Reproducing the CORS check (run locally)
+
+The target now also plants a **permissive CORS policy**: every response reflects the
+request `Origin` with credentials. To see the check fire against a running instance, on
+your own machine:
+
+```
+PORT=8099 python lab/live-target/app.py &                 # start the target (localhost)
+webscout scan http://127.0.0.1:8099                       # local target: no ownership proof needed
+```
+
+Expected new finding, confirmed in code:
+
+| Severity | Finding | Location | Why it fires |
+|---|---|---|---|
+| high | Permissive CORS policy (any origin reflected) | base URL | the server echoes a made-up `Origin` WebScout never sent before, with `Access-Control-Allow-Credentials: true` |
+
+SSTI is not planted in this public target (a Jinja template-injection endpoint is a real
+RCE, and this app is meant to be deployable to a throwaway host). Its detection is proven
+instead by `tests/test_ssti.py` over the exact response shape a template engine produces;
+the CORS detection is likewise covered by `tests/test_cors.py`.
+
 ## Honest notes
 - **Render's edge rewrote the `Server` header** to `cloudflare`, dropping our planted
   `Apache/2.4.29`. The KEV check still fired because it also reads `X-Powered-By`

@@ -35,6 +35,12 @@ def weaken(resp):
     # matches CISA's KEV catalog (so the KEV check fires) - this is a test target
     resp.headers["Server"] = "Apache/2.4.29"
     resp.headers["X-Powered-By"] = "PHP/8.1.2"
+    # permissive CORS: reflect whatever Origin is sent, with credentials (so the CORS
+    # check fires). A real app must never echo an untrusted Origin like this.
+    origin = request.headers.get("Origin")
+    if origin:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Access-Control-Allow-Credentials"] = "true"
     return resp
 
 
