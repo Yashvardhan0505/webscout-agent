@@ -109,10 +109,11 @@ A clean result does not mean a site is safe. These are known gaps, checked again
 
 - **SQL injection that shows no database error** is missed when the page repeats your input safely encoded, changes on every load, or uses the input as a plain number.
 - **Login SQL injection** (opt-in) is missed on forms that answer 200 for a failed login and redirect after a good one.
-- **XSS** is missed when the page escapes `<` and `>` but not quotes, inside an HTML attribute.
+- **XSS** in a *single-quoted* HTML attribute, or in a `<script>` / event-handler (JavaScript) context, is missed — the attribute check covers double-quoted attributes only.
 - **Stored XSS** (opt-in) is missed on forms with more than one required field.
 - **JavaScript apps** are only partly covered: there is no real browser, so addresses built while the page runs are not found.
-- **Not tested at all:** who may see whose data, business logic, and file uploads.
+- **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the *query* (not an id in the path or a header, and missed on pages with a per-request token).
+- **Not tested at all:** business logic and file uploads.
 
 Run ZAP as well (`--zap`), and have a person test anything that matters.
 
