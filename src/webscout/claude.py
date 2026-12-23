@@ -5,9 +5,15 @@ from __future__ import annotations
 from .agentloop import Done, ToolCall
 
 MODEL = "claude-haiku-5-5"
-# USD per million tokens for prompts up to 100K tokens; ours stay far below that
-# because run_agent caps every tool result at RESULT_LIMIT.
-_INPUT_USD, _OUTPUT_USD = 0.10, 0.50
+# USD per million tokens (input, output) for prompts up to 100K tokens; ours stay
+# far below that because run_agent caps every tool result at RESULT_LIMIT. Only
+# the models the eval or a scan may use need a row; others fall back to Haiku's.
+_PRICES = {
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-sonnet-5-6": (2.0, 10.0),
+    "claude-opus-5-6": (4.0, 20.0),
+}
+_INPUT_USD, _OUTPUT_USD = _PRICES[MODEL]
 
 SYSTEM = """You check whether a reported web security finding is real, on a site \
 whose owner has authorized this scan.
@@ -38,12 +44,14 @@ class BrainError(Exception):
 
 
 class ClaudeBrain:
-    def __init__(self, client=None) -> None:
+    def __init__(self, client=None, model: str = MODEL) -> None:
         if client is None:
             import anthropic  # optional dependency: only live runs need it
 
             client = anthropic.Anthropic()
         self._client = client
+        self._model = model
+        self._in_usd, self._out_usd = _PRICES.get(model, (_INPUT_USD, _OUTPUT_USD))
         self._messages: list[dict] = []
         self._tool_use_id = ""
         self.cost_usd = 0.0
@@ -60,7 +68,7 @@ class ClaudeBrain:
             }]})
         try:
             response = self._client.messages.create(
-                model=MODEL,
+                model=self._model,
                 max_tokens=8000,  # thinking counts towards this
                 output_config={"effort": "medium"},
                 system=SYSTEM,
@@ -72,8 +80,8 @@ class ClaudeBrain:
         except Exception as exc:  # the SDK raises TypeError when no credentials are set
             raise BrainError(f"Claude call failed: {exc}") from exc
         self.cost_usd += (
-            response.usage.input_tokens * _INPUT_USD
-            + response.usage.output_tokens * _OUTPUT_USD
+            response.usage.input_tokens * self._in_usd
+            + response.usage.output_tokens * self._out_usd
         ) / 1_000_000
 
         # keep the reply whole: its thinking blocks must go back unchanged

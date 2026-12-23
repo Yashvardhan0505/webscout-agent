@@ -166,3 +166,42 @@ hand. This eval backs that choice with numbers anyone can reproduce.
 
 Raw per-case answers: `broad-<model>.jsonl` (written by `--out`). The model files
 themselves are multi-GB and not committed; pull with `ollama pull <model>`.
+
+# Adding a hosted model: Claude Haiku 5.5 (live) (2026-12-23)
+
+`judge.py --live` runs the same cases through the hosted Claude brain instead of a
+local one, and prints the dollar cost. Same 24 `broad-cases.json`, one round.
+
+```
+python lab/dvwa/ai-judgement/judge.py --cases broad-cases.json --live   # needs ANTHROPIC_API_KEY in .env
+```
+
+| of 24 | best local (qwen3:8b) | claude-haiku-5-5 (live) |
+|---|---|---|
+| Right answers | 14 | **16** |
+| Real confirmed (of 12) | 9 | 8 |
+| Real dismissed (costly) | **0** | 1 |
+| False alarms dismissed (of 12) | 5 | **8** |
+| False alarms confirmed | 4 | **0** |
+| Inconclusive | 6 | 7 |
+| Cost / time, 24 cases | free, 11m | $0.012 |
+
+## What it shows
+- **Most right answers, and never cried wolf.** Haiku confirmed no false alarm as
+  real (0 of 12, against qwen3:8b's 4) and dismissed the most false alarms (8 of
+  12), so what it confirms is the most trustworthy of any model tried.
+- **One costly miss, which code already covers.** It dismissed a real reflected
+  XSS (`/search?q=<script>`) as safe -- the same blind spot the local models have
+  with reflections. In the real pipeline this never reaches the model: reflected
+  XSS is confirmed in code, so the miss is moot.
+- **Cheap.** $0.012 for 24 findings (~$0.0005 each); a real scan judges far fewer,
+  since headers, redirects, XSS, SQL injection and traversal settle in code first.
+
+## Why this matters for WebScout
+The hosted model is a better sorter than the local ones -- fewer false positives
+at a trivial cost -- but it shares their one real blind spot, which code already
+handles. The conclusion is unchanged: the AI sorts the findings code cannot settle
+on its own; it is not the safety net. `--live` makes it an opt-in upgrade, not a
+dependency.
+
+Raw answers: `broad-claude-haiku-5-5.jsonl`.

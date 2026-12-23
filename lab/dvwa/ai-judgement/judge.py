@@ -28,6 +28,7 @@ sys.path.insert(0, "src")
 import httpx  # noqa: E402
 
 from webscout import SafeClient  # noqa: E402
+from webscout.claude import ClaudeBrain  # noqa: E402
 from webscout.findings import Finding  # noqa: E402
 from webscout.ollama import OllamaBrain  # noqa: E402
 from webscout.pipeline import investigate  # noqa: E402
@@ -64,8 +65,12 @@ def _transport(cases: list[dict]) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
-def run(cases: list[dict], model: str) -> list[dict]:
+def run(cases: list[dict], model: str, *, live: bool = False) -> tuple[list[dict], float]:
+    """Judge every case and return (rows, cost_usd). `live` uses the real Claude
+    brain (billed); otherwise the local Ollama model (free). The brain is reused
+    across cases - investigate() starts a fresh conversation per finding."""
     transport = _transport(cases)
+    brain = ClaudeBrain(model=model) if live else OllamaBrain(model)
     rows = []
     for c in cases:
         client = SafeClient(BASE, rate_per_second=1000, transport=transport)
@@ -73,13 +78,13 @@ def run(cases: list[dict], model: str) -> list[dict]:
         finding = Finding(c.get("check", "zap"), c.get("severity", "medium"),
                           c["title"], url, "", c.get("evidence", ""))
         started = time.time()
-        verdict = investigate([finding], client, OllamaBrain(model), allowed={url})[0].verdict
+        verdict = investigate([finding], client, brain, allowed={url})[0].verdict
         rows.append({
             "title": c["title"], "path": c["path"], "real": bool(c["real"]),
             "class": verdict_class(verdict), "seconds": round(time.time() - started, 1),
             "verdict": verdict,
         })
-    return rows
+    return rows, getattr(brain, "cost_usd", 0.0)
 
 
 def score(rows: list[dict]) -> dict:
@@ -133,7 +138,10 @@ def _selftest() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", help="a JSON list of labelled cases")
-    ap.add_argument("--model", default="qwen3:8b")
+    ap.add_argument("--model", help="model id (default: qwen3:8b local, "
+                                    "or claude-haiku-5-5 with --live)")
+    ap.add_argument("--live", action="store_true",
+                    help="use the real Claude brain (billed); needs ANTHROPIC_API_KEY")
     ap.add_argument("--out", help="write per-case verdicts here as JSONL")
     ap.add_argument("--selftest", action="store_true", help="check scoring without a model")
     args = ap.parse_args()
@@ -142,12 +150,18 @@ def main() -> None:
         return
     if not args.cases:
         ap.error("--cases is required (or use --selftest)")
+    model = args.model or ("claude-haiku-5-5" if args.live else "qwen3:8b")
+    if args.live:  # pick up ANTHROPIC_API_KEY from .env, as the CLI does
+        from webscout.cli import _load_env
+        _load_env()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
-    rows = run(cases, args.model)
+    rows, cost = run(cases, model, live=args.live)
     if args.out:
         Path(args.out).write_text(
             "\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
-    _print(args.model, score(rows))
+    _print(model, score(rows))
+    if args.live:
+        print(f"  cost:                 ${cost:.4f}")
 
 
 if __name__ == "__main__":
