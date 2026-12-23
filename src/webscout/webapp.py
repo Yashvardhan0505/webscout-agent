@@ -7,7 +7,6 @@ ownership is proven - the Scan button stays locked until the check passes.
 """
 from __future__ import annotations
 
-import os
 from collections import Counter
 from html import escape
 from pathlib import Path
@@ -24,39 +23,19 @@ from webscout.login import Login
 from webscout.report import html_report
 from webscout.scope import ScopeGuard, is_local_target
 from webscout.verify import saved_token, verify_ownership
-from webscout.webrun import scan_site, step_statuses
-
-_CHECKS = {
-    "xss": "Reflected XSS", "sqli": "SQL injection", "ssti": "Template injection",
-    "exposure": "Exposed files",
-    "traversal": "Path traversal", "redirect": "Open redirects", "cookies": "Cookie flags",
-}
-_GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
-_SEVERITIES = ("critical", "high", "medium", "low", "info")
-
+from webscout.webrun import (
+    CHECKS,
+    GLYPH,
+    SEVERITIES,
+    ai_providers,
+    build_brain,
+    incomplete_note,
+    scan_site,
+    step_statuses,
+)
 
 _load_env()  # pick up ANTHROPIC_API_KEY from a .env, as the CLI does
 aikey.load_saved()
-
-
-def _ai_providers() -> dict[str, str]:
-    """AI providers whose API key is set, label -> kind. Empty means no live AI, so the
-    scan uses the free offline stub."""
-    out = {}
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        out["Claude (Anthropic)"] = "claude"
-    if os.environ.get("OPENAI_API_KEY"):
-        out["OpenAI"] = "openai"
-    return out
-
-
-def _build_brain(kind: str):
-    """Build the chosen live brain. Lazy import so the app runs without the SDKs."""
-    if kind == "claude":
-        from webscout.claude import ClaudeBrain
-        return ClaudeBrain()
-    from webscout.openai_brain import OpenAIBrain
-    return OpenAIBrain()
 
 
 def _label(text: str, right="") -> str:
@@ -67,12 +46,12 @@ def _rail_html(engagement) -> str:
     """Activity, plan and finding counts. Titles and results can quote the scanned
     site, so everything is escaped."""
     steps = engagement.objectives if engagement else []
-    lines = [f"{_GLYPH[o.status]} {o.result or o.title}" for o in steps if o.status != "pending"]
+    lines = [f"{GLYPH[o.status]} {o.result or o.title}" for o in steps if o.status != "pending"]
     log = "<br>".join(escape(shorten(line, 80, placeholder="...")) for line in lines[-7:]) or "Waiting for a target."
     done = sum(o.status == "done" for o in steps)
     out = [_label("Activity"), f'<div class="ws-term">{log}</div><br>',
            _label("Plan", f"{done}/{len(steps)}" if steps else "")]
-    out += [f'<div class="ws-row ws-{o.status}">{_GLYPH[o.status]} {escape(o.title)}'
+    out += [f'<div class="ws-row ws-{o.status}">{GLYPH[o.status]} {escape(o.title)}'
             f"<small>{escape(o.status)}</small></div>" for o in steps]
     if not steps:
         out.append('<div class="ws-row ws-pending">The steps appear here when a scan starts.</div>')
@@ -82,17 +61,10 @@ def _rail_html(engagement) -> str:
 def _show_results(engagement, host: str) -> None:
     assessments = engagement.assessments
     counts = Counter(a.finding.severity for a in assessments)
-    summary = " · ".join(f"{counts[s]} {s}" for s in _SEVERITIES if counts[s])
+    summary = " · ".join(f"{counts[s]} {s}" for s in SEVERITIES if counts[s])
     st.html(_label("Findings", len(assessments)) + f'<div class="ws-sub">{escape(summary)}</div>')
-    failed = [o for o in engagement.objectives if o.status == "failed"]
-    if failed:  # a check that did not run must never look clean
-        msg = (f"{len(failed)} step(s) could not run, so this scan is incomplete. "
-               "See the plan for which.")
-        if any(w in (o.result or "").lower() for o in failed
-               for w in ("timed out", "timeout", "connect", "read error", "temporarily")):
-            msg += (" The site may have been asleep — free hosts sleep when idle. Open it "
-                    "in your browser to wake it, then scan again.")
-        st.warning(msg)
+    if (note := incomplete_note(engagement)):
+        st.warning(note)
     elif not assessments:
         st.success("No issues were found by these checks.")
     for a in assessments:
@@ -199,11 +171,11 @@ def _workspace(rail) -> None:
             return
         if not _owned(target, host):
             return
-        chosen = st.pills("Checks", list(_CHECKS), default=list(_CHECKS),
-                          selection_mode="multi", format_func=_CHECKS.get)
+        chosen = st.pills("Checks", list(CHECKS), default=list(CHECKS),
+                          selection_mode="multi", format_func=CHECKS.get)
         st.html('<div class="ws-sub">Security headers are always checked. The checks above send '
                 "harmless test requests to your site.</div>")
-        providers = _ai_providers()
+        providers = ai_providers()
         use_ai, brain_kind = False, None
         if providers:
             use_ai = st.checkbox("Use AI (writes the report summary and prioritises pages) — "
@@ -225,7 +197,7 @@ def _workspace(rail) -> None:
         brain = None
         if use_ai and brain_kind:
             try:
-                brain = _build_brain(brain_kind)
+                brain = build_brain(brain_kind)
             except Exception as exc:  # SDK missing / bad setup: scan without AI
                 st.warning(f"AI unavailable ({exc}); scanning without it.")
         with st.spinner("Scanning..."):

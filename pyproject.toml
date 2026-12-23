@@ -1,6 +1,6 @@
 [project]
 name = "webscout-agent"
-version = "0.1.7"
+version = "0.2.0"
 description = "AI agent that scans websites you own for security issues and proposes reviewed fixes"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -33,6 +33,7 @@ dev = ["pytest>=8.0", "ruff>=0.17"]
 live = ["anthropic>=2.0"]  # only for `scan --live` (Claude)
 openai = ["openai>=1.0"]   # only for `scan --openai`
 app = ["streamlit>=1.50"]  # only for `webscout serve`, the web UI
+desktop = ["PySide6-Essentials>=6.8"]  # only for the Windows app
 
 [project.scripts]
 webscout = "webscout.cli:main"

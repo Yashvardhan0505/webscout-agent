@@ -6,6 +6,18 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Changed
+
+- **The Windows app is now a native program** (Qt) instead of the web app in a browser window. It
+  no longer needs Edge or Chrome, runs no local web server, and opens faster. Scans can be stopped,
+  and what was found until then is kept. `webscout serve` is unchanged.
+- Opening WebScout again brings the open window forward instead of adding a second one.
+- A login section that is only partly filled in now says so, instead of scanning logged out.
+- The release check opens the installed app's window and closes it, so an app that cannot start
+  can no longer be published.
+
 ## [0.1.7] - 2026-12-23
 
 ### Added

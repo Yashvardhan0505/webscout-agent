@@ -1,14 +1,59 @@
 """Run a scan without the CLI or the interactive app: build a SafeClient and an
-Engagement, run every objective, and return the finished engagement. The web app
-uses this; it keeps that UI free of scan logic and lets this part be tested.
+Engagement, run every objective, and return the finished engagement. The web app and
+the Windows app use this; it keeps them free of scan logic and lets this part be tested.
 """
 from __future__ import annotations
+
+import os
 
 from .agentloop import StubBrain
 from .audit import AuditLog
 from .client import SafeClient
 from .engagement import Engagement
 from .login import Login
+
+CHECKS = {
+    "xss": "Reflected XSS", "sqli": "SQL injection", "ssti": "Template injection",
+    "exposure": "Exposed files",
+    "traversal": "Path traversal", "redirect": "Open redirects", "cookies": "Cookie flags",
+}
+GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
+SEVERITIES = ("critical", "high", "medium", "low", "info")
+
+
+def ai_providers() -> dict[str, str]:
+    """AI providers whose API key is set, label -> kind. Empty means no live AI, so the
+    scan uses the free offline stub."""
+    out = {}
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        out["Claude (Anthropic)"] = "claude"
+    if os.environ.get("OPENAI_API_KEY"):
+        out["OpenAI"] = "openai"
+    return out
+
+
+def build_brain(kind: str):
+    """Build the chosen live brain. Lazy import so the apps run without the SDKs."""
+    if kind == "claude":
+        from .claude import ClaudeBrain
+        return ClaudeBrain()
+    from .openai_brain import OpenAIBrain
+    return OpenAIBrain()
+
+
+def incomplete_note(engagement) -> str:
+    """What to tell the user when steps did not run, or "" when all did: a check that
+    did not run must never look clean."""
+    missed = [o for o in engagement.objectives if o.status != "done"]
+    if not missed:
+        return ""
+    note = (f"{len(missed)} step(s) did not finish, so this scan is incomplete. "
+            "See the plan for which.")
+    if any(w in (o.result or "").lower() for o in missed
+           for w in ("timed out", "timeout", "connect", "read error", "temporarily")):
+        note += (" The site may have been asleep — free hosts sleep when idle. Open it "
+                 "in your browser to wake it, then scan again.")
+    return note
 
 
 def step_statuses(engagement: Engagement) -> dict[str, str]:

@@ -52,6 +52,22 @@ def pip(*args: str) -> None:
     subprocess.run([sys.executable, "-m", "pip", "--disable-pip-version-check", *args], check=True)
 
 
+def drop_unused_qt(qt: Path) -> None:
+    """Keep only what a plain window needs: Qt ships 180 MB more (QML, Designer, tools)."""
+    parts = ("Core", "Gui", "Network", "Widgets")
+    keep = {f"Qt6{p}.dll" for p in parts} | {f"Qt{p}.pyd" for p in parts}
+    for item in list(qt.iterdir()):
+        if item.is_dir():
+            if item.name != "plugins":
+                shutil.rmtree(item)
+        elif item.name.startswith("Qt") or item.suffix in (".exe", ".pyi") or item.name == "opengl32sw.dll":
+            if item.name not in keep:
+                item.unlink()
+    for plugin in (qt / "plugins").rglob("*.dll"):
+        if plugin.name not in ("qwindows.dll", "qico.dll"):
+            plugin.unlink()
+
+
 def main() -> None:
     compiler = find_inno_setup()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -72,21 +88,24 @@ def main() -> None:
     pip("wheel", "--quiet", "--no-deps", "--wheel-dir", str(wheels), str(REPO))
     wheel = next(wheels.glob("*.whl"))
     site = python / "Lib" / "site-packages"
-    # bundle the web UI and both AI providers, so the app's "Use AI" toggle works with a
-    # Claude or an OpenAI key out of the box (adds the two SDKs to the installer size)
+    # bundle the window and both AI providers, so "Use AI" works with a Claude or an OpenAI
+    # key out of the box (adds the two SDKs to the installer size)
     pip("install", "--quiet", "--target", str(site), "--only-binary=:all:", "--no-compile",
-        "--platform", "win_amd64", "--python-version", PYTHON, f"{wheel}[app,live,openai]")
+        "--platform", "win_amd64", "--python-version", PYTHON, f"{wheel}[desktop,live,openai]")
     shutil.rmtree(site / "bin", ignore_errors=True)  # launchers tied to the build PC's Python
 
     for tests in [p for p in site.rglob("tests") if p.is_dir()]:
         shutil.rmtree(tests, ignore_errors=True)  # the packages' own test suites: 65 MB
+    drop_unused_qt(site / "PySide6")
+    shutil.copytree(REPO / "installer" / "licenses", app / "licenses")
     # Compiled now, so the first start is quicker and the app never writes to its own folder.
     # unchecked: the installer may change file times, which would make Python recompile.
     subprocess.run([str(python / "python.exe"), "-m", "compileall", "-q", "-j", "0",
                     "--invalidation-mode", "unchecked-hash", "-s", str(app), str(site)], check=True)
 
     subprocess.run([str(python / "python.exe"), "-c",
-                    "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])",
+                    "import sys; from PySide6.QtGui import QImage; "
+                    "sys.exit(not QImage(sys.argv[1]).scaled(256, 256).save(sys.argv[2]))",
                     str(site / "webscout" / "icon.png"), str(app / "webscout.ico")], check=True)
 
     size = sum(f.stat().st_size for f in app.rglob("*") if f.is_file()) / 1e6

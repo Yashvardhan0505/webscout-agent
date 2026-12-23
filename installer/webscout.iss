@@ -34,12 +34,15 @@ LZMANumBlockThreads=6
 [InstallDelete]
 ; an update must not leave files from the old version behind
 Type: filesandordirs; Name: "{app}\python"
+; the browser profile and port file of versions before 0.2, whose window was a browser
+Type: filesandordirs; Name: "{localappdata}\WebScout\window"
+Type: files; Name: "{localappdata}\WebScout\port"
 
 [Files]
 Source: "..\build\windows\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\WebScout"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m webscout.desktop"; WorkingDir: "{app}"; IconFilename: "{app}\webscout.ico"
+Name: "{autoprograms}\WebScout"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m webscout.desktop"; WorkingDir: "{app}"; IconFilename: "{app}\webscout.ico"; AppUserModelID: "Yashvardhan0505.WebScout"
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "-m webscout.desktop"; WorkingDir: "{app}"; Description: "Open WebScout"; Flags: postinstall nowait skipifsilent

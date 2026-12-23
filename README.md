@@ -143,7 +143,7 @@ See [SECURITY.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/SE
 
 **[Download WebScout-Setup.exe](https://github.com/Yashvardhan0505/webscout-agent/releases/latest/download/WebScout-Setup.exe)** (74 MB, Windows 10 or 11, 64-bit). It includes everything it needs, so you don't have to install Python. Run it, then open **WebScout** from the Start menu.
 
-The file isn't signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**. It installs for your account only, needs Microsoft Edge or Google Chrome, and uninstalls from Windows Settings like any other app.
+The file isn't signed, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**. It installs for your account only, needs no browser, and uninstalls from Windows Settings like any other app. Its window is built with [Qt for Python](https://doc.qt.io/qtforpython-6/) (LGPLv3).
 
 ## Quick start
 

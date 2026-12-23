@@ -1,57 +1,183 @@
+"""The native window, driven without a screen. Skipped where the `desktop` extra is missing."""
+import os
 import sys
+import threading
+import time
+from types import SimpleNamespace as NS
 
 import pytest
 
-from webscout import desktop
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from webscout import aikey, desktop  # noqa: E402
+from webscout.findings import Finding  # noqa: E402
+
+LOCAL, REMOTE = "http://127.0.0.1:3000", "https://example.com"
 
 
-def test_find_browser_prefers_edge_and_accepts_chrome(tmp_path, monkeypatch):
-    for var in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
-        monkeypatch.setenv(var, str(tmp_path / "none"))
-    assert desktop._find_browser() is None
-    monkeypatch.setenv("ProgramFiles", str(tmp_path))
-    for name in ("chrome", "edge"):
-        exe = tmp_path / next(b for b in desktop._BROWSERS if name in b.lower())
-        exe.parent.mkdir(parents=True, exist_ok=True)
-        exe.touch()
-        assert desktop._find_browser() == str(exe)
+def wait(ready, seconds=10):
+    deadline = time.monotonic() + seconds
+    while not ready():
+        assert time.monotonic() < deadline, "timed out"
+        desktop.QApplication.processEvents()
+        time.sleep(0.005)
 
 
-def test_the_loading_page_does_not_count_as_ready():
-    import threading
-    import urllib.request
-    server = desktop.ThreadingHTTPServer(("127.0.0.1", 0), desktop._Loading)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        page = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/").read()
-        assert b"Starting" in page
-        assert not desktop._wait_until_ready(server.server_port, seconds=0.3)
-    finally:
-        server.shutdown()
-        server.server_close()
+@pytest.fixture
+def window(monkeypatch, tmp_path):
+    for var in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(var, str(tmp_path))
+    for name in aikey._NAMES:
+        monkeypatch.setenv(name, "")
+    app = desktop.make_app()
+    w = desktop._Window()
+    w.show()
+    yield w
+    w.close()
+    app.processEvents()
 
 
-def test_the_app_outlives_a_browser_that_restarts_itself(tmp_path):
-    import subprocess
-    import threading
-    lock = tmp_path / "window" / "lockfile"
-    lock.parent.mkdir()
-    lock.touch()
-    window = subprocess.Popen([sys.executable, "-c", ""])  # ends at once, as Edge's first process does
-    waiting = threading.Thread(target=desktop._wait_until_closed, args=(window, tmp_path, 0.5), daemon=True)
-    waiting.start()
-    window.wait()
-    waiting.join(1.5)
-    assert waiting.is_alive()  # the window is still open
-    lock.unlink()
-    waiting.join(5)
-    assert not waiting.is_alive()
+def enter(window, target):
+    window.url.setText(target)
+    window._continue()
+
+
+def engagement(target=LOCAL, status="done", findings=()):
+    found = [NS(finding=f, verdict="CONFIRMED") for f in findings]
+    return NS(target=target, findings=list(findings), assessments=found, coverage="", login=None,
+              brain=None, also_reported=lambda f: [],
+              objectives=[NS(title="Map the site", status=status, result="<img src=x>")])
+
+
+def test_a_remote_site_is_locked_until_verified(window, monkeypatch):
+    answers = [False, True]
+    monkeypatch.setattr(desktop, "verify_ownership", lambda *a, **kw: answers.pop(0))
+    enter(window, REMOTE)
+    assert "webscout-verify=" in window.steps.text() and "webscout verify" not in window.steps.text()
+    window._verify()
+    wait(window.verify.isEnabled)
+    assert not window.scan.isEnabled() and "not found" in window.note.text()
+    window._verify()
+    wait(window.verify.isEnabled)
+    assert window.scan.isEnabled()
+    window.url.setText(REMOTE + ".evil.test.com")  # proof for one site is not proof for another
+    assert not window.scan.isEnabled()
+    window._continue()
+    assert not window.scan.isEnabled()
+
+
+def test_verifying_one_site_does_not_unlock_the_one_typed_meanwhile(window, monkeypatch):
+    go = threading.Event()
+    monkeypatch.setattr(desktop, "verify_ownership", lambda *a, **kw: go.wait(5))
+    enter(window, REMOTE)
+    window._verify()
+    enter(window, "https://example.org")
+    go.set()
+    wait(window.verify.isEnabled)
+    assert not window.scan.isEnabled() and window._verified == {"example.com"}
+
+
+def test_a_scan_shows_its_findings_and_saves_a_report(window, monkeypatch, tmp_path):
+    bad = Finding(check="xss", severity="high", title="Bad <b>thing</b>", url=LOCAL, detail="detail", evidence="<script>alert(1)</script>")
+    seen = {}
+
+    def scan(target, **kw):
+        seen.update(kw, target=target, thread=threading.current_thread())
+        kw["on_update"](engagement())
+        return engagement(findings=[bad])
+    monkeypatch.setattr(desktop, "scan_site", scan)
+    enter(window, LOCAL)
+    window.checks["sqli"].setChecked(False)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    assert seen["target"] == LOCAL and "sqli" not in seen["checks"] and len(seen["checks"]) == 6
+    assert seen["thread"] is not threading.main_thread()  # the window stays usable
+    assert window.summary.text() == "1 high" and not window.warning.isVisible()
+    assert "<script>alert(1)</script>" in window.details.toPlainText()  # shown, not interpreted
+
+    monkeypatch.setattr(desktop, "html_report", lambda e, **kw: "report by " + kw["prepared_by"])
+    out = tmp_path / "r.html"
+    monkeypatch.setattr(desktop.QFileDialog, "getSaveFileName", lambda *a: (str(out), ""))
+    window.prepared_by.setText("Me")
+    window.save_html.click()
+    wait(window.save_html.isEnabled)
+    assert out.read_text(encoding="utf-8") == "report by Me"
+    window.url.setText("http://127.0.0.1:4000")  # never show another site's results
+    assert window.findings.count() == 0 and not window.save_html.isEnabled()
+
+
+def test_a_step_that_failed_never_looks_clean(window, monkeypatch):
+    monkeypatch.setattr(desktop, "scan_site", lambda t, **kw: engagement(status="failed"))
+    enter(window, LOCAL)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    assert "incomplete" in window.warning.text() and "No issues" not in window.summary.text()
+
+
+def test_stop_and_a_crash_keep_what_was_found(window, monkeypatch):
+    found = engagement(status="pending", findings=[Finding(check="xss", severity="low", title="Small", url=LOCAL, detail="d")])
+
+    def scan(target, *, on_update, **kw):
+        while True:
+            on_update(found)
+            time.sleep(0.01)
+    monkeypatch.setattr(desktop, "scan_site", scan)
+    enter(window, LOCAL)
+    window.scan.click()
+    assert window.scan.text() == "Stop"
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    assert window.findings.count() == 1 and "incomplete" in window.warning.text()
+
+    def crash(target, *, on_update, **kw):
+        on_update(found)
+        raise RuntimeError("no credit")
+    monkeypatch.setattr(desktop, "scan_site", crash)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    assert window.findings.count() == 1 and "no credit" in window.warning.text()
+    assert window.scan.isEnabled()
+
+
+def test_a_half_filled_login_does_not_scan_logged_out(window, monkeypatch):
+    calls = []
+    monkeypatch.setattr(desktop, "scan_site", lambda t, **kw: calls.append(kw) or engagement())
+    enter(window, LOCAL)
+    window.login.setChecked(True)
+    window.username.setText("me")
+    window.scan.click()
+    assert not calls and "login" in window.note.text()
+    window.login_url.setText(LOCAL + "/login")
+    window.password.setText(" pw ")
+    window.marker.setText("Logout")
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    assert calls[0]["login"].logged_in_text == "Logout" and calls[0]["password"] == " pw "
+
+
+def test_a_key_is_checked_then_turns_ai_on(window, monkeypatch):
+    enter(window, LOCAL)
+    assert not window.use_ai.isVisible() and window.add_key.isVisible()
+    answers = ["That key was not accepted.", None]
+    monkeypatch.setattr(aikey, "problem_with", lambda name, key: answers.pop(0))
+    dialog = desktop._KeyDialog(window)
+    dialog.show()
+    dialog.key.setText("sk-ant-test-0123")
+    dialog._check()
+    wait(dialog.save.isEnabled)
+    assert "not accepted" in dialog.message.text() and not aikey.has_saved()
+    dialog._check()
+    wait(lambda: not dialog.isVisible())
+    window._show_ai()
+    assert window.use_ai.isVisible() and not window.add_key.isVisible()
+    window._remove_key()
+    assert window.use_ai.isVisible() is not aikey.CAN_SAVE  # only a saved key can be removed
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows mutex")
 def test_only_one_copy_claims_the_app():
     import ctypes
-    import os
     name = f"WebScoutTest{os.getpid()}"  # test runs may overlap
     first = desktop._claim(name)
     assert first and desktop._claim(name) is None

@@ -27,12 +27,11 @@ jobs:
         with:
           python-version: "3.13"
       - run: python installer/build.py
-      - name: Install it and check that it loads
+      - name: Install it, open its window and close it
         run: |
           $setup = Start-Process build\windows\WebScout-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed: $($setup.ExitCode)" }
-          & "$env:LOCALAPPDATA\Programs\WebScout\python\python.exe" -c "import webscout.desktop, streamlit.web.cli"
-          if ($LASTEXITCODE) { throw "The installed app does not load" }
+          & installer\check_app.ps1 "$env:LOCALAPPDATA\Programs\WebScout\python\pythonw.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: installer
