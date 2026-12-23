@@ -211,6 +211,8 @@ Before any login it also looks for **exposed files and folders**: config backups
 
 Beyond the local practice sites, WebScout has been run against a live host on the public internet: a deliberately vulnerable app deployed on a free [Render](https://render.com) instance. Over the real network — DNS, TLS, and the ownership-verification flow — it proved ownership via `/.well-known/webscout-verify.txt`, then confirmed **9 findings** (reflected XSS in two parameters, an open redirect, PHP flagged against CISA's KEV catalog, and five missing security headers) with **zero false positives**, every confirmation settled in code. The host's CDN edge rewrote the `Server` header, but the KEV check still fired on `X-Powered-By` — a proxy can mask one fingerprint but not another. Full run: [lab/live-target/RESULTS.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/live-target/RESULTS.md).
 
+It has also been pointed at a real application it was never tuned on — **OWASP Juice Shop**, an Angular single-page app with a REST backend. With almost no plain links to crawl, WebScout read the app's own JavaScript to discover its API and found a real, documented **SQL injection** at `/rest/products/search`, alongside an open `/ftp` folder listing and an exposed `/metrics` page — zero false positives. It's a teaching app, not production software, so this proves WebScout generalizes to code it wasn't built for, not that it found a zero-day in the wild. Details: [lab/oss-scan/NOTES.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/oss-scan/NOTES.md).
+
 ## Fix proposals
 
 ```bash

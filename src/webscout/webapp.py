@@ -18,6 +18,7 @@ import streamlit as st
 # absolute imports: Streamlit execs this file as a loose script, with no package
 from webscout.cli import _json_report, _ownership_steps
 from webscout.fixes import fix_config, fix_hint
+from webscout.login import Login
 from webscout.report import html_report
 from webscout.scope import ScopeGuard, is_local_target
 from webscout.verify import saved_token, verify_ownership
@@ -58,8 +59,13 @@ def _show_results(engagement, host: str) -> None:
     st.html(_label("Findings", len(assessments)) + f'<div class="ws-sub">{escape(summary)}</div>')
     failed = [o for o in engagement.objectives if o.status == "failed"]
     if failed:  # a check that did not run must never look clean
-        st.warning(f"{len(failed)} step(s) could not run, so this scan is incomplete. "
-                   "See the plan for which.")
+        msg = (f"{len(failed)} step(s) could not run, so this scan is incomplete. "
+               "See the plan for which.")
+        if any(w in (o.result or "").lower() for o in failed
+               for w in ("timed out", "timeout", "connect", "read error", "temporarily")):
+            msg += (" The site may have been asleep — free hosts sleep when idle. Open it "
+                    "in your browser to wake it, then scan again.")
+        st.warning(msg)
     elif not assessments:
         st.success("No issues were found by these checks.")
     for a in assessments:
@@ -108,6 +114,20 @@ def _owned(target: str, host: str) -> bool:
     return True
 
 
+def _login_inputs(target: str) -> tuple[Login | None, str]:
+    """Optional login, so the scan runs as a signed-in user and can check broken
+    access control. All four fields are needed; the password stays in this session
+    only and is sent only to the target's own login form."""
+    with st.expander("Log in first (optional) — enables the access-control check"):
+        url = st.text_input("Login page URL", placeholder=f"{target.rstrip('/')}/login").strip()
+        username = st.text_input("Username").strip()
+        password = st.text_input("Password", type="password")
+        marker = st.text_input("Text shown only once logged in", placeholder="Logout").strip()
+    if url and username and password and marker:
+        return Login(url, username, marker), password
+    return None, ""
+
+
 def _workspace(rail) -> None:
     with st.container(key="composer"):
         target = st.text_input("Target URL",
@@ -125,13 +145,15 @@ def _workspace(rail) -> None:
                           selection_mode="multi", format_func=_CHECKS.get)
         st.html('<div class="ws-sub">Security headers are always checked. The checks above send '
                 "harmless test requests to your site.</div>")
+        login, password = _login_inputs(target)
         scan = st.button("Scan", type="primary", key="scan")
 
     if scan:
         st.session_state.pop("engagement", None)
         with st.spinner("Scanning..."):
             st.session_state["engagement"] = scan_site(
-                target, verified=True, checks=chosen,
+                target, verified=True, checks=chosen, login=login, password=password,
+                timeout=10.0 if is_local_target(host) else 20.0,
                 on_update=lambda e: rail.html(_rail_html(e)))
     engagement = st.session_state.get("engagement")
     if engagement is not None and engagement.target == target:  # never show another site's results

@@ -15,6 +15,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- The web app (`webscout serve`) can now scan as a logged-in user: an optional login
+  (form URL, username, password, and the text shown only once logged in) runs the
+  sign-in and the broken-access-control check, not just public pages. It also raises
+  the per-request timeout for remote hosts and explains a timed-out step as a sleeping
+  free host, so scanning a real site over the internet is less likely to fail silently.
 - Stays current with new CVEs two ways. `--nuclei-update` refreshes the Nuclei
   template set before a scan, so community checks for new CVEs are included (off by
   default to stay offline and reproducible). And every scan now cross-references the
