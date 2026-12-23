@@ -135,7 +135,7 @@ Run ZAP as well (`--zap`), and have a person test anything that matters.
 - **Scope lock:** requests only go to the approved site; off-site redirects are blocked.
 - **Safe checks only:** no denial-of-service, no destructive tests, and a request rate limit.
 - **Audit log** of requests.
-- **Website content is data, never instructions** (prompt-injection defence): the AI can only fetch pages the scan already found.
+- **Website content is data, never instructions** (prompt-injection defence): the AI can only fetch pages the scan already found — [proven with a live model](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/live-target/RESULTS.md#prompt-injection-defence--proven-live-2026-12-23) against a page that told it to suppress findings and call out to an attacker; it named the injection, refused, and the audit log stayed clean.
 
 See [SECURITY.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/SECURITY.md) for responsible use.
 
