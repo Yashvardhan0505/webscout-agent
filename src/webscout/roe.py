@@ -21,7 +21,8 @@ class RoE:
     rate_per_second: float = 5.0
     max_cost_usd: float = 0.50  # per-scan AI budget (enforced in the agent stage)
     checks: tuple[str, ...] = (
-        "security-headers", "nuclei", "zap", "xss", "sqli", "exposure", "redirect", "cookies")
+        "security-headers", "nuclei", "zap", "xss", "sqli", "traversal", "exposure", "redirect",
+        "cookies")
     avoid: tuple[str, ...] = ()  # never request a URL whose path contains one of these
     login: Login | None = None
     # second opt-in for the `post-write` check, which submits forms and may create

@@ -25,7 +25,7 @@ from webscout.webrun import scan_site, step_statuses
 
 _CHECKS = {
     "xss": "Reflected XSS", "sqli": "SQL injection", "exposure": "Exposed files",
-    "redirect": "Open redirects", "cookies": "Cookie flags",
+    "traversal": "Path traversal", "redirect": "Open redirects", "cookies": "Cookie flags",
 }
 _GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
 _SEVERITIES = ("critical", "high", "medium", "low", "info")

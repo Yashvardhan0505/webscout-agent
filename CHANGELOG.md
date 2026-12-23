@@ -6,6 +6,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A path traversal / file inclusion check: it reads a known-safe system file
+  (never /etc/passwd) through each input and confirms the hit in code. Finds and
+  confirms the bug on DVWA's file-inclusion page.
+
 ### Fixed
 
 - After a failed login, later steps now say "not logged in" instead of

@@ -29,6 +29,7 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
         engagement = Engagement(
             target, client, brain or StubBrain(),
             test_xss="xss" in checks, test_sqli="sqli" in checks,
+            test_traversal="traversal" in checks,
             test_exposure="exposure" in checks, test_redirect="redirect" in checks,
             test_cookies="cookies" in checks,
         )

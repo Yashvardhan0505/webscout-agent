@@ -227,6 +227,7 @@ def _engage(args) -> int:
             roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
             login=roe.login, password=password,
             test_xss="xss" in roe.checks, test_sqli="sqli" in roe.checks,
+            test_traversal="traversal" in roe.checks,
             test_exposure="exposure" in roe.checks,
             test_redirect="redirect" in roe.checks,
             test_cookies="cookies" in roe.checks,

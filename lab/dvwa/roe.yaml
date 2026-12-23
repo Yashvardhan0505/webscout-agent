@@ -4,7 +4,7 @@
 target: http://127.0.0.1:4280
 allowed_ports: [4280]
 rate_per_second: 5
-checks: [security-headers, xss, sqli, exposure, redirect, cookies]
+checks: [security-headers, xss, sqli, traversal, exposure, redirect, cookies]
 login:
   url: http://127.0.0.1:4280/login.php
   username: admin

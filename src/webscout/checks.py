@@ -239,6 +239,15 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): it forwarded to the test address again. "
                 f"Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "traversal":
+        from .traversal import _MARKER  # re-prove by the file's contents, not a snippet
+        try:
+            if not _MARKER.search(client.get(finding.url).text):
+                return None
+        except (httpx.HTTPError, ScopeError):
+            return None
+        return ("CONFIRMED (checked in code): the same system file came back. "
+                f"Fix: {GUIDANCE[finding.title]}.")
     if finding.check not in ("xss", "sqli", "exposure") or not finding.evidence:
         return None
     try:

@@ -28,6 +28,7 @@ from .postforms import post_form_check
 from .redirectcheck import open_redirect_check
 from .scope import page_url
 from .sqli import sqli_check
+from .traversal import path_traversal_check
 from .xss import reflected_xss_check
 
 
@@ -168,7 +169,7 @@ class Engagement:
         self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50,
         login: Login | None = None, password: str = "", test_xss: bool = False,
         test_sqli: bool = False, test_exposure: bool = False, test_redirect: bool = False,
-        test_cookies: bool = False, test_auth_post: bool = False,
+        test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
         test_post_write: bool = False, allow_state_changing: bool = False,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
@@ -184,6 +185,7 @@ class Engagement:
         self.login = login
         self._password = password
         self._test_xss, self._test_sqli = test_xss, test_sqli
+        self._test_traversal = test_traversal
         self._test_auth_post = test_auth_post
         self._test_post_write = test_post_write
         self._allow_state_changing = allow_state_changing
@@ -202,6 +204,9 @@ class Engagement:
               if test_xss else []),
             *([Objective("Look for SQL injection (active, safe GET probes)", self._sqli)]
               if test_sqli else []),
+            *([Objective("Look for path traversal / file inclusion (safe GET probes)",
+                         self._traversal)]
+              if test_traversal else []),
             *([Objective("Look for login SQL injection (active POST, opt-in)", self._auth_sqli)]
               if test_auth_post else []),
             *([Objective("Submit POST forms for stored XSS and SQL errors (writes data, opt-in)",
@@ -322,6 +327,13 @@ class Engagement:
         found = post_form_check(self._client, self._pages)
         self.findings += found
         return f"{len(found)} stored/reflected-XSS or form-SQLi finding(s)"
+
+    def _traversal(self) -> str:
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = path_traversal_check(self._client, self._pages + self._api)
+        self.findings += found
+        return f"{len(found)} path-traversal finding(s)"
 
     def _redirect(self) -> str:
         if not self._pages:

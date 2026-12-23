@@ -55,6 +55,8 @@ GUIDANCE = {
         "escape this input where it is output (use your framework's auto-escaping)",
     "SQL injection (error-based)":
         "use a parameterised query / prepared statement for this input",
+    "Path traversal / file inclusion":
+        "never build a file path from user input; map it to a fixed allow-list of names",
     "SQL injection (boolean-based)":
         "use a parameterised query / prepared statement for this input",
     "SQL injection (login authentication bypass)":
