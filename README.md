@@ -65,22 +65,31 @@ flowchart TD
 
 ## Does the AI help?
 
-The AI only judges findings code cannot settle (mostly ones from outside scanners such as ZAP). To test it, [`judge.py`](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/judge.py) runs a local model over 24 labelled findings — 12 real, 12 false, each a self-contained page, including high-severity XSS, SQL injection, path traversal and command injection — and scores it. Anyone can rerun it (`--selftest` checks the scoring with no model). Three local models — and, with `--live`, the hosted Claude Haiku 5.5 — one round each:
+The AI only judges findings code cannot settle (mostly ones from outside scanners such as ZAP). To test it, [`judge.py`](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/judge.py) runs a local model over 24 labelled findings — 12 real, 12 false, each a self-contained page, including high-severity XSS, SQL injection, path traversal and command injection — and scores it. Anyone can rerun it (`--selftest` checks the scoring with no model). Three local models, one round each:
 
-| (of 24) | qwen3:8b | llama3.1:8b | qwen2.5:14b | claude-haiku-5-5 |
-|---|---|---|---|---|
-| Right answers | 14 | 11 | 10 | **16** |
-| Real confirmed (of 12) | 9 | 11 | 9 | 8 |
-| Real wrongly dismissed | **0** | **0** | 1 | 1 |
-| False alarms caught (of 12) | 5 | 0 | 1 | **8** |
-| Cost, 24 cases | free | free | free | **$0.012** |
+| (of 24) | qwen3:8b | llama3.1:8b | qwen2.5:14b |
+|---|---|---|---|
+| Right answers | **14** | 11 | 10 |
+| Real confirmed (of 12) | 9 | 11 | 9 |
+| Real wrongly dismissed | **0** | **0** | 1 |
+| False alarms caught (of 12) | **5** | 0 | 1 |
+
+And, with `--live`, the three hosted Claude models on the same 24 cases:
+
+| (of 24) | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
+|---|---|---|---|
+| Right answers | **16** | 14 | 13 |
+| Real wrongly dismissed | 1 | 1 | 1 |
+| False alarms confirmed | **0** | **0** | **0** |
+| Inconclusive | 7 | 9 | 10 |
+| Cost, 24 cases | **$0.012** | $0.19 | $0.36 |
 
 What it shows, honestly:
 
-- **A bigger model did not help.** `qwen2.5:14b` scored below `qwen3:8b` and made the one dangerous mistake — dismissing a real finding.
+- **A bigger model did not help — local or hosted.** `qwen2.5:14b` scored below `qwen3:8b`; and among the Claude models the cheapest (Haiku) got the *most* right answers while the dearest (Opus) got the *fewest*, at 30× the cost. The bigger models just grew more cautious — more "inconclusive", not more right.
 - **`llama3.1:8b` rubber-stamps.** It confirmed 23 of 24 (about 2 seconds each, often without really checking), so it catches every real issue and every false one. A judge that never says "false alarm" is no safer than no judge.
 - **None of the local three spots a safe reflection.** All three called an HTML-escaped reflection and a reflection inside a JSON response "real" XSS.
-- **The hosted model sorts best, for a tenth of a cent.** `claude-haiku-5-5` (via `--live`, $0.012 for all 24) got the most right answers and never confirmed a false alarm — the most trustworthy of any model here. Its one miss was a real reflected XSS, which WebScout confirms in code anyway, so it never reaches the model in a real scan.
+- **The hosted models never cry wolf, and their one miss is code-covered.** All three Claude models confirmed zero false alarms as real; each dismissed the same real reflected XSS, which WebScout confirms in code anyway, so it never reaches the model in a real scan. Haiku is the sweet spot: most right answers, for a tenth of a cent.
 
 So the AI is a weak sorter, not a safety net — which is why WebScout leans on it least: headers, redirects, XSS, SQL injection and path traversal are confirmed in code, and anything the model doubts is kept and marked to check by hand. [Method, per-model answers and earlier rounds](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/NOTES.md).
 
