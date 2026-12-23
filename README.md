@@ -217,12 +217,13 @@ It has also been pointed at a real application it was never tuned on — **OWASP
 
 ```bash
 webscout engage http://127.0.0.1:3000 --db scan.db
-webscout fix --db scan.db --repo ../my-site --server apache   # or nginx, static
+webscout fix --db scan.db --repo ../my-site           # auto-detects the platform
+webscout fix --db scan.db --repo ../my-site --server netlify   # or override it
 ```
 
 Writes the missing security headers as a file in the site's repo and prints the commands to open a pull request. It never pushes, merges or touches a live server, and never overwrites a file. XSS and SQL injection depend on the app's code, so it says what to change instead of guessing. Issues judged a false alarm get no fix, but are listed for you to check by hand, because the AI sometimes dismisses a real one.
 
-Only the Apache file works as soon as it is deployed (with `mod_headers` on and `AllowOverride` permitting it). The nginx file has to be included, and the static tags copied into each page. Check the Content-Security-Policy against your pages first, then scan again after deploying.
+It writes the fix in the format your stack uses, detected from the repo's own marker files: `.htaccess` for **Apache**, a conf snippet for **nginx**, a `_headers` file for **Netlify** and **Cloudflare Pages**, a `headers` block in `vercel.json` for **Vercel**, or `<meta>` tags for a plain **static** host. Pass `--server` to override. The Apache, Netlify, Cloudflare and Vercel files apply on the next deploy; the nginx file has to be `include`d and the static tags copied into each page. Check the Content-Security-Policy against your pages first, then scan again after deploying.
 
 ## AI verdicts
 

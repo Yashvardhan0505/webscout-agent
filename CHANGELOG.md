@@ -15,6 +15,13 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Stack-aware fixes: `webscout fix` now writes security-header fixes in the format
+  the site's host uses - a `_headers` file for Netlify and Cloudflare Pages, a
+  `headers` block in `vercel.json` for Vercel, alongside the existing Apache, nginx
+  and static-`<meta>` outputs. It detects the platform from the repo's marker files
+  (`netlify.toml`, `vercel.json`, `wrangler.toml`, ...), so `--server` is now optional
+  and overrides the guess. Netlify, Cloudflare and Vercel set real HTTP headers, so
+  every missing-header finding is fixable there, not just the two a static host allows.
 - Change detection: `webscout diff --db <file>` compares a target's two most recent
   saved scans and lists what newly appeared and what was fixed. With `--fail-on
   <severity>` it exits non-zero only when a *new* finding is at or above that level,

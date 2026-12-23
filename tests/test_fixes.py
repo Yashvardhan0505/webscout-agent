@@ -1,6 +1,8 @@
+import json
+
 from webscout.cli import main
 from webscout.findings import Finding
-from webscout.fixes import propose_fixes
+from webscout.fixes import detect_stack, propose_fixes
 from webscout.store import FindingStore
 
 URL = "http://127.0.0.1:3000/"
@@ -39,6 +41,44 @@ def test_static_can_only_do_csp_and_referrer():
     assert '<meta name="referrer" content="no-referrer">' in html
     assert "X-Frame-Options" not in html
     assert any("nosniff" in n for n in notes) and any("clickjacking" in n for n in notes)
+
+
+def test_netlify_and_cloudflare_use_a_headers_file():
+    for server in ("netlify", "cloudflare"):
+        files, notes = propose_fixes(ALL, server)
+        text = files["_headers"]
+        assert "/*" in text
+        assert "  Content-Security-Policy: default-src 'self'" in text
+        assert "  X-Frame-Options: DENY" in text
+        assert notes == []  # real headers, so every finding is fixable (unlike static)
+
+
+def test_vercel_writes_valid_json_headers():
+    files, _ = propose_fixes(ALL, "vercel")
+    rule = json.loads(files["vercel.json"])["headers"][0]
+    assert rule["source"] == "/(.*)"
+    values = {h["key"]: h["value"] for h in rule["headers"]}
+    assert values["Content-Security-Policy"] == "default-src 'self'"
+    assert values["X-Frame-Options"] == "DENY"
+
+
+def test_detect_stack_from_marker_files(tmp_path):
+    assert detect_stack(str(tmp_path)) is None
+    (tmp_path / "netlify.toml").write_text("")
+    assert detect_stack(str(tmp_path)) == "netlify"
+    (tmp_path / "vercel.json").write_text("{}")
+    assert detect_stack(str(tmp_path)) == "vercel"  # vercel.json is checked first
+
+
+def test_fix_auto_detects_platform(tmp_path, capsys):
+    repo = tmp_path / "site"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "netlify.toml").write_text("", encoding="utf-8")
+    db = _db(tmp_path, ALL)
+    assert main(["fix", "--db", db, "--repo", str(repo)]) == 0  # no --server
+    out = capsys.readouterr().out
+    assert "detected platform: netlify" in out
+    assert (repo / "_headers").read_text(encoding="utf-8").startswith("# Added by WebScout")
 
 
 def test_code_bugs_are_never_guessed():

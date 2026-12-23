@@ -8,6 +8,9 @@ git/PR commands, leaving the push to you.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from .agent import rank
 from .findings import DOUBT
 
@@ -102,13 +105,42 @@ def fix_config(title: str) -> str | None:
     return (f'nginx:   add_header {header} "{value}" always;\n'
             f'Apache:  Header always set {header} "{value}"')
 
-FILENAME = {"apache": ".htaccess", "nginx": "webscout-headers.conf", "static": "webscout-headers.html"}
+FILENAME = {
+    "apache": ".htaccess",
+    "nginx": "webscout-headers.conf",
+    "static": "webscout-headers.html",
+    "netlify": "_headers",
+    "cloudflare": "_headers",
+    "vercel": "vercel.json",
+}
 
 APPLY = {
     "apache": "Takes effect when deployed, if mod_headers is on and AllowOverride permits it.",
     "nginx": "Does nothing by itself: `include` this file in the site's server block.",
     "static": "Does nothing by itself: copy the tags into the <head> of every page.",
+    "netlify": "Put this `_headers` file in your publish directory; Netlify applies it on deploy.",
+    "cloudflare": "Put this `_headers` file in your build output; Cloudflare Pages applies it on deploy.",
+    "vercel": "Vercel applies the `headers` from vercel.json on the next deploy.",
 }
+
+# platform marker files, most specific first, for detecting the stack from a repo
+_MARKERS = [
+    ("vercel.json", "vercel"),
+    ("netlify.toml", "netlify"),
+    ("wrangler.toml", "cloudflare"),
+    ("nginx.conf", "nginx"),
+    (".htaccess", "apache"),
+]
+
+
+def detect_stack(repo: str) -> str | None:
+    """Guess the hosting platform from marker files in the repo, so `fix` can pick
+    the right format without being told. Returns a server name or None."""
+    root = Path(repo)
+    for name, server in _MARKERS:
+        if (root / name).exists():
+            return server
+    return None
 
 
 def _render(server: str, headers: list[tuple[str, str]]) -> str:
@@ -120,6 +152,12 @@ def _render(server: str, headers: list[tuple[str, str]]) -> str:
     if server == "nginx":
         body = "\n".join(f'add_header {h} "{v}" always;' for h, v in headers)
         return f"# Added by WebScout. Review and tune before deploying.\n{body}"
+    if server in ("netlify", "cloudflare"):  # both read the same _headers format
+        body = "\n".join(f"  {h}: {v}" for h, v in headers)
+        return f"# Added by WebScout. Review and tune before deploying.\n/*\n{body}"
+    if server == "vercel":
+        rules = [{"key": h, "value": v} for h, v in headers]
+        return json.dumps({"headers": [{"source": "/(.*)", "headers": rules}]}, indent=2)
     tags = []
     for h, v in headers:
         if h == "Referrer-Policy":

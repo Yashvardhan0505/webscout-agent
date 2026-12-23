@@ -20,7 +20,7 @@ from .client import SafeClient
 from .engagement import Engagement
 from .errors import ScopeError
 from .findings import SEVERITIES, Finding, diff_findings
-from .fixes import APPLY, FILENAME, fix_config, fix_hint, propose_fixes
+from .fixes import APPLY, FILENAME, detect_stack, fix_config, fix_hint, propose_fixes
 from .login import PASSWORD2_VARIABLE, PASSWORD_VARIABLE
 from .nuclei import run_nuclei
 from .ollama import OllamaBrain
@@ -384,8 +384,15 @@ def _fix(args) -> int:
         print(f"no scan in {args.db}; run scan or engage with --db first", file=sys.stderr)
         return 2
     target, findings = latest
+    server = args.server or detect_stack(args.repo)
+    if server is None:
+        print(f"could not detect the hosting platform from {args.repo}; "
+              f"pass --server ({', '.join(FILENAME)})", file=sys.stderr)
+        return 2
     print(f"Fixes for {target} (newest scan in {args.db})")
-    files, notes = propose_fixes(findings, args.server)
+    if args.server is None:
+        print(f"detected platform: {server}")
+    files, notes = propose_fixes(findings, server)
     for name, content in files.items():
         dest = Path(args.repo) / name
         if dest.exists():
@@ -397,8 +404,8 @@ def _fix(args) -> int:
     for note in notes:
         print(f"not auto-fixed - {note}")
     if files:
-        name = FILENAME[args.server]
-        print(f"\n{APPLY[args.server]}")
+        name = FILENAME[server]
+        print(f"\n{APPLY[server]}")
         print("Check the Content-Security-Policy against your pages: it can block inline scripts "
               "and other sites' files.")
         print("\nReview it, then:")
@@ -550,8 +557,9 @@ def main(argv=None) -> int:
     fix = sub.add_parser("fix", help="write proposed header fixes into a repo you review")
     fix.add_argument("--db", required=True, help="results saved with --db by scan or engage")
     fix.add_argument("--repo", required=True, help="path to the site's git repository")
-    fix.add_argument("--server", choices=list(FILENAME), required=True,
-                     help="how the site is served, which decides the fix format")
+    fix.add_argument("--server", choices=list(FILENAME),
+                     help="how the site is served (apache, nginx, static, netlify, "
+                     "cloudflare, vercel); auto-detected from the repo if omitted")
     serve_p = sub.add_parser("serve", help="open the web app in your browser")
     serve_p.add_argument("--port", type=int, help="port for the web app")
     sub.add_parser("token", help="print a fresh ownership token")
