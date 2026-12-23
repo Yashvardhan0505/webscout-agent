@@ -9,7 +9,7 @@ checks: [security-headers, nuclei, zap, xss, sqli, traversal, exposure, redirect
                                         # xss, sqli and exposure send extra GETs, engage only
                                         # add "auth-post" to test a login for SQL injection
                                         # (a POST, but a failed login changes nothing); engage only
-                                        # add "post-write" to submit POST forms for stored XSS
+                                        # add "post-write" to submit POST forms for stored XSS, SQL errors
                                         # and SQL errors - needs allow_state_changing below
 
 # Danger: "post-write" SUBMITS forms, so it may create data. It runs only with this set,

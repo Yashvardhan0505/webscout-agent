@@ -108,3 +108,46 @@ def test_engage_surfaces_stored_xss_only_when_allowed():
     result = eng._post_write()
     assert "finding(s)" in result
     assert [f.title for f in eng.findings] == ["Stored cross-site scripting (XSS)"]
+
+
+def _shell(*, vulnerable):
+    """A ping-style POST form; when vulnerable, a shell evaluates an injected
+    `echo tag=$((a*b))`, so the product appears in the output."""
+    import re
+
+    def handler(request):
+        if request.method == "POST":
+            ip = _submitted(request).get("ip", "")
+            out = ""
+            m = re.search(r"echo (WSc\d+x\d+)=\$\(\((\d+)\*(\d+)\)\)", ip)
+            if vulnerable and m and any(s in ip for s in (";", "|")):
+                out = f"{m.group(1)}={int(m.group(2)) * int(m.group(3))}"
+            return httpx.Response(200, html=f"<pre>PING {ip}\n{out}</pre>")
+        return httpx.Response(
+            200, html='<form method="post" action="/exec">'
+                      '<input name="ip"><button name="Submit">go</button></form>')
+
+    return handler
+
+
+def test_command_injection_is_found_by_the_computed_output():
+    client = _client(_shell(vulnerable=True))
+    findings = post_form_check(client, [_page(client, "exec")])
+    cmd = [f for f in findings if f.check == "command"]
+    assert len(cmd) == 1 and cmd[0].severity == "critical"
+    assert "OS command injection" in cmd[0].title
+
+
+def test_a_safe_shell_form_is_not_flagged():
+    client = _client(_shell(vulnerable=False))
+    findings = post_form_check(client, [_page(client, "exec")])
+    assert not any(f.check == "command" for f in findings)
+
+
+def test_confirm_command_injection_reproves_in_code():
+    from webscout.checks import proof_verdict
+    from webscout.findings import Finding
+    client = _client(_shell(vulnerable=True))
+    f = Finding("command", "critical", "OS command injection", URL + "exec", "", "WSc1x1=1")
+    verdict = proof_verdict(client, f)
+    assert verdict and "CONFIRMED" in verdict

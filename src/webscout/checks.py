@@ -239,6 +239,15 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): it forwarded to the test address again. "
                 f"Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "command":
+        from .postforms import (
+            confirm_command_injection,  # a POST re-prove, not a re-fetch
+        )
+        proof = confirm_command_injection(client, finding.url)
+        if not proof:
+            return None
+        return ("CONFIRMED (checked in code): " + proof + ". "
+                f"Fix: {GUIDANCE[finding.title]}.")
     if finding.check == "traversal":
         from .traversal import _MARKER  # re-prove by the file's contents, not a snippet
         try:

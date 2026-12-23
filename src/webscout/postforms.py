@@ -1,5 +1,6 @@
 """Opt-in, state-changing active check: submit each POST form (that is not a
-login) and look for stored or reflected XSS and create-time SQL errors.
+login) and look for stored or reflected XSS, create-time SQL errors, and OS
+command injection.
 
 Unlike every other check, this SUBMITS forms, so it may create data on the
 target. It runs only when the Rules of Engagement both list the `post-write`
@@ -40,6 +41,57 @@ def _post_forms(page_url: str, html: str):
         yield action, fields, text
 
 
+def _inject(a: int, b: int, prefix: str, sep: str) -> tuple[str, str]:
+    """A payload and the output that proves it ran. `echo WSc..=$((a*b))` makes
+    the shell compute a*b, so the product can only appear if our input reached a
+    shell; a page that merely reflects the input shows the literal `$((a*b))`."""
+    tag = f"WSc{a}x{b}"
+    return f"{prefix}{sep} echo {tag}=$(({a}*{b}))", f"{tag}={a * b}"
+
+
+def _command_injection(client, action, fields, field, *, budget):
+    """Submit an arithmetic echo through `field` and report OS command injection
+    if the shell computed it. Returns (requests used, finding or None).
+
+    shortcut: the arithmetic trick is POSIX-shell only, so a Windows target
+    (cmd.exe) is missed; add a `set /a` payload when that matters.
+    """
+    used = 0
+    prefix = fields.get(field) or "127.0.0.1"  # a harmless default for a ping-style field
+    for sep in (";", "|"):
+        if used >= budget:
+            break
+        a, b = secrets.randbelow(900) + 100, secrets.randbelow(900) + 100
+        payload, signal = _inject(a, b, prefix, sep)
+        try:
+            r = client.request("POST", action, data={**fields, field: payload})
+            used += 1
+        except Exception:  # off-scope/risky/refused/unreachable
+            continue
+        if signal in r.text:  # the shell evaluated our arithmetic: it ran our command
+            return used, Finding(
+                "command", "critical", "OS command injection", action,
+                f"The POST form field {field} is passed to a shell: an injected command "
+                "ran and returned its computed output.",
+                evidence=_snippet(r.text, signal))
+    return used, None
+
+
+def confirm_command_injection(client, action: str) -> str | None:
+    """Re-prove a command injection: fetch the page, find its POST form, and
+    submit a fresh arithmetic echo. Returns a proof line or None."""
+    try:
+        html = client.get(action).text
+    except Exception:
+        return None
+    for act, fields, text in _post_forms(action, html):
+        for field in text:
+            _used, finding = _command_injection(client, act, fields, field, budget=2)
+            if finding:
+                return "an injected command ran again and returned its computed output"
+    return None
+
+
 def post_form_check(client, pages, *, max_requests: int = 30) -> list[Finding]:
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
@@ -75,6 +127,12 @@ def post_form_check(client, pages, *, max_requests: int = 30) -> list[Finding]:
                             f"The POST form field {field} is placed in a database query "
                             "unescaped: a single quote triggers a database error.",
                             evidence=_snippet(rq.text, error.group(0))))
+
+                used, cmd = _command_injection(client, action, fields, field,
+                                               budget=max_requests - sent)
+                sent += used
+                if cmd:
+                    findings.append(cmd)
 
     # re-fetch the mapped pages once; a marker that persists is stored XSS
     stored: dict[str, tuple[str, str]] = {}

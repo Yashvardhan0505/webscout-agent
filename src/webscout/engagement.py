@@ -209,8 +209,8 @@ class Engagement:
               if test_traversal else []),
             *([Objective("Look for login SQL injection (active POST, opt-in)", self._auth_sqli)]
               if test_auth_post else []),
-            *([Objective("Submit POST forms for stored XSS and SQL errors (writes data, opt-in)",
-                         self._post_write)]
+            *([Objective("Submit POST forms for stored XSS, SQL errors and command injection "
+                         "(writes data, opt-in)", self._post_write)]
               if test_post_write else []),
             *([Objective("Look for open redirects (safe GET probes)", self._redirect)]
               if test_redirect else []),

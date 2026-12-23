@@ -57,6 +57,9 @@ GUIDANCE = {
         "use a parameterised query / prepared statement for this input",
     "Path traversal / file inclusion":
         "never build a file path from user input; map it to a fixed allow-list of names",
+    "OS command injection":
+        "never pass user input to a shell; call the program directly with an argument list "
+        "and validate the input against an allow-list",
     "SQL injection (boolean-based)":
         "use a parameterised query / prepared statement for this input",
     "SQL injection (login authentication bypass)":

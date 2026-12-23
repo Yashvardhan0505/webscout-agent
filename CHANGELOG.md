@@ -11,6 +11,9 @@ All notable changes to WebScout Agent are recorded here. The format follows
 - A path traversal / file inclusion check: it reads a known-safe system file
   (never /etc/passwd) through each input and confirms the hit in code. Finds and
   confirms the bug on DVWA's file-inclusion page.
+- OS command injection detection in the opt-in `post-write` check: it submits an
+  arithmetic `echo` the shell must compute, so a reflected payload cannot fake a
+  hit. Found and confirmed on DVWA's command-execution page.
 
 ### Fixed
 
