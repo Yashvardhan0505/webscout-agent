@@ -97,6 +97,9 @@ GUIDANCE = {
     "Remote file inclusion (code execution)":
         "never pass user input to include/require or a file API; map it to a fixed allow-list "
         "of names and turn off remote URL inclusion (allow_url_include=Off)",
+    "Reflected XSS (inside JavaScript)":
+        "keep user input out of inline script: put it in a data attribute, or write it with a JSON "
+        "encoder that also escapes < and quotes",
     "Reflected XSS (HTML attribute)":
         "escape the value for the HTML-attribute context (quotes included), or keep user "
         "input out of attributes; a template engine's auto-escaping does this",

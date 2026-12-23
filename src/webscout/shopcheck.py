@@ -38,6 +38,7 @@ _PLAIN = {
         "Fix the login so that what people type can never become a database command.", _DEV),
     "Reflected cross-site scripting (XSS)": _SCRIPT,
     "Reflected XSS (HTML attribute)": _SCRIPT,
+    "Reflected XSS (inside JavaScript)": _SCRIPT,
     "Stored cross-site scripting (XSS)": _SCRIPT,
     "Server-side template injection": _RUN,
     "OS command injection": _RUN,

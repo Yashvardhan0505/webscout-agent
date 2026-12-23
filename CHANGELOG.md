@@ -6,6 +6,14 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- SQL injection is now tested on pages where part of the content changes on every load.
+- Reflected XSS inside JavaScript: script tags, event handlers and `javascript:` links.
+- Ids in the path, such as `/item/5`, are tested like query values, also in the two-account IDOR check.
+- Forms with dropdowns, dates, numbers, length limits and common patterns are filled in with valid
+  values, and dropdowns are tested as inputs too.
+
 ## [0.5.0]
 
 ### Added

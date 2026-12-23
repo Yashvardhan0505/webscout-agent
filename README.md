@@ -119,12 +119,12 @@ A live model also **drives** the probing a little: before the active checks run,
 
 A clean result does not mean a site is safe. These are known gaps, checked against small test pages:
 
-- **SQL injection that shows no database error** is still missed on a page that changes on every load: a CSRF token or a clock makes the before/after comparison unreliable, so it is skipped rather than guessed. (Numeric-context inputs and pages that echo the probe encoded are now covered.)
+- **SQL injection that shows no database error** is missed when nothing on the page stays the same between two loads. Those inputs are counted as not tested. A page where only parts change, such as a token or a clock, is now covered.
 - **Login SQL injection** (opt-in) is still missed on a form that returns the same status *and* the same redirect for both a failed and a successful login, differing only in the page body.
-- **XSS** in a `<script>` or event-handler (JavaScript) context is missed — the attribute check now covers both single- and double-quoted attributes (it reports only when the attribute's own delimiter quote survives unescaped), but not a value reflected into JavaScript.
-- **Stored XSS** (opt-in) is still missed when a required field is a `<select>` (dropdown) or has a server-side format the filled-in placeholder doesn't match; plain required text/email/url/number fields are now filled in so they no longer block it.
+- **XSS** that happens only in the browser (DOM XSS) is missed, because WebScout does not run the page. Input the server puts inside a script or an event handler is now checked.
+- **Stored XSS** (opt-in) can still be missed when a required field has an unusual format. Dropdowns, dates, numbers, lengths and common patterns are now filled in.
 - **JavaScript apps** are only partly covered: WebScout reads the app's own scripts for the query addresses it calls (any path, not just `/rest` and `/api`), but with no real browser a URL assembled from pieces as the page runs is still not found.
-- **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the *query* (not an id in the path or a header, and missed on pages with a per-request token).
+- **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the query or the path (not in a header, and missed on pages with a per-request token). An object behind a path id that is open to everyone is treated as a public page, not reported.
 - **Not tested at all:** business logic and file uploads.
 
 Run ZAP as well (`--zap`), and have a person test anything that matters.
