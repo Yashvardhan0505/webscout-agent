@@ -10,7 +10,7 @@ WebScout checks **websites you own** for security problems from your terminal. I
 
 ## Demo
 
-A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 37 seconds and confirmed all 9 issues it found. Some lines are left out, and long ones are shortened with `...`.
+A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 42 seconds and confirmed all 10 issues it found. Some lines are left out, and long ones are shortened with `...`.
 
 ```text
 webscout> /run
@@ -18,13 +18,14 @@ webscout> /run
 [x] 28 page(s) found, 2 risky link(s) skipped, stopped at the 30-request limit ...
 [x] 139 finding(s) on 28 page(s)
 [x] 1 reflected-XSS finding(s)
-[x] 1 SQL-injection finding(s)
+[x] 2 SQL-injection finding(s)
 [x] 1 path-traversal finding(s)
 [x] 1 open-redirect finding(s)
-[>] Confirm [high] Path traversal / file inclusion at .../vulnerabilities/fi/?page=%2Fproc%2Fversion
-[x] CONFIRMED (checked in code): the same system file came back. Fix: map it to a fixed allow-list ...
+[>] Confirm [critical] Remote file inclusion (code execution) at .../vulnerabilities/fi/?page=data://text/plain;base64,...
+[x] CONFIRMED (checked in code): the injected code ran again and returned its computed output. Fix: map it to a fixed allow-list, turn off remote URL inclusion ...
 [>] Confirm [high] Reflected cross-site scripting (XSS) at .../vulnerabilities/xss_r/?name=wsffd306e2%3Cx%3E
 [x] CONFIRMED (checked in code): the same proof came back. Fix: escape this input where it is output ...
+[>] Confirm [high] SQL injection (boolean-based) at .../vulnerabilities/sqli_blind/?id=1%27+AND+%271%27%3D%271&Submit=Submit
 [>] Confirm [high] SQL injection (error-based) at .../vulnerabilities/sqli/?id=1%27&Submit=Submit
 [x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query ...
 [>] Confirm [medium] Missing Content-Security-Policy at http://127.0.0.1:4280/ (and 26 more page(s))
