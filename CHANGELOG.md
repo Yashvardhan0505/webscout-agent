@@ -15,6 +15,14 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Stays current with new CVEs two ways. `--nuclei-update` refreshes the Nuclei
+  template set before a scan, so community checks for new CVEs are included (off by
+  default to stay offline and reproducible). And every scan now cross-references the
+  software a site reveals in its `Server` / `X-Powered-By` headers against CISA's
+  Known Exploited Vulnerabilities catalog, flagging components with known-exploited
+  CVEs (an advisory to verify the version, not a vulnerability claim, since the
+  catalog has no version ranges). Refresh the bundled catalog with `webscout
+  kev-update`.
 - A horizontal IDOR check (`idor`, opt-in, needs two test accounts): for each of
   account A's URLs that carries an id-like value, it requests the same URL as
   account B and reports any object B can read that belongs to A. Configure a

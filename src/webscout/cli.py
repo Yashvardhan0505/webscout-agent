@@ -222,7 +222,8 @@ def _engage(args) -> int:
     scanners = {}
     if args.nuclei:
         scanners["Nuclei"] = lambda: external(
-            "nuclei", run_nuclei, rate_per_second=roe.rate_per_second
+            "nuclei", run_nuclei, rate_per_second=roe.rate_per_second,
+            update_templates=args.nuclei_update,
         )
     if args.zap:
         scanners["ZAP"] = lambda: external("zap", run_zap_baseline)
@@ -286,7 +287,8 @@ def _scan(args) -> int:
     scan_url = page_url(target)
     if args.nuclei:
         found, sources["nuclei"] = _run_scanner(
-            run_nuclei, scan_url, "nuclei", audit=audit, rate_per_second=rate
+            run_nuclei, scan_url, "nuclei", audit=audit, rate_per_second=rate,
+            update_templates=args.nuclei_update,
         )
         findings += found
     if args.zap:
@@ -403,6 +405,17 @@ def _token() -> int:
     return 0
 
 
+def _kev_update() -> int:
+    from .kev import DEFAULT_KEV_URL, update_kev_catalog
+    try:
+        version, count = update_kev_catalog()
+    except Exception as exc:  # network or feed problems
+        print(f"could not refresh the KEV catalog from {DEFAULT_KEV_URL}: {exc}", file=sys.stderr)
+        return 1
+    print(f"KEV catalog updated to {version}: {count} products")
+    return 0
+
+
 def _verify(args) -> int:
     """Check a token is live for a target before a scan, with clear next steps."""
     if not args.target:
@@ -446,6 +459,8 @@ def main(argv=None) -> int:
     target.add_argument("--rate", type=float, default=5.0, help="max requests per second")
     target.add_argument("--audit", default="scans/audit.jsonl", help="request audit log path")
     target.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
+    target.add_argument("--nuclei-update", action="store_true",
+                        help="refresh Nuclei templates first, to include new CVE checks")
     target.add_argument(
         "--zap", action="store_true", help="also run the ZAP baseline (passive) scan"
     )
@@ -484,6 +499,7 @@ def main(argv=None) -> int:
     serve_p = sub.add_parser("serve", help="open the web app in your browser")
     serve_p.add_argument("--port", type=int, help="port for the web app")
     sub.add_parser("token", help="print a fresh ownership token")
+    sub.add_parser("kev-update", help="refresh the bundled CISA known-exploited-vulns catalog")
     verify_p = sub.add_parser("verify", help="check an ownership token is live before scanning")
     verify_p.add_argument("target", nargs="?", help="e.g. https://example.com")
     verify_p.add_argument("--token", help="ownership token from `webscout token`")
@@ -493,6 +509,8 @@ def main(argv=None) -> int:
         return _serve(args)
     if args.command == "token":
         return _token()
+    if args.command == "kev-update":
+        return _kev_update()
     if args.command == "verify":
         return _verify(args)
     if args.command == "engage":

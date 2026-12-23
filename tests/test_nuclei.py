@@ -46,3 +46,14 @@ def test_run_nuclei_applies_rate_limit_and_keeps_safe_flags(monkeypatch):
     cmd = captured["cmd"]
     assert "-rl" in cmd and cmd[cmd.index("-rl") + 1] == "5"
     assert "-exclude-tags" in cmd  # unsafe-tag exclusion still enforced
+    assert "-disable-update-check" in cmd  # default: do not touch templates
+
+
+def test_update_templates_refreshes_the_template_set():
+    from webscout.nuclei import _nuclei_command
+
+    default = _nuclei_command("http://x", "nuclei", ("high",), None, False)
+    fresh = _nuclei_command("http://x", "nuclei", ("high",), None, True)
+    assert "-disable-update-check" in default and "-update-templates" not in default
+    assert "-update-templates" in fresh and "-disable-update-check" not in fresh
+    assert "-exclude-tags" in fresh  # safety flags still present when updating

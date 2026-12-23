@@ -72,6 +72,9 @@ GUIDANCE = {
     "Broken access control (IDOR)":
         "check every object against the logged-in user before returning it; derive the "
         "owner from the session, never from an id the client supplies",
+    "Software with known-exploited vulnerabilities":
+        "update the component to a current, patched release, and stop the Server / "
+        "X-Powered-By header from revealing its version",
     "SQL injection (boolean-based)":
         "use a parameterised query / prepared statement for this input",
     "SQL injection (login authentication bypass)":

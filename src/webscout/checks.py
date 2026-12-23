@@ -14,6 +14,7 @@ from .client import SafeClient
 from .errors import ScopeError
 from .findings import Finding
 from .fixes import GUIDANCE
+from .kev import known_exploited_from_header
 from .redirectcheck import goes_to_canary
 
 # (header name, severity, title, detail, https_only)
@@ -173,6 +174,19 @@ def evaluate_headers(response: httpx.Response, url: str) -> list[Finding]:
                 evidence=f"Server: {server}",
             )
         )
+
+    powered_by = headers.get("x-powered-by", "")
+    hit = known_exploited_from_header(server, powered_by)
+    if hit:
+        product, info = hit
+        findings.append(Finding(
+            "kev", "medium", "Software with known-exploited vulnerabilities", url,
+            f"The response reveals {product.title()} ({info['vendor']}), which has "
+            f"{info['count']} vulnerability(ies) in CISA's Known Exploited Vulnerabilities "
+            f"catalog (most recent added {info['latest']}). Confirm this component is patched "
+            "to a version not affected by those CVEs.",
+            evidence=f"Server: {server}" + (f" / X-Powered-By: {powered_by}" if powered_by else ""),
+        ))
     return findings
 
 
@@ -258,6 +272,18 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): the page served its logged-in content to a "
                 f"request with no session. Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "kev":  # re-read the headers and re-match the catalog
+        try:
+            resp = client.get(finding.url)
+        except (httpx.HTTPError, ScopeError):
+            return None
+        hit = known_exploited_from_header(resp.headers.get("server", ""),
+                                          resp.headers.get("x-powered-by", ""))
+        if not hit:
+            return None
+        return (f"CONFIRMED (checked in code): the response still reveals {hit[0].title()}, "
+                f"which is in CISA's Known Exploited Vulnerabilities catalog. "
+                f"Fix: {GUIDANCE[finding.title]}.")
     if finding.check == "idor":  # the cross-account read was proven at scan time
         try:
             body = client.get(finding.url).text  # re-prove the object is still there
