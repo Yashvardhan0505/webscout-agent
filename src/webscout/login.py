@@ -13,6 +13,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 PASSWORD_VARIABLE = "WEBSCOUT_PASSWORD"
+PASSWORD2_VARIABLE = "WEBSCOUT_PASSWORD2"  # the second account, for the IDOR check
 
 
 @dataclass(frozen=True)

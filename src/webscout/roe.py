@@ -25,12 +25,13 @@ class RoE:
         "cookies", "access-control")
     avoid: tuple[str, ...] = ()  # never request a URL whose path contains one of these
     login: Login | None = None
+    login2: Login | None = None  # a second account, only for the opt-in `idor` check
     # second opt-in for the `post-write` check, which submits forms and may create
     # data; set true only on a disposable test/staging copy you own
     allow_state_changing: bool = False
 
 
-OPT_IN_CHECKS = ("auth-post", "post-write")
+OPT_IN_CHECKS = ("auth-post", "post-write", "idor")
 
 
 def load_roe(path: str) -> RoE:
@@ -62,6 +63,12 @@ def load_roe(path: str) -> RoE:
         if not isinstance(login, dict) or not all(login.get(k) for k in needed):
             raise ValueError(f"roe: 'login' needs {', '.join(needed)}")
         login = Login(**{k: str(login[k]) for k in needed})
+    login2 = data.get("login2")
+    if login2 is not None:
+        needed = ("url", "username", "logged_in_text")
+        if not isinstance(login2, dict) or not all(login2.get(k) for k in needed):
+            raise ValueError(f"roe: 'login2' needs {', '.join(needed)}")
+        login2 = Login(**{k: str(login2[k]) for k in needed})
     return RoE(
         target=str(data["target"]),
         allowed_ports=tuple(int(p) for p in (data.get("allowed_ports") or [])),
@@ -70,5 +77,6 @@ def load_roe(path: str) -> RoE:
         checks=tuple(checks),
         avoid=tuple(avoid),
         login=login,
+        login2=login2,
         allow_state_changing=allow_state_changing,
     )

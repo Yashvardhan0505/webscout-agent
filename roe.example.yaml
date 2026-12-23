@@ -23,5 +23,13 @@ checks: [security-headers, nuclei, zap, xss, sqli, traversal, exposure, redirect
 #   url: http://127.0.0.1:3000/login
 #   username: test-user
 #   logged_in_text: Logout              # text that only a logged-in page shows
+
+# Add "idor" to checks and a SECOND test account to look for horizontal IDOR (one user
+# reading another's objects). Only GETs, but it reads objects, so use two disposable test
+# accounts you own. Put the second password in .env as WEBSCOUT_PASSWORD2=...
+# login2:
+#   url: http://127.0.0.1:3000/login
+#   username: other-user
+#   logged_in_text: Logout
 # avoid: [/admin/run-job]               # paths never to open; logout, delete, reset and
 #                                       # similar links are always skipped

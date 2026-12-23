@@ -21,7 +21,7 @@ from .engagement import Engagement
 from .errors import ScopeError
 from .findings import SEVERITIES, Finding
 from .fixes import APPLY, FILENAME, fix_config, fix_hint, propose_fixes
-from .login import PASSWORD_VARIABLE
+from .login import PASSWORD2_VARIABLE, PASSWORD_VARIABLE
 from .nuclei import run_nuclei
 from .ollama import OllamaBrain
 from .pipeline import format_report, investigate
@@ -203,6 +203,13 @@ def _engage(args) -> int:
         if not password:
             print(f"the roe has a login: put {PASSWORD_VARIABLE}=... in .env", file=sys.stderr)
             return 2
+    password2 = ""
+    if roe.login2:
+        _load_env()
+        password2 = os.environ.get(PASSWORD2_VARIABLE, "")
+        if not password2:
+            print(f"the roe has login2: put {PASSWORD2_VARIABLE}=... in .env", file=sys.stderr)
+            return 2
     brain = _brain(args)
     if brain is None:
         return 2
@@ -226,6 +233,7 @@ def _engage(args) -> int:
         engagement = Engagement(
             roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
             login=roe.login, password=password,
+            login2=roe.login2, password2=password2, test_idor="idor" in roe.checks,
             test_xss="xss" in roe.checks, test_sqli="sqli" in roe.checks,
             test_traversal="traversal" in roe.checks,
             test_exposure="exposure" in roe.checks,

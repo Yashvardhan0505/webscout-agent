@@ -258,6 +258,15 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): the page served its logged-in content to a "
                 f"request with no session. Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "idor":  # the cross-account read was proven at scan time
+        try:
+            body = client.get(finding.url).text  # re-prove the object is still there
+        except (httpx.HTTPError, ScopeError):
+            return None
+        if len(re.sub(r"\s+", " ", body)) < 20:
+            return None
+        return ("CONFIRMED (checked in code): during the scan a second logged-in account "
+                f"read this object for the same id. Fix: {GUIDANCE[finding.title]}.")
     if finding.check == "traversal":
         from .traversal import _MARKER  # re-prove by the file's contents, not a snippet
         try:

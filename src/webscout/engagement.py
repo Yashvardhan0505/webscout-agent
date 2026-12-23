@@ -23,6 +23,7 @@ from .claude import BrainError
 from .cookies import cookies_check
 from .exposure import exposure_check
 from .findings import DOUBT, Finding
+from .idor import idor_check
 from .login import Login, LoginError, log_in, shows_login
 from .pipeline import Assessment, investigate
 from .postforms import post_form_check
@@ -192,7 +193,9 @@ def _issue(finding: Finding) -> tuple[str, ...]:
 class Engagement:
     def __init__(
         self, target: str, client, brain, *, scanners=None, max_cost_usd: float = 0.50,
-        login: Login | None = None, password: str = "", test_xss: bool = False,
+        login: Login | None = None, password: str = "",
+        login2: Login | None = None, password2: str = "", test_idor: bool = False,
+        test_xss: bool = False,
         test_sqli: bool = False, test_exposure: bool = False, test_redirect: bool = False,
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
         test_post_write: bool = False, test_authz: bool = False,
@@ -210,6 +213,9 @@ class Engagement:
         self._confirms_planned = False
         self.login = login
         self._password = password
+        self.login2 = login2
+        self._password2 = password2
+        self._test_idor = test_idor
         self._test_xss, self._test_sqli = test_xss, test_sqli
         self._test_traversal = test_traversal
         self._test_auth_post = test_auth_post
@@ -242,6 +248,9 @@ class Engagement:
             *([Objective("Check that logged-in pages require a session (access control)",
                          self._authz)]
               if test_authz and login else []),
+            *([Objective("Look for IDOR across two accounts (opt-in, reads objects)",
+                         self._idor)]
+              if test_idor and login and login2 else []),
             *([Objective("Look for open redirects (safe GET probes)", self._redirect)]
               if test_redirect else []),
             *([Objective("Check how cookies are set", self._cookies)]
@@ -373,6 +382,17 @@ class Engagement:
         found = missing_auth_check(self._client, self._pages, self.login.logged_in_text)
         self.findings += found
         return f"{len(found)} page(s) open without a session"
+
+    def _idor(self) -> str:
+        if not self._home:
+            raise LoginError("not logged in")
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        account_b = self._client.without_session()
+        log_in(account_b, self.login2, self._password2)  # a second account we own
+        found = idor_check(self._client, account_b, self._pages)
+        self.findings += found
+        return f"{len(found)} IDOR finding(s)"
 
     def _redirect(self) -> str:
         if not self._pages:

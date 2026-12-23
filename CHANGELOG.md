@@ -15,6 +15,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- A horizontal IDOR check (`idor`, opt-in, needs two test accounts): for each of
+  account A's URLs that carries an id-like value, it requests the same URL as
+  account B and reports any object B can read that belongs to A. Configure a
+  second account with `login2` in the RoE and `WEBSCOUT_PASSWORD2` in `.env`.
 - An access-control check (`access-control`, on by default, needs a login): it
   re-requests each page mapped while logged in with no session and reports any that
   still serve their logged-in content to an anonymous visitor — a missing

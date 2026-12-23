@@ -69,6 +69,9 @@ GUIDANCE = {
     "Broken access control (missing authentication)":
         "require a valid session on this route (check it in middleware, not per-handler) "
         "and return 401/redirect to login when it is missing",
+    "Broken access control (IDOR)":
+        "check every object against the logged-in user before returning it; derive the "
+        "owner from the session, never from an id the client supplies",
     "SQL injection (boolean-based)":
         "use a parameterised query / prepared statement for this input",
     "SQL injection (login authentication bypass)":
