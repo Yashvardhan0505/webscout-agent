@@ -39,6 +39,20 @@ webscout> /run
 
 WebScout's own tests leave proof that code can check again, so the AI was not needed here. It judges what code cannot, mostly findings from outside scanners such as ZAP.
 
+## Single-page apps
+
+Many modern sites build their pages with JavaScript, so there may be no plain links to follow. WebScout also reads the site's own script files for API addresses, then tests those. Here it is on [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), another practice site, with no outside scanner and no address given by hand. Some lines are left out.
+
+```text
+webscout> /run
+[x] 1 page(s) found, 3 API endpoint(s) from scripts
+[x] 1 SQL-injection finding(s)
+[>] Confirm [high] SQL injection (error-based) at .../rest/products/search?q=1%27
+[x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query ...
+```
+
+It started with one page, and reading the scripts led it to a real SQL injection in 7 seconds. For now it only finds addresses under `/rest/` or `/api/` with a parameter written out in the script, and it does not test forms that submit with POST unless you turn that on in the rules file.
+
 ## How it works
 
 ```mermaid
@@ -59,33 +73,6 @@ flowchart TD
 ```
 
 The scanning and the proof are plain code; the AI is optional and bounded. Every network request — the crawl, each check, and any page the AI fetches — passes through **SafeClient**, so the scope lock, rate limit and audit log hold everywhere, and page content can never redirect the scan to another host (the prompt-injection defence is structural, not a prompt).
-
-## Single-page apps
-
-Many modern sites build their pages with JavaScript, so there may be no plain links to follow. WebScout also reads the site's own script files for API addresses, then tests those. Here it is on [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), another practice site, with no outside scanner and no address given by hand. Some lines are left out.
-
-```text
-webscout> /run
-[x] 1 page(s) found, 3 API endpoint(s) from scripts
-[x] 1 SQL-injection finding(s)
-[>] Confirm [high] SQL injection (error-based) at .../rest/products/search?q=1%27
-[x] CONFIRMED (checked in code): the same proof came back. Fix: use a parameterised query ...
-```
-
-It started with one page, and reading the scripts led it to a real SQL injection in 7 seconds. For now it only finds addresses under `/rest/` or `/api/` with a parameter written out in the script, and it does not test forms that submit with POST unless you turn that on in the rules file.
-
-## How it works
-
-```mermaid
-flowchart TD
-    A[Prove you own the site, approve the plan] --> B[Log in and map the pages]
-    B --> C[Test headers, XSS, SQL injection, path traversal and redirects, plus ZAP if wanted]
-    C --> D{Can code prove it?}
-    D -- yes --> F[Report with evidence]
-    D -- no --> E[AI re-checks the page]
-    E --> F
-    F --> G[Header fixes you review]
-```
 
 ## Does the AI help?
 
