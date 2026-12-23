@@ -77,7 +77,7 @@ def _show_results(engagement, host: str) -> None:
             if (others := engagement.also_reported(f)):
                 st.html('<div class="ws-sub">Also reported, not checked one by one:<br>'
                         + "<br>".join(map(escape, others)) + "</div>")
-    verdicts = {(a.finding.title, a.finding.url): a.verdict for a in assessments}
+    verdicts = {a.finding: a.verdict for a in assessments}
     col1, col2 = st.columns(2)
     col1.download_button("Download HTML report", html_report(engagement),
                          file_name="webscout-report.html", mime="text/html")

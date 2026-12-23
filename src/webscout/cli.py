@@ -82,7 +82,7 @@ def _print(findings: list[Finding], host: str) -> None:
 
 def _json_report(target, host, findings, sources, verdicts) -> str:
     """Findings as structured JSON for scripts and CI. verdicts maps a
-    (title, url) pair to its agent verdict, empty when the agent did not run."""
+    finding to its agent verdict, empty when the agent did not run."""
     counts: dict[str, int] = {}
     for f in findings:
         counts[f.severity] = counts.get(f.severity, 0) + 1
@@ -92,8 +92,8 @@ def _json_report(target, host, findings, sources, verdicts) -> str:
                 "detail": f.detail, "evidence": f.evidence, "fix": fix_hint(f.title)}
         if (cfg := fix_config(f.title)):
             item["config"] = cfg
-        if (f.title, f.url) in verdicts:
-            item["verdict"] = verdicts[(f.title, f.url)]
+        if f in verdicts:
+            item["verdict"] = verdicts[f]
         items.append(item)
     return json.dumps({
         "target": target, "host": host,
@@ -294,7 +294,7 @@ def _scan(args) -> int:
             except (BrainError, BudgetExceeded) as exc:
                 print(f"agent stopped: {exc} (spent ${brain.cost_usd:.4f})", file=sys.stderr)
                 return 4
-    verdicts = {(a.finding.title, a.finding.url): a.verdict for a in (assessments or [])}
+    verdicts = {a.finding: a.verdict for a in (assessments or [])}
 
     if args.db:
         with FindingStore(args.db) as store:

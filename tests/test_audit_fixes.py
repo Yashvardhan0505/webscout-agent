@@ -1,12 +1,13 @@
 """One test per bug found in the December 2026 audit."""
 import gzip
+import json
 
 import httpx
 import pytest
 
 from webscout import client as client_module
 from webscout.agentloop import Done, MockLLM
-from webscout.cli import main
+from webscout.cli import _json_report, main
 from webscout.client import SafeClient
 from webscout.cookies import cookies_check
 from webscout.engagement import Engagement, map_site
@@ -63,6 +64,11 @@ def test_a_redirect_to_another_host_names_the_address_to_scan(tmp_path):
 def test_a_redirect_loop_is_an_error():
     with pytest.raises(ScopeError, match="too many times"):
         _client(lambda r: httpx.Response(302, headers={"location": "/"})).settle(URL)
+
+
+def test_a_redirect_without_an_address_is_judged_as_the_page():
+    with _client(lambda r: httpx.Response(302)) as client:
+        assert client.settle(URL).status_code == 302
 
 
 def test_scan_prints_a_scope_refusal_instead_of_crashing(tmp_path, capsys):
@@ -169,3 +175,10 @@ def test_one_verdict_never_settles_another_serious_bug():
         e.run(objective)
     assert [f.detail.startswith("[Judged") for f in e.reviewed_findings()] == [True, False]
     assert "Also reported" not in html_report(e)  # each has a verdict of its own
+
+
+def test_json_keeps_the_verdicts_of_two_serious_bugs_on_one_page_apart():
+    bugs = [Finding("cookies", "high", "Bad cookie", URL, evidence=name) for name in "ab"]
+    report = json.loads(_json_report(URL, "h", bugs, {}, {bugs[0]: "CONFIRMED", bugs[1]: "FALSE ALARM"}))
+    assert [(f["evidence"], f["verdict"]) for f in report["findings"]] == [
+        ("a", "CONFIRMED"), ("b", "FALSE ALARM")]

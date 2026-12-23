@@ -99,7 +99,7 @@ class SafeClient:
         https, usually), so the real page is judged and not the redirect."""
         for _ in range(5):
             response = self.get(url)
-            if not response.is_redirect:
+            if not response.has_redirect_location:
                 return response
             url = str(response.url.join(response.headers["location"]))
             if not self.scope.in_scope(url):
