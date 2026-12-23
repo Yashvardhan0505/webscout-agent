@@ -35,6 +35,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- CSRF exposure via `SameSite=None` session cookie: the cookie check now flags a session
+  cookie explicitly set `SameSite=None` (medium) — the browser sends it on cross-site
+  requests, so without a CSRF token another site can act as the logged-in user. This is
+  the reliable, browser-independent CSRF signal; a static form-level scan was deliberately
+  not added, as modern browsers' SameSite=Lax default makes "tokenless POST form" a false
+  positive on most apps.
 - Session-fixation check: when a login is configured, flags a session cookie whose value
   is unchanged across the login boundary (the pre-auth id is still valid once
   authenticated). Zero extra requests — it reads the session cookie before and after the

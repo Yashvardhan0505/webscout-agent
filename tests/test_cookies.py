@@ -39,6 +39,19 @@ def test_a_non_session_cookie_is_only_flagged_for_samesite():
     assert _titles(["theme=dark; Path=/; HttpOnly"]) == ["Cookie has no SameSite setting"]
 
 
+def test_samesite_none_session_cookie_is_flagged_medium_for_csrf():
+    found = cookies_check(_client(["sessionid=abc; Path=/; HttpOnly; SameSite=None; Secure"]),
+                          URL)
+    titles = [f.title for f in found]
+    assert "Session cookie sent on cross-site requests (SameSite=None)" in titles
+    assert "Cookie has no SameSite setting" not in titles  # SameSite is set, just to None
+    assert next(f for f in found if "SameSite=None" in f.title).severity == "medium"
+
+
+def test_samesite_lax_session_cookie_has_no_csrf_or_missing_samesite_finding():
+    assert _titles(["sessionid=abc; Path=/; HttpOnly; SameSite=Lax"]) == []
+
+
 def test_the_cookie_value_never_appears_in_a_finding():
     found = cookies_check(_client(["token=SECRETVALUE; Path=/"]), URL)
     assert found and "SECRETVALUE" not in repr(found)

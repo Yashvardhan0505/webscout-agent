@@ -55,6 +55,10 @@ GUIDANCE = {
     "Session fixation (session id not changed at login)":
         "issue a fresh session id on login (and on any privilege change); never keep the "
         "pre-login session id after the user authenticates",
+    "Session cookie sent on cross-site requests (SameSite=None)":
+        "set the session cookie SameSite=Lax or Strict so the browser does not send it on "
+        "cross-site requests; keep SameSite=None only with a CSRF token on every "
+        "state-changing request",
     "Open folder listing":
         "turn listings off (Apache: `Options -Indexes`) and move private files out of the web folder",
     "Server version disclosed":
