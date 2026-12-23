@@ -31,22 +31,46 @@ matched, so the active scan was allowed. A non-local host with no proof is refus
 returned 0 on a target with none of those bugs. Every confirmation re-fetched the
 page and re-checked the proof in code, so no AI budget was spent.
 
-## Reproducing the CORS check (run locally)
+## Executed local scan — CORS firing live (2026-12-23)
 
-The target now also plants a **permissive CORS policy**: every response reflects the
-request `Origin` with credentials. To see the check fire against a running instance, on
-your own machine:
+The target also plants a **permissive CORS policy**: every response reflects the request
+`Origin` with credentials. Run against a live instance bound to `127.0.0.1:8099` (local
+only, not exposed):
 
 ```
-PORT=8099 python lab/live-target/app.py &                 # start the target (localhost)
-webscout scan http://127.0.0.1:8099                       # local target: no ownership proof needed
+webscout scan http://127.0.0.1:8099        # local target: no ownership proof needed
 ```
 
-Expected new finding, confirmed in code:
+The CORS check **fired high**, with the exact probe and response captured as evidence:
 
-| Severity | Finding | Location | Why it fires |
+```
+[  HIGH] Permissive CORS policy (any origin reflected)
+         at http://127.0.0.1:8099/
+         evidence: sent Origin: https://webscout-cors-probe.example; got
+         Access-Control-Allow-Origin: https://webscout-cors-probe.example;
+         Access-Control-Allow-Credentials: true
+```
+
+alongside the CSP / KEV / header findings — 7 findings total, while the SQL-injection,
+path-traversal and cookie probes returned 0 (zero false positives on bugs the target
+does not have).
+
+`webscout engage` then ran the active checks against the same live instance and
+**confirmed each bug in code** (free stub brain, $0 AI):
+
+| Severity | Finding | Location | Live confirmation |
 |---|---|---|---|
-| high | Permissive CORS policy (any origin reflected) | base URL | the server echoes a made-up `Origin` WebScout never sent before, with `Access-Control-Allow-Credentials: true` |
+| high | Reflected XSS (HTML body) | `/greet?name=` | CONFIRMED — the injected marker came back |
+| high | Reflected XSS (HTML attribute) | `/search?q=` | CONFIRMED — the injected marker came back |
+| medium | Open redirect | `/go?url=` | CONFIRMED — forwarded to the test address |
+| medium | Known-exploited software (CISA KEV) | all pages | CONFIRMED — fingerprint still present |
+| medium–low | Missing CSP / Referrer-Policy / nosniff / frame protection | all pages | CONFIRMED on a fresh response |
+| high | Permissive CORS policy | base URL | `scan` reports it high deterministically; `engage`'s AI-confirm pass leaves it **evidence-only** without a model |
+
+That last row is WebScout's restraint on show: the deterministic `scan` check fires on the
+reflected never-sent origin, but `engage`'s AI-adjudication step refuses to *confirm* a
+judgement-call finding when no model is set (`--live` / `--openai` give the verdict) rather
+than overclaiming.
 
 SSTI is not planted in this public target (a Jinja template-injection endpoint is a real
 RCE, and this app is meant to be deployable to a throwaway host). Its detection is proven
