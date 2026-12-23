@@ -1,0 +1,81 @@
+name: Action self-test
+
+# Proves the published GitHub Action and the change-detection flow on a real runner,
+# without scanning anyone: it starts this repo's own deliberately-vulnerable target on
+# localhost (ownership-exempt) and scans that. Nothing is sent to a third party.
+
+on:
+  push:
+    paths:
+      - "action.yml"
+      - "src/webscout/**"
+      - "lab/live-target/**"
+      - ".github/workflows/action-selftest.yml"
+  workflow_dispatch:   # re-run by hand to prove the cached baseline across two runs
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install WebScout and the target's Flask
+        run: pip install -e . flask
+
+      - name: Start the local vulnerable target
+        run: |
+          PORT=8080 python lab/live-target/app.py &
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8080/ >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8080/ >/dev/null || { echo "target did not start"; exit 1; }
+
+      # 1) The composite Action runs end to end and writes the job summary. The gate is
+      #    off, so this step passes whatever the findings are.
+      - name: Action runs (gate off)
+        uses: ./
+        with:
+          url: http://127.0.0.1:8080/
+          fail-on: never
+
+      # 2) The gate must FAIL the build when a finding meets the threshold. This step is
+      #    expected to fail; the next step asserts that it did.
+      - name: Action gate fails on low+ (expected)
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          url: http://127.0.0.1:8080/
+          fail-on: low
+
+      - name: Assert the gate failed
+        run: |
+          echo "gate step outcome: ${{ steps.gate.outcome }}"
+          test "${{ steps.gate.outcome }}" = "failure" \
+            || { echo "expected the --fail-on gate to fail the job"; exit 1; }
+
+      # 3) Change detection, in-run and deterministic: two scans of the same target into
+      #    one DB, then diff compares them -> 0 new, 0 fixed -> passes --fail-on high.
+      - name: diff compares two scans
+        run: |
+          webscout scan http://127.0.0.1:8080/ --db pair.db >/dev/null
+          webscout scan http://127.0.0.1:8080/ --db pair.db >/dev/null
+          webscout diff http://127.0.0.1:8080/ --db pair.db --fail-on high
+
+      # 4) Change detection, the real CI pattern: a baseline DB persisted across runs with
+      #    actions/cache. Run 1 is a cache miss (first scan, no baseline); re-run this
+      #    workflow (workflow_dispatch) for a cache hit that compares against the baseline.
+      - name: Restore the baseline DB
+        uses: actions/cache@v4
+        with:
+          path: baseline.db
+          key: webscout-baseline-${{ github.ref_name }}
+
+      - name: Scan into the baseline DB and diff against it
+        run: |
+          webscout scan http://127.0.0.1:8080/ --db baseline.db >/dev/null
+          webscout diff http://127.0.0.1:8080/ --db baseline.db --fail-on high
