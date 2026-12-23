@@ -1,0 +1,57 @@
+name: "WebScout security scan"
+description: >-
+  Scan a website you own for security issues and fail the build on findings at or
+  above a severity threshold. Runs entirely in your workflow and never sends your
+  site to a third party.
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  url:
+    description: "The site to scan. Must be one you own; a non-local URL needs an ownership token."
+    required: true
+  token:
+    description: >-
+      Ownership-proof token (webscout-verify=...), served at
+      /.well-known/webscout-verify.txt or in a DNS TXT record. Required for any
+      non-local URL; pass it from a repository secret.
+    required: false
+    default: ""
+  fail-on:
+    description: "Fail the job if any finding is at or above this severity: critical, high, medium, low, info, or never."
+    required: false
+    default: "high"
+  python-version:
+    description: "Python version used to run WebScout."
+    required: false
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install WebScout
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: pip install "$ACTION_PATH"
+    - name: Scan and gate
+      shell: bash
+      # inputs are read from the environment, never interpolated into the script,
+      # so a crafted url/token cannot inject shell commands
+      env:
+        URL: ${{ inputs.url }}
+        TOKEN: ${{ inputs.token }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        args=(scan "$URL" --fail-on "$FAIL_ON")
+        if [ -n "$TOKEN" ]; then args+=(--token "$TOKEN"); fi
+        out=$(webscout "${args[@]}" 2>&1); code=$?
+        echo "$out"
+        { echo "## WebScout security scan"; echo ""; echo '```'; echo "$out"; echo '```'; } \
+          >> "$GITHUB_STEP_SUMMARY"
+        exit "$code"

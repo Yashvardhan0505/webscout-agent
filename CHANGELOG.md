@@ -15,6 +15,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- A GitHub Action (`action.yml` at the repo root) and a `scan --fail-on <severity>`
+  flag, so a scan can gate CI: run WebScout against a site you own on a schedule or
+  per deploy, and fail the build when any finding is at or above the chosen severity.
+  The action reads its inputs from the environment (never interpolated into the shell)
+  so a crafted url or token cannot inject commands, and it runs entirely in your own
+  workflow without sending the site anywhere.
 - The web app (`webscout serve`) can now scan as a logged-in user: an optional login
   (form URL, username, password, and the text shown only once logged in) runs the
   sign-in and the broken-access-control check, not just public pages. It also raises

@@ -256,6 +256,14 @@ def _engage(args) -> int:
     return 0
 
 
+def _fails(findings, threshold: str) -> bool:
+    """True if any finding is at or above the fail-on severity ('never' is off)."""
+    if threshold == "never":
+        return False
+    bar = SEVERITIES.index(threshold)
+    return any(SEVERITIES.index(f.severity) >= bar for f in findings)
+
+
 def _scan(args) -> int:
     authorized = _authorize(args)
     if authorized is None:
@@ -307,6 +315,7 @@ def _scan(args) -> int:
                 print(f"agent stopped: {exc} (spent ${brain.cost_usd:.4f})", file=sys.stderr)
                 return 4
     verdicts = {a.finding: a.verdict for a in (assessments or [])}
+    exit_code = 1 if _fails(findings, args.fail_on) else 0
 
     if args.db:
         with FindingStore(args.db) as store:
@@ -316,7 +325,7 @@ def _scan(args) -> int:
 
     if args.json:
         print(_json_report(target, host, findings, sources, verdicts))
-        return 0
+        return exit_code
 
     _print(findings, host)
     print("scanners: " + ", ".join(f"{k}={v}" for k, v in sources.items()))
@@ -325,7 +334,9 @@ def _scan(args) -> int:
         print(format_report(target, assessments))
         if args.live:
             print(f"\nAI cost: ${brain.cost_usd:.4f}")
-    return 0
+    if exit_code:
+        print(f"fail-on: a finding is at or above '{args.fail_on}' severity", file=sys.stderr)
+    return exit_code
 
 
 def _fix(args) -> int:
@@ -486,6 +497,10 @@ def main(argv=None) -> int:
     scan.add_argument(
         "--json", action="store_true",
         help="print findings as JSON (for scripts/CI) instead of text",
+    )
+    scan.add_argument(
+        "--fail-on", choices=(*SEVERITIES, "never"), default="never",
+        help="exit non-zero if any finding is at or above this severity (for CI gating)",
     )
     sub.add_parser(
         "engage", parents=[target], help="open the app: approve a plan, then watch it run"

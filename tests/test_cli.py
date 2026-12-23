@@ -17,6 +17,19 @@ def test_severity_order_covers_every_severity():
     assert _ORDER["critical"] < _ORDER["high"] < _ORDER["info"]
 
 
+def test_fail_on_threshold():
+    from webscout.cli import _fails
+    from webscout.findings import Finding
+
+    lows = [Finding("h", "low", "x", "http://u")]
+    highs = lows + [Finding("h", "high", "y", "http://u")]
+    assert _fails(highs, "high") is True       # a high finding meets the bar
+    assert _fails(lows, "high") is False        # below the bar -> pass
+    assert _fails(highs, "critical") is False   # nothing reaches critical -> pass
+    assert _fails(highs, "never") is False      # gating off
+    assert _fails([], "high") is False          # no findings -> pass
+
+
 def test_cli_rejects_malformed_target(capsys):
     assert main(["scan", "http://"]) == 2
     assert "invalid target" in capsys.readouterr().err

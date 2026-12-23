@@ -255,6 +255,31 @@ webscout scan http://127.0.0.1:3000 --json
 
 Prints the findings as JSON - each with title, severity, url, evidence and fix (plus the agent verdict when run with `--agent`) - so you can gate a build or feed another tool. With `--db`, the save message goes to stderr so stdout stays pure JSON.
 
+`--fail-on <severity>` makes the scan exit non-zero when any finding is at or above that level (`critical`, `high`, `medium`, `low`, `info`, or `never` - the default, off), so a scan can gate a build directly.
+
+## In CI (GitHub Action)
+
+Scan a site you own on every deploy and fail the build when something regresses. The action runs entirely in your own workflow - it never sends your site to a third party.
+
+```yaml
+# .github/workflows/security.yml
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * *"   # daily
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Yashvardhan0505/webscout-agent@main
+        with:
+          url: https://your-site.example
+          token: ${{ secrets.WEBSCOUT_TOKEN }}   # the webscout-verify=... line
+          fail-on: high                           # fail the build on any high/critical
+```
+
+`token` is the ownership proof (served at `/.well-known/webscout-verify.txt` or a DNS TXT record); keep it in a repository secret. The findings also appear in the run summary. The action installs WebScout from this repo, so no separate publish step is needed.
+
 ## Development
 
 ```bash
