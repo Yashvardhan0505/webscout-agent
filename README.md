@@ -207,6 +207,10 @@ It also tests those inputs for **SQL injection**, safely: a single quote that tr
 
 Before any login it also looks for **exposed files and folders**: config backups, `.env`, `.git`, private keys, debug pages and open folder listings. A "200 OK" is not enough, because some sites answer that for every address, so each file must contain text only the real one would have. On the two practice sites it found 3 of 8 known exposures with no false alarms ([what it missed and why](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/bug-checks/NOTES.md)). It also checks for **open redirects** (a link that can forward a visitor to any other site, proven with a canary host) and **cookie settings** (a login cookie a script can read, or one with no SameSite).
 
+## Proven over the internet
+
+Beyond the local practice sites, WebScout has been run against a live host on the public internet: a deliberately vulnerable app deployed on a free [Render](https://render.com) instance. Over the real network — DNS, TLS, and the ownership-verification flow — it proved ownership via `/.well-known/webscout-verify.txt`, then confirmed **9 findings** (reflected XSS in two parameters, an open redirect, PHP flagged against CISA's KEV catalog, and five missing security headers) with **zero false positives**, every confirmation settled in code. The host's CDN edge rewrote the `Server` header, but the KEV check still fired on `X-Powered-By` — a proxy can mask one fingerprint but not another. Full run: [lab/live-target/RESULTS.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/live-target/RESULTS.md).
+
 ## Fix proposals
 
 ```bash
