@@ -54,7 +54,9 @@ def score_summary(summary: str, findings: list) -> dict:
     counts = {len(findings)} | {sum(sev == s for sev, _, _ in findings) for s in present}
     numbers = {int(n) for n in re.findall(r"\b\d+\b", summary)}
     worst = max(present, key=SEVERITIES.index) if present else ""
-    sentences = [s for s in re.split(r"[.!?]+", summary) if s.strip()]
+    # split on sentence-end punctuation only before whitespace/end, so a dotted domain
+    # (shop.test) in the summary is not miscounted as an extra sentence
+    sentences = [s for s in re.split(r"[.!?]+(?:\s|$)", summary) if s.strip()]
 
     grounded = used <= present and numbers <= counts   # no invented severity or count
     on_point = (worst in low) if present else True      # leads with the real top risk
@@ -104,6 +106,10 @@ def _selftest() -> None:
         "The scan found a critical SQL injection and 9 other problems.", findings)["grounded"], \
         "an invented severity or count must fail grounding"
     assert not score_summary("# Summary\n* a high issue\n* a low issue", findings)["well_formed"]
+    assert score_summary(
+        "WebScout scanned shop.test and confirmed two issues. The high-severity reflected XSS "
+        "should be fixed first. The low-severity cookie setting can follow.",
+        findings)["well_formed"], "a dotted domain must not inflate the sentence count"
     assert not score_summary(
         "There are some minor low-severity notes to look at when you have time to spare.",
         findings)["on_point"], "a summary that buries the top risk must fail on_point"
