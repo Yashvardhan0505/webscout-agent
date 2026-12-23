@@ -1,6 +1,6 @@
 # WebScout Agent
 
-WebScout checks **websites you own** for security problems from your terminal. It tests safely, shows the evidence for each finding, and writes fixes for you to review. The AI can run free on your own PC, and the rules that keep it safe are in code, not in a prompt.
+WebScout checks **websites you own** for security problems from your terminal. It tests safely, shows the evidence for each finding, and writes fixes for you to review. The scanning and the proof are plain code; an optional AI, free on your own PC, only judges the findings code cannot settle. The rules that keep it safe are in code, not in a prompt.
 
 > A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
 
@@ -10,7 +10,7 @@ WebScout checks **websites you own** for security problems from your terminal. I
 
 ## Demo
 
-A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 28 seconds and confirmed all 8 issues it found. Some lines are left out, and long ones are shortened with `...`.
+A real run against [DVWA](https://github.com/digininja/DVWA), a practice site, at its "low" security level. It took 37 seconds and confirmed all 9 issues it found. Some lines are left out, and long ones are shortened with `...`.
 
 ```text
 webscout> /run
@@ -19,7 +19,10 @@ webscout> /run
 [x] 139 finding(s) on 28 page(s)
 [x] 1 reflected-XSS finding(s)
 [x] 1 SQL-injection finding(s)
+[x] 1 path-traversal finding(s)
 [x] 1 open-redirect finding(s)
+[>] Confirm [high] Path traversal / file inclusion at .../vulnerabilities/fi/?page=%2Fproc%2Fversion
+[x] CONFIRMED (checked in code): the same system file came back. Fix: map it to a fixed allow-list ...
 [>] Confirm [high] Reflected cross-site scripting (XSS) at .../vulnerabilities/xss_r/?name=wsffd306e2%3Cx%3E
 [x] CONFIRMED (checked in code): the same proof came back. Fix: escape this input where it is output ...
 [>] Confirm [high] SQL injection (error-based) at .../vulnerabilities/sqli/?id=1%27&Submit=Submit
@@ -51,7 +54,7 @@ It started with one page, and reading the scripts led it to a real SQL injection
 ```mermaid
 flowchart TD
     A[Prove you own the site, approve the plan] --> B[Log in and map the pages]
-    B --> C[Test headers, XSS and SQL injection, plus ZAP if wanted]
+    B --> C[Test headers, XSS, SQL injection, path traversal and redirects, plus ZAP if wanted]
     C --> D{Can code prove it?}
     D -- yes --> F[Report with evidence]
     D -- no --> E[AI re-checks the page]
@@ -61,14 +64,22 @@ flowchart TD
 
 ## Does the AI help?
 
-The AI judged 23 findings from a real ZAP scan of DVWA. Each was labelled real or false from its page before the AI saw it. Another 16 test pages were written for this project, so the result does not rest on one site.
+The AI only judges findings code cannot settle (mostly ones from outside scanners such as ZAP). To test it, [`judge.py`](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/judge.py) runs a local model over 24 labelled findings — 12 real, 12 false, each a self-contained page, including high-severity XSS, SQL injection, path traversal and command injection — and scores it. Anyone can rerun it (`--selftest` checks the scoring with no model). Three local models, one round each:
 
-| | Findings | ZAP reports | WebScout + `qwen3:8b` confirms |
+| (of 24) | qwen3:8b | llama3.1:8b | qwen2.5:14b |
 |---|---|---|---|
-| DVWA | 15 real, 8 false | all 23 | 12 real, 0 to 1 false |
-| New test pages | 8 real, 8 false | all 16 (by design) | 5 real, 2 false |
+| Right answers | **14** | 11 | 10 |
+| Real confirmed (of 12) | 9 | 11 | 9 |
+| Real wrongly dismissed | **0** | **0** | 1 |
+| False alarms caught (of 12) | **5** | 0 | 1 |
 
-What it does not confirm mostly goes on a check-by-hand list. In two rounds on each set, it wrongly dismissed one real issue once. So the AI sorts findings well enough to save time, but it does not replace a person. These are small tests of one 8B model, scored by applying the final rules to saved answers. [Method, raw answers and failed attempts](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/NOTES.md).
+What it shows, honestly:
+
+- **A bigger model did not help.** `qwen2.5:14b` scored below `qwen3:8b` and made the one dangerous mistake — dismissing a real finding.
+- **`llama3.1:8b` rubber-stamps.** It confirmed 23 of 24 (about 2 seconds each, often without really checking), so it catches every real issue and every false one. A judge that never says "false alarm" is no safer than no judge.
+- **None of the three spots a safe reflection.** All three called an HTML-escaped reflection and a reflection inside a JSON response "real" XSS.
+
+So the AI is a weak sorter, not a safety net — which is why WebScout leans on it least: headers, redirects, XSS, SQL injection and path traversal are confirmed in code, and anything the model doubts is kept and marked to check by hand. [Method, per-model answers and earlier rounds](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/dvwa/ai-judgement/NOTES.md).
 
 ## What I learned
 
