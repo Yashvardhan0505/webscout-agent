@@ -55,6 +55,13 @@ def _candidates(page_url, html):
                 yield base, fields, name
 
 
+def goes_to_canary(response: httpx.Response) -> bool:
+    if response.status_code not in _REDIRECTS:
+        return False
+    target = urljoin(str(response.request.url), response.headers.get("location", ""))
+    return urlsplit(target).hostname == _CANARY
+
+
 def open_redirect_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
@@ -75,13 +82,12 @@ def open_redirect_check(client, pages, *, max_requests: int = 40) -> list[Findin
                     sent += 1
                 except (httpx.HTTPError, ScopeError):
                     continue
-                location = r.headers.get("location", "") if r.status_code in _REDIRECTS else ""
-                if location and urlsplit(urljoin(url, location)).hostname == _CANARY:
+                if goes_to_canary(r):
                     findings.append(Finding(
                         "redirect", "medium", "Open redirect", url,
                         f"The {param} parameter sets where the site forwards a visitor, with no "
                         "check, so a crafted link can send them to any other site.",
-                        evidence=f"redirects to {location}",
+                        evidence=f"redirects to {r.headers['location']}",
                     ))
                     break
     return findings

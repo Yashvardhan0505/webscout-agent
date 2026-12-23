@@ -10,6 +10,12 @@ from .client import SafeClient
 from .engagement import Engagement
 
 
+def step_statuses(engagement: Engagement) -> dict[str, str]:
+    """Each step's outcome for the JSON report, so a failed one never looks clean."""
+    return {o.title: "ok" if o.status == "done" else f"error: {o.result or o.status}"
+            for o in engagement.objectives}
+
+
 def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5.0,
               brain=None, transport=None, audit_path: str = "scans/audit.jsonl",
               on_update=lambda engagement: None) -> Engagement:

@@ -7,7 +7,7 @@ WebScout Agent is a **defensive** security tool. Use it only against systems you
 - **Ownership verification** is required before any scan (a DNS TXT record or a file served by the target).
 - **Scope lock:** the agent can only send requests to the verified target. Off-site redirects are not followed.
 - **Non-destructive checks only:** no denial-of-service, brute-force, or data-modifying tests by default.
-- **Logged-in scans** skip links that look like they change something, and the AI can only fetch pages already found.
+- **Risky links** that look like they change something are never opened, logged in or not, and the AI can only fetch pages already found.
 - **Rate limiting** protects the target from overload.
 - **Audit log** records every request the tool makes.
 - **Untrusted content** from scanned pages is treated as data, never as instructions to the agent.

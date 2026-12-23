@@ -7,6 +7,13 @@ import pytest
 pytest.importorskip("streamlit")  # needs the `app` extra
 
 
+@pytest.fixture(autouse=True)
+def home(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # the same, on Windows
+    return tmp_path
+
+
 def _app():
     from streamlit.testing.v1 import AppTest
 
@@ -30,6 +37,15 @@ def test_remote_target_is_gated_until_verified():
     labels = [b.label for b in at.button]
     assert "Verify ownership" in labels and "Scan" not in labels  # locked
     assert not at.exception
+
+
+def test_the_token_survives_reopening_the_app():
+    shown = []
+    for _ in range(2):
+        at = _app().run(timeout=30)
+        at.text_input[0].set_value("https://example.com").run(timeout=30)
+        shown.append(at.code[0].value)
+    assert "webscout-verify=" in shown[0] and shown[0] == shown[1]
 
 
 def test_local_target_unlocks_the_scan():

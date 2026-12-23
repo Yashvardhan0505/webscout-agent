@@ -49,3 +49,16 @@ def test_a_parameter_that_is_not_redirect_shaped_is_left_alone():
 
     open_redirect_check(_client(handler), [(URL + "?q=hello", _client(handler).get(URL))])
     assert not any(_CANARY in u for u in sent)
+
+
+def test_a_proven_redirect_is_confirmed_in_code_and_a_fixed_one_is_not():
+    from webscout.checks import proof_verdict
+    from webscout.findings import Finding
+
+    finding = Finding("redirect", "medium", "Open redirect",
+                      "http://127.0.0.1:3000/go?next=//webscout-redirect.example/")
+    for location, confirmed in (("//webscout-redirect.example/", True), ("/home", False)):
+        client = SafeClient("http://127.0.0.1:3000", rate_per_second=1000,
+                            transport=httpx.MockTransport(lambda r, location=location:
+                                httpx.Response(302, headers={"location": location})))
+        assert (proof_verdict(client, finding) or "").startswith("CONFIRMED") is confirmed

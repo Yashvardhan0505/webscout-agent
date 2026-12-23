@@ -24,4 +24,4 @@ checks: [security-headers, nuclei, zap, xss, sqli, exposure, redirect, cookies] 
 #   username: test-user
 #   logged_in_text: Logout              # text that only a logged-in page shows
 # avoid: [/admin/run-job]               # paths never to open; logout, delete, reset and
-#                                       # similar links are always skipped when logged in
+#                                       # similar links are always skipped

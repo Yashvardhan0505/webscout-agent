@@ -64,10 +64,6 @@ def html_report(engagement) -> str:
         key=lambda a: -(SEVERITIES.index(a.finding.severity) if a.finding.severity in SEVERITIES
                         else -1),
     )
-    pages_by_title: dict[str, list[str]] = {}
-    for f in engagement.findings:
-        pages_by_title.setdefault(f.title.casefold(), []).append(f.url)
-
     counts: dict[str, int] = {}
     for a in assessments:
         counts[a.finding.severity] = counts.get(a.finding.severity, 0) + 1
@@ -100,7 +96,6 @@ def html_report(engagement) -> str:
     for a in assessments:
         f = a.finding
         color = _COLOR.get(f.severity, "#555")
-        pages = sorted(set(pages_by_title.get(f.title.casefold(), [])))
         out.append(f'<article class="issue" style="border-left-color:{color}">')
         out.append(f'<h2><span class="badge" style="background:{color}">{_esc(f.severity)}</span>'
                    f"{_esc(f.title)}</h2>")
@@ -113,7 +108,7 @@ def html_report(engagement) -> str:
         if (cfg := fix_config(f.title)):
             out.append(f"<pre>{_esc(cfg)}</pre>")
         out.append(f"<p>Checked at <code>{_esc(f.url)}</code></p>")
-        others = [u for u in pages if u != f.url]
+        others = engagement.also_reported(f)
         if others:
             out.append(f"<details><summary>Also reported on {len(others)} more page(s)"
                        "</summary><ul>"

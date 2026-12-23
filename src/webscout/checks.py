@@ -14,6 +14,7 @@ from .client import SafeClient
 from .errors import ScopeError
 from .findings import Finding
 from .fixes import GUIDANCE
+from .redirectcheck import goes_to_canary
 
 # (header name, severity, title, detail, https_only)
 _HEADER_RULES = [
@@ -48,10 +49,59 @@ _HEADER_RULES = [
 ]
 
 
+WEAK_CSP = "Weak Content-Security-Policy"
+_ANY_SOURCE = {"*", "http:", "https:", "data:"}
+
+
+def _directives(policy: str) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    for part in policy.lower().split(";"):
+        if words := part.split():
+            found.setdefault(words[0], words[1:])  # browsers use the first of a repeat
+    return found
+
+
+def _limits_scripts(policy: str) -> bool:
+    """False if this policy lets injected script run: no rule for scripts, any
+    source, or inline script without a nonce or hash (which switch it off)."""
+    rules = _directives(policy)
+    sources = next((rules[name] for name in ("script-src-elem", "script-src", "default-src")
+                    if name in rules), None)
+    if sources is None:
+        return False
+    if any(s.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-")) for s in sources):
+        return "'strict-dynamic'" in sources or not _ANY_SOURCE & set(sources)
+    return "'unsafe-inline'" not in sources and not _ANY_SOURCE & set(sources)
+
+
+def _useful(name: str, value: str) -> bool:
+    """Whether a browser gets any protection from this header value."""
+    values = [v.strip().lower() for v in value.split(",")]
+    if name == "x-content-type-options":
+        return values[0] == "nosniff"
+    if name == "referrer-policy":  # the last one a browser knows wins
+        known = [v for v in values if v in _REFERRER]
+        return bool(known) and known[-1] not in ("unsafe-url", "no-referrer-when-downgrade")
+    if name == "strict-transport-security":
+        age = re.search(r'max-age\s*=\s*"?(\d+)', value, re.IGNORECASE)
+        return age is not None and int(age[1]) > 0
+    return True
+
+
+_REFERRER = {
+    "no-referrer", "no-referrer-when-downgrade", "origin", "origin-when-cross-origin",
+    "same-origin", "strict-origin", "strict-origin-when-cross-origin", "unsafe-url",
+}
+
+
 def _has_clickjacking_protection(headers: httpx.Headers) -> bool:
-    if "x-frame-options" in headers:
-        return True
-    return "frame-ancestors" in headers.get("content-security-policy", "").lower()
+    ancestors = [rules["frame-ancestors"]
+                 for policy in headers.get("content-security-policy", "").split(",")
+                 if "frame-ancestors" in (rules := _directives(policy))]
+    if ancestors:  # browsers then ignore X-Frame-Options
+        return any(not _ANY_SOURCE & set(sources) for sources in ancestors)
+    options = {v.strip().lower() for v in headers.get("x-frame-options", "").split(",")}
+    return bool(options & {"deny", "sameorigin"})
 
 
 class _MetaPolicies(HTMLParser):
@@ -59,16 +109,16 @@ class _MetaPolicies(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__()
-        self.found: set[str] = set()
+        self.found: dict[str, str] = {}  # header name -> value
 
     def handle_starttag(self, tag, attrs) -> None:
         meta = {name: value or "" for name, value in attrs}
         if tag != "meta" or not meta.get("content", "").strip():
             return
         if meta.get("http-equiv", "").lower() == "content-security-policy":
-            self.found.add("content-security-policy")
+            self.found["content-security-policy"] = meta["content"]
         if meta.get("name", "").lower() == "referrer":
-            self.found.add("referrer-policy")
+            self.found["referrer-policy"] = meta["content"]
 
 
 def evaluate_headers(response: httpx.Response, url: str) -> list[Finding]:
@@ -81,8 +131,23 @@ def evaluate_headers(response: httpx.Response, url: str) -> list[Finding]:
     for name, severity, title, detail, https_only in _HEADER_RULES:
         if https_only and not is_https:
             continue
-        if name not in headers and name not in meta.found:
-            findings.append(Finding("security-headers", severity, title, url, detail))
+        sent = [v for v in (headers.get(name), meta.found.get(name)) if v]
+        if not any(_useful(name, v) for v in sent):
+            findings.append(Finding(
+                "security-headers", severity, title, url,
+                detail if not sent else f"It is sent, but this value does not protect. {detail}",
+                evidence=f"{name}: {sent[0][:200]}" if sent else ""))
+
+    # every policy applies, so one that limits scripts is enough
+    policies = [p for v in (headers.get("content-security-policy"),
+                            meta.found.get("content-security-policy")) if v
+                for p in v.split(",")]
+    if policies and not any(map(_limits_scripts, policies)):
+        findings.append(Finding(
+            "security-headers", "medium", WEAK_CSP, url,
+            "The policy does not stop injected scripts: it has no rule for them, or allows "
+            "any site or inline script.",
+            evidence=f"content-security-policy: {', '.join(policies)[:200]}"))
 
     # headers only: browsers ignore frame-ancestors in a <meta> CSP
     if not _has_clickjacking_protection(headers):
@@ -112,7 +177,7 @@ def evaluate_headers(response: httpx.Response, url: str) -> list[Finding]:
 
 
 _DECIDABLE = {title for _, _, title, _, _ in _HEADER_RULES} | {
-    "No clickjacking protection", "Server version disclosed",
+    "No clickjacking protection", "Server version disclosed", WEAK_CSP,
 }
 
 # only ZAP reports these: (header, values that protect, advice). The model made up values.
@@ -166,6 +231,14 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         fix = GUIDANCE.get(finding.title, "")
         return "CONFIRMED (checked in code): " + proof + "." + (f" Fix: {fix}." if fix else "")
+    if finding.check == "redirect":
+        try:
+            if not goes_to_canary(client.get(finding.url)):
+                return None
+        except (httpx.HTTPError, ScopeError):
+            return None
+        return ("CONFIRMED (checked in code): it forwarded to the test address again. "
+                f"Fix: {GUIDANCE[finding.title]}.")
     if finding.check not in ("xss", "sqli", "exposure") or not finding.evidence:
         return None
     try:
@@ -179,4 +252,5 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
 
 
 def security_headers_check(client: SafeClient, base_url: str) -> list[Finding]:
-    return evaluate_headers(client.get(base_url), base_url)
+    response = client.settle(base_url)
+    return evaluate_headers(response, str(response.url))

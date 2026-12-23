@@ -7,8 +7,10 @@ Local-dev targets (loopback, *.localhost, *.test) skip this; see scope.is_local_
 """
 from __future__ import annotations
 
+import json
 import re
 import secrets
+from pathlib import Path
 
 WELL_KNOWN_PATH = "/.well-known/webscout-verify.txt"
 _PREFIX = "webscout-verify="
@@ -19,6 +21,28 @@ _TOKEN_RE = re.compile(re.escape(_PREFIX) + r"[A-Za-z0-9_-]{32}")
 def make_token() -> str:
     """A fresh verification token to place in DNS or the well-known file."""
     return _PREFIX + secrets.token_urlsafe(24)
+
+
+def saved_token(host: str) -> str:
+    """This user's token for a host, made once and kept, so the DNS record or file
+    already in place keeps working. It proves nothing by itself: the site is still
+    checked for it every time."""
+    path = Path.home() / ".webscout" / "tokens.json"
+    try:
+        tokens = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        tokens = {}
+    if not isinstance(tokens, dict):
+        tokens = {}
+    if is_valid_token(str(tokens.get(host, ""))):
+        return tokens[host]
+    tokens[host] = make_token()
+    try:
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(tokens, indent=2), encoding="utf-8")
+    except OSError:  # nowhere to keep it: it still works until the app closes
+        pass
+    return tokens[host]
 
 
 def is_valid_token(token: str) -> bool:

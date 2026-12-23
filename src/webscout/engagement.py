@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
-from urllib.parse import urldefrag, urljoin
+from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -142,7 +142,7 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
             break
         absu = urldefrag(urljoin(base, path)).url
         if (absu in seen_u or not client.scope.in_scope(absu)
-                or client.is_risky(absu, unlinked=True)):
+                or client.is_risky(absu)):
             continue
         seen_u.add(absu)
         try:
@@ -152,6 +152,15 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
         if response.status_code == 200:
             found.append((absu, response))
     return found
+
+
+def _issue(finding: Finding) -> tuple[str, ...]:
+    """What counts as one issue: a site-wide setting is one across all its pages,
+    but each serious bug is its own, so one verdict never settles another."""
+    serious = finding.severity in ("high", "critical")
+    title = finding.title.casefold()
+    # the evidence too: one page can hold two bad cookies or two unsafe fields
+    return (title, finding.url, finding.evidence) if serious else (title,)
 
 
 class Engagement:
@@ -180,6 +189,7 @@ class Engagement:
         self._allow_state_changing = allow_state_changing
         self._script_text = ""
         self.coverage = "no pages mapped"
+        self._start_url = ""
         self._home = ""  # the first logged-in page; empty until logged in
         self.objectives = [
             # before the login, so that whatever it finds is open to anyone
@@ -227,8 +237,17 @@ class Engagement:
         except Exception as exc:  # scanners and networks fail in many ways
             objective.status, objective.result = "failed", str(exc)
 
+    def _start(self) -> str:
+        """The target on the scheme and port it really answers on. The path is kept:
+        a redirect to a login page says nothing about where the site starts."""
+        if not self._start_url:
+            page = page_url(self.target)
+            site = urlsplit(str(self._client.settle(page).url))
+            self._start_url = urlunsplit((site.scheme, site.netloc, *urlsplit(page)[2:]))
+        return self._start_url
+
     def _exposure(self) -> str:
-        found = exposure_check(self._client, page_url(self.target))
+        found = exposure_check(self._client, self._start())
         self.findings += found
         return f"{len(found)} exposed file(s) or folder(s)"
 
@@ -242,7 +261,7 @@ class Engagement:
     def _map(self) -> str:
         if self.login and not self._home:
             raise LoginError("not logged in")
-        self._pages, note = map_site(self._client, page_url(self.target))
+        self._pages, note = map_site(self._client, self._start())
         if self.login and not self._still_logged_in():
             self._pages = []
             raise LoginError("the session ended while mapping, so the pages can't be trusted")
@@ -254,14 +273,18 @@ class Engagement:
             self._api = discover_api(self._client, self._pages, script_text=self._script_text)
             if self._api:
                 note += f", {len(self._api)} API endpoint(s) from scripts"
+        if self._client.cut_short:
+            note += f", {self._client.cut_short} large response(s) read only in part"
         self.coverage = f"{len(self._pages)} page(s) found{note}"
         return self.coverage
 
     def _check_headers(self) -> str:
         # even with no HTML pages (e.g. a JSON API), the root response still carries
         # headers worth checking - the same ones `scan` reports on the same target.
-        home = page_url(self.target)
-        pages = self._pages or [(home, self._client.get(home))]
+        pages = self._pages
+        if not pages:
+            root = self._client.settle(page_url(self.target))
+            pages = [(str(root.url), root)]
         found = [f for url, response in pages for f in evaluate_headers(response, url)]
         self.findings += found
         where = f"{len(self._pages)} page(s)" if self._pages else "the root response"
@@ -283,7 +306,7 @@ class Engagement:
 
     def _auth_sqli(self) -> str:
         found = auth_sqli_check(
-            self._client, self._pages, page_url(self.target), script_text=self._script_text
+            self._client, self._pages, self._start(), script_text=self._script_text
         )
         self.findings += found
         return f"{len(found)} login SQL-injection finding(s)"
@@ -306,7 +329,7 @@ class Engagement:
         return f"{len(found)} open-redirect finding(s)"
 
     def _cookies(self) -> str:
-        found = cookies_check(self._client, page_url(self.target), extra=self._pages)
+        found = cookies_check(self._client, self._start(), extra=self._pages)
         self.findings += found
         return f"{len(found)} cookie finding(s)"
 
@@ -316,10 +339,10 @@ class Engagement:
         return f"{len(found)} finding(s)"
 
     def _plan_confirms(self) -> None:
-        """One objective per issue, not per page, to keep AI calls down."""
-        issues: dict[str, list[Finding]] = {}
+        """One objective per issue (see _issue), to keep AI calls down."""
+        issues: dict[tuple[str, ...], list[Finding]] = {}
         for f in rank(self.findings):
-            issues.setdefault(f.title.casefold(), []).append(f)
+            issues.setdefault(_issue(f), []).append(f)
         for group in issues.values():
             urls = {f.url for f in group}
             more = f" (and {len(urls) - 1} more page(s))" if len(urls) > 1 else ""
@@ -331,13 +354,18 @@ class Engagement:
     def reviewed_findings(self) -> list[Finding]:
         """Every finding, with a doubt noted on the issues judged a false alarm.
         None are dropped: the brain sometimes dismisses a real issue."""
-        doubts = {a.finding.title.casefold(): a.verdict for a in self.assessments
+        doubts = {_issue(a.finding): a.verdict for a in self.assessments
                   if a.verdict.lstrip("*# ").upper().startswith("FALSE ALARM")}
         return [
-            replace(f, detail=f"{DOUBT} {doubts[f.title.casefold()]} {f.detail}")
-            if f.title.casefold() in doubts else f
+            replace(f, detail=f"{DOUBT} {doubts[_issue(f)]} {f.detail}")
+            if _issue(f) in doubts else f
             for f in self.findings
         ]
+
+    def also_reported(self, finding: Finding) -> list[str]:
+        """Other pages with the same issue, which were not checked one by one."""
+        return sorted({f.url for f in self.findings if _issue(f) == _issue(finding)}
+                      - {finding.url})
 
     def _confirm(self, finding: Finding) -> str:
         # an exposed file is open to anyone, so a failed login must not block its re-check

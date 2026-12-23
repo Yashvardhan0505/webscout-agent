@@ -78,7 +78,7 @@ def log_in(client, login: Login, password: str) -> str:
     action, fields = _fill(client.get(login.url), login, password)
     response = client.request("POST", action, data=fields)
     for _ in range(5):
-        if not response.is_redirect:
+        if not response.has_redirect_location:
             break
         response = client.get(urljoin(str(response.url), response.headers["location"]))
     if not shows_login(response, login):

@@ -20,8 +20,8 @@ from webscout.cli import _json_report, _ownership_steps
 from webscout.fixes import fix_config, fix_hint
 from webscout.report import html_report
 from webscout.scope import ScopeGuard, is_local_target
-from webscout.verify import make_token, verify_ownership
-from webscout.webrun import scan_site
+from webscout.verify import saved_token, verify_ownership
+from webscout.webrun import scan_site, step_statuses
 
 _CHECKS = {
     "xss": "Reflected XSS", "sqli": "SQL injection", "exposure": "Exposed files",
@@ -74,14 +74,17 @@ def _show_results(engagement, host: str) -> None:
             if (cfg := fix_config(f.title)):
                 st.code(cfg, language=None)
             st.html(f'<div class="ws-sub">Checked at {escape(f.url)}</div>')
-    verdicts = {(a.finding.title, a.finding.url): a.verdict for a in assessments}
+            if (others := engagement.also_reported(f)):
+                st.html('<div class="ws-sub">Also reported, not checked one by one:<br>'
+                        + "<br>".join(map(escape, others)) + "</div>")
+    verdicts = {a.finding: a.verdict for a in assessments}
     col1, col2 = st.columns(2)
     col1.download_button("Download HTML report", html_report(engagement),
                          file_name="webscout-report.html", mime="text/html")
     col2.download_button(
         "Download JSON",
         _json_report(engagement.target, host, engagement.findings,
-                     {"security-headers": "ok"}, verdicts),
+                     step_statuses(engagement), verdicts),
         file_name="webscout-findings.json", mime="application/json")
 
 
@@ -90,7 +93,7 @@ def _owned(target: str, host: str) -> bool:
     if is_local_target(host):
         st.html(f'<div class="ws-sub">● {escape(host)} is local, so no ownership check is needed.</div>')
         return True
-    token = st.session_state.setdefault("token", make_token())
+    token = st.session_state.setdefault(f"token {host}", saved_token(host))
     if st.session_state.get("verified_host") != host:
         st.html(_label("Prove you own this site"))
         st.code(_ownership_steps(target, token), language=None, wrap_lines=True)

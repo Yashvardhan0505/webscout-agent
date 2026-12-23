@@ -1,6 +1,7 @@
 import httpx
+import pytest
 
-from webscout.checks import evaluate_headers
+from webscout.checks import WEAK_CSP, evaluate_headers
 
 
 def _resp(url, headers):
@@ -62,3 +63,47 @@ def test_commented_out_or_empty_meta_does_not_count():
         <meta name="referrer" content="">"""
     )
     assert {"Missing Content-Security-Policy", "Missing Referrer-Policy"} <= titles
+
+
+def _titles(**headers):
+    headers = {k.replace("_", "-"): v for k, v in headers.items()}
+    return {f.title for f in evaluate_headers(_resp("https://example.com/", headers), "u")}
+
+
+@pytest.mark.parametrize("name, value, title, useless", [
+    ("x-content-type-options", "banana", "Missing X-Content-Type-Options: nosniff", True),
+    ("x-content-type-options", "NoSniff", "Missing X-Content-Type-Options: nosniff", False),
+    ("strict-transport-security", "max-age=0", "Missing Strict-Transport-Security (HSTS)", True),
+    ("strict-transport-security", "includeSubDomains; Max-Age=300",
+     "Missing Strict-Transport-Security (HSTS)", False),
+    ("referrer-policy", "unsafe-url", "Missing Referrer-Policy", True),
+    ("referrer-policy", "no-referrer, strict-origin-when-cross-origin",
+     "Missing Referrer-Policy", False),
+    ("x-frame-options", "ALLOWALL", "No clickjacking protection", True),
+    ("x-frame-options", "SAMEORIGIN, SAMEORIGIN", "No clickjacking protection", False),
+    ("content-security-policy", "frame-ancestors *", "No clickjacking protection", True),
+])
+def test_a_header_counts_only_if_its_value_protects(name, value, title, useless):
+    assert (title in _titles(**{name: value})) is useless
+
+
+@pytest.mark.parametrize("policy, weak", [
+    ("default-src * 'unsafe-inline'", True),
+    ("upgrade-insecure-requests", True),
+    ("default-src 'self'; script-src 'self' 'unsafe-inline'", True),
+    ("script-src https:", True),
+    ("script-src 'nonce-abc' *", True),
+    ("default-src 'self'", False),
+    ("default-src 'none'; style-src 'unsafe-inline'", False),
+    ("script-src 'nonce-abc' 'unsafe-inline'", False),
+    ("script-src 'nonce-abc' 'strict-dynamic' https: 'unsafe-inline'", False),
+    ("upgrade-insecure-requests, script-src 'self'", False),
+])
+def test_weak_csp(policy, weak):
+    titles = _titles(content_security_policy=policy)
+    assert (WEAK_CSP in titles) is weak and "Missing Content-Security-Policy" not in titles
+
+
+def test_a_useless_value_is_shown_as_evidence():
+    found = evaluate_headers(_resp("http://e.com/", {"referrer-policy": "unsafe-url"}), "u")
+    assert any(f.evidence == "referrer-policy: unsafe-url" for f in found)

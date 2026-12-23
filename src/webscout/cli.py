@@ -18,6 +18,7 @@ from .audit import AuditLog
 from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
+from .errors import ScopeError
 from .findings import SEVERITIES, Finding
 from .fixes import APPLY, FILENAME, fix_config, fix_hint, propose_fixes
 from .login import PASSWORD_VARIABLE
@@ -81,7 +82,7 @@ def _print(findings: list[Finding], host: str) -> None:
 
 def _json_report(target, host, findings, sources, verdicts) -> str:
     """Findings as structured JSON for scripts and CI. verdicts maps a
-    (title, url) pair to its agent verdict, empty when the agent did not run."""
+    finding to its agent verdict, empty when the agent did not run."""
     counts: dict[str, int] = {}
     for f in findings:
         counts[f.severity] = counts.get(f.severity, 0) + 1
@@ -91,8 +92,8 @@ def _json_report(target, host, findings, sources, verdicts) -> str:
                 "detail": f.detail, "evidence": f.evidence, "fix": fix_hint(f.title)}
         if (cfg := fix_config(f.title)):
             item["config"] = cfg
-        if (f.title, f.url) in verdicts:
-            item["verdict"] = verdicts[(f.title, f.url)]
+        if f in verdicts:
+            item["verdict"] = verdicts[f]
         items.append(item)
     return json.dumps({
         "target": target, "host": host,
@@ -131,6 +132,9 @@ def _authorize(args) -> tuple[RoE, bool] | None:
             print("give a target, or --roe <file>", file=sys.stderr)
             return None
         roe = RoE(target=args.target, rate_per_second=args.rate)
+    if not roe.rate_per_second > 0:
+        print("the request rate must be more than 0", file=sys.stderr)
+        return None
 
     try:
         guard = ScopeGuard(roe.target, allowed_ports=roe.allowed_ports)
@@ -217,7 +221,7 @@ def _engage(args) -> int:
         scanners["ZAP"] = lambda: external("zap", run_zap_baseline)
     with SafeClient(
         roe.target, verified=verified, rate_per_second=roe.rate_per_second, audit=audit,
-        allowed_ports=roe.allowed_ports, logged_in=roe.login is not None, avoid=roe.avoid,
+        allowed_ports=roe.allowed_ports, avoid=roe.avoid,
     ) as client:
         engagement = Engagement(
             roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
@@ -264,6 +268,9 @@ def _scan(args) -> int:
     except httpx.HTTPError as exc:  # target down/unreachable: report, don't crash
         print(f"could not reach {host}: {exc}", file=sys.stderr)
         return 3
+    except ScopeError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
     sources = {"security-headers": "ok"}
 
     scan_url = page_url(target)
@@ -287,7 +294,7 @@ def _scan(args) -> int:
             except (BrainError, BudgetExceeded) as exc:
                 print(f"agent stopped: {exc} (spent ${brain.cost_usd:.4f})", file=sys.stderr)
                 return 4
-    verdicts = {(a.finding.title, a.finding.url): a.verdict for a in (assessments or [])}
+    verdicts = {a.finding: a.verdict for a in (assessments or [])}
 
     if args.db:
         with FindingStore(args.db) as store:
