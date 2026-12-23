@@ -35,6 +35,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Eval for the AI-written executive summary (`lab/ai-summary/summary_eval.py`), the
+  counterpart to the judge eval: it scores each summary in code — grounded (no invented
+  finding/number), leads with the worst severity, 2–4 sentences with no markdown — runs
+  the real report path, and `--selftest` checks the scorer with no model.
 - CSRF exposure via `SameSite=None` session cookie: the cookie check now flags a session
   cookie explicitly set `SameSite=None` (medium) — the browser sends it on cross-site
   requests, so without a CSRF token another site can act as the logged-in user. This is
