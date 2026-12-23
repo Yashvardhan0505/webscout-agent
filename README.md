@@ -206,7 +206,7 @@ It judges a link by the words in its URL, so use a test copy of the site if a pl
 
 ## Finding real bugs: reflected XSS
 
-Beyond missing headers, WebScout actively tests the inputs it finds for **reflected cross-site scripting**: it sends a harmless random marker into each search box and URL parameter and checks whether it comes back into the page uncleaned. Only safe GET requests, never a form that changes something.
+Beyond missing headers, WebScout actively tests the inputs it finds for **reflected cross-site scripting**: it sends a harmless random marker into each search box and URL parameter and checks whether it comes back into the page uncleaned. Only safe GET requests, never a form that changes something. It catches two contexts: a raw marker that survives into the page body (so `<` and `>` are not escaped), and a marker reflected inside a quoted HTML attribute — single- or double-quoted — where the attribute's own delimiter quote survives unescaped, which allows an event-handler injection even when `<` and `>` are escaped.
 
 On DVWA it finds the reflected-XSS bug at the "low" security level and reports nothing at "impossible", where the input is escaped. That gap is the point: it tells a broken page from a fixed one, with the exact URL and the reflected snippet as proof.
 
