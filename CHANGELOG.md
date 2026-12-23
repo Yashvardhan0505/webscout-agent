@@ -35,6 +35,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- AI-prioritised probing: with a live model, the active checks' request budget is spent
+  on the pages the model judges most promising first. Bounded by design — the model only
+  reorders already-discovered, scope-filtered pages (never adds a URL or widens scope),
+  SafeClient still gates every request, and any page left out is kept last so nothing is
+  skipped. New `rank_inputs()` on the brains and `prioritise()` helper. No-op without a
+  model or on failure (discovered order kept).
 - AI-authored executive summary: with a live model (`--live`/`--ollama`), the model
   writes the client report's executive summary from the confirmed findings (severity,
   title and location only — never raw evidence), and the report labels it as AI-written.

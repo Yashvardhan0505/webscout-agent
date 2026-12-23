@@ -98,6 +98,8 @@ So the AI is a weak sorter, not a safety net — which is why WebScout leans on 
 
 Where the model earns its place is as the report's **author**: with a live model configured, it writes the client-facing executive summary from the confirmed findings (see [Report](#report)). That is the right division of labour — code decides what is true, the model puts it in plain language for a non-technical reader.
 
+A live model also **drives** the probing a little: before the active checks run, it ranks the discovered pages so the limited request budget is spent on the most promising first. This is deliberately bounded — the model only *reorders* pages the crawler already found and that are already scope-filtered; it can never add a URL or widen scope, SafeClient still gates every request, and any page it leaves out is kept (just last), so nothing discovered is skipped. On the small practice sites this changes little; it matters on a large site with more inputs than the budget can reach.
+
 ## What I learned
 
 - **Code beats the AI where code can decide.** Missing headers are now checked in code: 8 of 8 right every time, where the model got 7. The model also called a real XSS bug a false alarm after WebScout's own test had proven it, so code now confirms those too.

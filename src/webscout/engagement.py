@@ -33,7 +33,7 @@ from .scope import page_url
 from .sqli import sqli_check
 from .ssti import ssti_check
 from .traversal import path_traversal_check
-from .xss import reflected_xss_check
+from .xss import prioritise, reflected_xss_check
 
 
 @dataclass
@@ -329,6 +329,10 @@ class Engagement:
             self._api = discover_api(self._client, self._pages, script_text=self._script_text)
             if self._api:
                 note += f", {len(self._api)} API endpoint(s) from scripts"
+            # with a live model, let it spend the probe budget on the most promising
+            # pages first; it can only reorder what was discovered, never widen scope
+            self._pages = prioritise(self.brain, self.target, self._pages)
+            self._api = prioritise(self.brain, self.target, self._api)
         if self._client.cut_short:
             note += f", {self._client.cut_short} large response(s) read only in part"
         self.coverage = f"{len(self._pages)} page(s) found{note}"

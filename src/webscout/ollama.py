@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 
 from .agentloop import Done, ToolCall
-from .claude import _SUMMARY_SYSTEM, FETCH, SYSTEM, BrainError
+from .claude import _SUMMARY_SYSTEM, FETCH, SYSTEM, BrainError, _rank
 
 _TOOL = {"type": "function", "function": {
     "name": FETCH["name"],
@@ -69,12 +69,14 @@ class OllamaBrain:
         text = (message.get("content") or "").strip()
         return Done(text or "INCONCLUSIVE: the model gave no answer")
 
-    def narrate(self, prompt: str) -> str:
-        """One free-form completion for the report's executive summary (no tools)."""
+    def narrate(self, prompt: str, *, system: str = _SUMMARY_SYSTEM, max_tokens: int = 0) -> str:
+        """One free-form completion (no tools) for prose the report needs: the executive
+        summary, or a page ranking. max_tokens is accepted for a common interface; Ollama
+        is capped by num_ctx instead."""
         try:
             response = self._http.post("/api/chat", json={
                 "model": self.model,
-                "messages": [{"role": "system", "content": _SUMMARY_SYSTEM},
+                "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": prompt}],
                 "stream": False,
                 "options": {"num_ctx": 8192, "temperature": 0},
@@ -85,5 +87,8 @@ class OllamaBrain:
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             raise BrainError(f"Ollama call failed: {exc}") from exc
         if not text:
-            raise BrainError("the model gave no summary")
+            raise BrainError("the model gave no answer")
         return text
+
+    def rank_inputs(self, target: str, labels: list[str]) -> list[int]:
+        return _rank(self.narrate, target, labels)
