@@ -31,6 +31,7 @@ from .postforms import post_form_check
 from .redirectcheck import open_redirect_check
 from .scope import page_url
 from .sqli import sqli_check
+from .ssti import ssti_check
 from .traversal import path_traversal_check
 from .xss import reflected_xss_check
 
@@ -200,7 +201,8 @@ class Engagement:
         login: Login | None = None, password: str = "",
         login2: Login | None = None, password2: str = "", test_idor: bool = False,
         test_xss: bool = False,
-        test_sqli: bool = False, test_exposure: bool = False, test_redirect: bool = False,
+        test_sqli: bool = False, test_ssti: bool = False,
+        test_exposure: bool = False, test_redirect: bool = False,
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
         test_post_write: bool = False, test_authz: bool = False,
         allow_state_changing: bool = False,
@@ -221,6 +223,7 @@ class Engagement:
         self._password2 = password2
         self._test_idor = test_idor
         self._test_xss, self._test_sqli = test_xss, test_sqli
+        self._test_ssti = test_ssti
         self._test_traversal = test_traversal
         self._test_auth_post = test_auth_post
         self._test_post_write = test_post_write
@@ -242,6 +245,8 @@ class Engagement:
               if test_xss else []),
             *([Objective("Look for SQL injection (active, safe GET probes)", self._sqli)]
               if test_sqli else []),
+            *([Objective("Look for template injection (active, safe GET probes)", self._ssti)]
+              if test_ssti else []),
             *([Objective("Look for path traversal / file inclusion (safe GET probes)",
                          self._traversal)]
               if test_traversal else []),
@@ -318,9 +323,9 @@ class Engagement:
             raise LoginError("the session ended while mapping, so the pages can't be trusted")
         if not self._pages:
             raise RuntimeError("the target returned no HTML page")
-        if self._test_xss or self._test_sqli or self._test_auth_post:
+        if self._test_xss or self._test_sqli or self._test_ssti or self._test_auth_post:
             self._script_text = _read_scripts(self._client, self._pages)
-        if self._test_xss or self._test_sqli:
+        if self._test_xss or self._test_sqli or self._test_ssti:
             self._api = discover_api(self._client, self._pages, script_text=self._script_text)
             if self._api:
                 note += f", {len(self._api)} API endpoint(s) from scripts"
@@ -359,6 +364,13 @@ class Engagement:
         found = sqli_check(self._client, self._pages + self._api)
         self.findings += found
         return f"{len(found)} SQL-injection finding(s)"
+
+    def _ssti(self) -> str:
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = ssti_check(self._client, self._pages + self._api)
+        self.findings += found
+        return f"{len(found)} template-injection finding(s)"
 
     def _auth_sqli(self) -> str:
         found = auth_sqli_check(

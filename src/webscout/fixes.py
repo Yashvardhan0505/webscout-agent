@@ -49,6 +49,9 @@ GUIDANCE = {
     "CORS allows any origin with credentials":
         "never combine Access-Control-Allow-Origin: * with Access-Control-Allow-Credentials; "
         "name the specific trusted origins instead",
+    "Server-side template injection":
+        "never render user input as a template; pass it as data to a fixed template and keep "
+        "the template engine in a sandbox",
     "Open folder listing":
         "turn listings off (Apache: `Options -Indexes`) and move private files out of the web folder",
     "Server version disclosed":

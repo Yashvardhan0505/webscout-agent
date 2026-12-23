@@ -35,6 +35,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Server-side template injection (SSTI) check: a safe arithmetic-differential probe
+  that sends `{{a*b}}` / `${a*b}` / `#{a*b}` with random factors and flags an input
+  only when the product is computed in place of the expression (not echoed). Active
+  GET check under `engage`, gated by `ssti` in the RoE checks (on by default).
 - CORS misconfiguration check: a safe, read-only probe that sends a made-up `Origin`
   and flags a server that reflects it into `Access-Control-Allow-Origin` (medium, or
   high when credentials are allowed), or that combines `*` with credentials. A plain

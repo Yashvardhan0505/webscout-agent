@@ -236,6 +236,7 @@ def _engage(args) -> int:
             login=roe.login, password=password,
             login2=roe.login2, password2=password2, test_idor="idor" in roe.checks,
             test_xss="xss" in roe.checks, test_sqli="sqli" in roe.checks,
+            test_ssti="ssti" in roe.checks,
             test_traversal="traversal" in roe.checks,
             test_exposure="exposure" in roe.checks,
             test_redirect="redirect" in roe.checks,

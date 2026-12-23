@@ -25,7 +25,8 @@ from webscout.verify import saved_token, verify_ownership
 from webscout.webrun import scan_site, step_statuses
 
 _CHECKS = {
-    "xss": "Reflected XSS", "sqli": "SQL injection", "exposure": "Exposed files",
+    "xss": "Reflected XSS", "sqli": "SQL injection", "ssti": "Template injection",
+    "exposure": "Exposed files",
     "traversal": "Path traversal", "redirect": "Open redirects", "cookies": "Cookie flags",
 }
 _GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
