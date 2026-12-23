@@ -37,7 +37,10 @@ background:linear-gradient(#070d10,#15444b 60%,#0a1214);color:#f0f5f4;font:16px 
 class _Loading(BaseHTTPRequestHandler):
     """Fills the window while the web app loads, then hands over its port."""
 
+    connected = threading.Event()  # set once the browser window reaches this server
+
     def do_GET(self) -> None:
+        _Loading.connected.set()
         icon = Path(__file__).with_name("icon.png")
         kind, body = {"/": ("text/html", _LOADING),
                       "/icon.png": ("image/png", icon.read_bytes())}.get(self.path, ("text/plain", b""))
@@ -123,6 +126,12 @@ def main() -> None:
     # pythonw has no console, so without this the first print would crash
     sys.stdout = sys.stderr = open(data / "webscout.log", "w", encoding="utf-8", buffering=1)
     window = _open_window(browser, port, data)
+    # On the first launch after install, Edge opens a fresh profile and can drop the port
+    # from the --app URL, landing on a dead http://127.0.0.1 instead of the loading page.
+    # If the window never reaches the loading server, re-open it on the now-warm profile.
+    if not _Loading.connected.wait(8):
+        window.terminate()
+        window = _open_window(browser, port, data)
     threading.Thread(target=_end_with, args=(window, port, data), daemon=True).start()
     try:
         from streamlit.web.cli import main as streamlit

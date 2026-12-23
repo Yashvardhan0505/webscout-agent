@@ -6,6 +6,16 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-23
+
+### Fixed
+
+- **Windows app: first launch after install.** Edge opens a fresh browser profile on the very
+  first run and can drop the port from the `--app` URL, so the window landed on a dead
+  `http://127.0.0.1` ("can't reach this page") while the app server was in fact running. The
+  launcher now detects that the window never reached the loading page and re-opens it on the
+  now-warm profile. Later launches were unaffected.
+
 ## [0.1.5] - 2026-12-23
 
 ### Changed

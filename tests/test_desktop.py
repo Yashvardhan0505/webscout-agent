@@ -31,6 +31,22 @@ def test_the_loading_page_does_not_count_as_ready():
         server.server_close()
 
 
+def test_a_request_marks_the_window_connected():
+    # the launcher re-opens the window when this never fires (first-run Edge drops the port)
+    import threading
+    import urllib.request
+    desktop._Loading.connected.clear()
+    server = desktop.ThreadingHTTPServer(("127.0.0.1", 0), desktop._Loading)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        assert not desktop._Loading.connected.is_set()
+        urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/").read()
+        assert desktop._Loading.connected.wait(1), "a GET must mark the window connected"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows mutex")
 def test_only_one_copy_claims_the_app():
     import ctypes
