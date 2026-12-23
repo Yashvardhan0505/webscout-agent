@@ -47,7 +47,7 @@ def enter(window, target):
 def engagement(target=LOCAL, status="done", findings=()):
     found = [NS(finding=f, verdict="CONFIRMED") for f in findings]
     return NS(target=target, findings=list(findings), assessments=found, coverage="", login=None,
-              brain=None, also_reported=lambda f: [],
+              brain=None, untested=lambda: [], also_reported=lambda f: [],
               objectives=[NS(title="Map the site", status=status, result="<img src=x>")])
 
 

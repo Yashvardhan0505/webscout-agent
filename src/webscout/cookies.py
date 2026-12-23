@@ -38,6 +38,7 @@ def cookies_check(client, base_url: str, extra=()) -> list[Finding]:
     try:
         first = client.get(base_url)  # the session cookie is usually set on first contact
     except (httpx.HTTPError, ScopeError):
+        client.untested += 1
         return []
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()

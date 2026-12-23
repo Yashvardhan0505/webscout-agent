@@ -17,7 +17,7 @@ import httpx
 
 from .errors import ScopeError
 from .findings import Finding
-from .xss import _build
+from .xss import MAX_REQUESTS, _build, unique_inputs
 
 _CANARY = "webscout-redirect.example"  # reserved name, never resolves; we never fetch it
 _PAYLOADS = (f"https://{_CANARY}/", f"//{_CANARY}/")
@@ -62,32 +62,26 @@ def goes_to_canary(response: httpx.Response) -> bool:
     return urlsplit(target).hostname == _CANARY
 
 
-def open_redirect_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
+def open_redirect_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Finding]:
     findings: list[Finding] = []
-    seen: set[tuple[str, str]] = set()
-    sent = 0
-    for page_url, response in pages:
-        for action, fields, param in _candidates(page_url, response.text):
-            if sent >= max_requests:
-                return findings
-            if (action, param) in seen:
+    targets = (("", *c) for url, response in pages for c in _candidates(url, response.text))
+    for _, action, fields, param in unique_inputs(client, targets, max_requests // len(_PAYLOADS)):
+        failed = False
+        for payload in _PAYLOADS:
+            url = _build(action, {**fields, param: payload})
+            try:
+                r = client.get(url)
+            except (httpx.HTTPError, ScopeError):
+                failed = True
                 continue
-            seen.add((action, param))
-            for payload in _PAYLOADS:
-                url = _build(action, {**fields, param: payload})
-                if client.is_risky(url):
-                    continue
-                try:
-                    r = client.get(url)
-                    sent += 1
-                except (httpx.HTTPError, ScopeError):
-                    continue
-                if goes_to_canary(r):
-                    findings.append(Finding(
-                        "redirect", "medium", "Open redirect", url,
-                        f"The {param} parameter sets where the site forwards a visitor, with no "
-                        "check, so a crafted link can send them to any other site.",
-                        evidence=f"redirects to {r.headers['location']}",
-                    ))
-                    break
+            if goes_to_canary(r):
+                findings.append(Finding(
+                    "redirect", "medium", "Open redirect", url,
+                    f"The {param} parameter sets where the site forwards a visitor, with no "
+                    "check, so a crafted link can send them to any other site.",
+                    evidence=f"redirects to {r.headers['location']}",
+                ))
+                break
+        else:
+            client.untested += failed
     return findings

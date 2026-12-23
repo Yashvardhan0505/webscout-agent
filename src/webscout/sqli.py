@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import re
 from html import escape as _html_escape
+from urllib.parse import parse_qsl, urlsplit
 from urllib.parse import quote as _url_quote
 
 from .findings import Finding
-from .xss import _build, _snippet, _targets
+from .xss import MAX_REQUESTS, _build, _snippet, page_inputs
 
+BOOLEAN_TITLE = "SQL injection (boolean-based)"
 _ERROR = re.compile(
     r"SQL syntax|SQLSTATE|mysqli?_|Unclosed quotation|quoted string not properly terminated"
     r"|ORA-\d|sqlite3|pg_query|syntax error|SQLiteException|Npgsql|ODBC",
@@ -44,34 +46,33 @@ def _norm(body: str, *payloads: str) -> str:
     return re.sub(r"\s+", " ", body).strip()
 
 
-def sqli_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
+# string-context first, then numeric-context (an unquoted id); one hit is enough
+_PAIRS = (("' AND '1'='1", "' AND '1'='2"), (" AND 1=1", " AND 1=2"))
+_COST = 4 + 2 * len(_PAIRS)  # the most requests one input can take
+
+
+def _boolean_hit(base_val: str, base: str, pair, bodies) -> bool:
+    """A true condition reproduces the normal page and a false one changes it."""
+    toks = (base_val, base_val + pair[0], base_val + pair[1])  # strip the same from all three
+    base_n, true_n, false_n = (_norm(body, *toks) for body in (base, *bodies))
+    return true_n == base_n and false_n != base_n
+
+
+def sqli_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Finding]:
     findings: list[Finding] = []
-    seen: set[tuple[str, str]] = set()
-    sent = 0
-    for page_url, response in pages:
-        for where, action, fields, param in _targets(page_url, response.text):
-            if sent + 3 > max_requests:  # need at least the error pair and its control
-                return findings
-            key = (action, param)
-            if key in seen:
-                continue
-            seen.add(key)
-            base_val = fields.get(param) or "1"
+    for where, action, fields, param in page_inputs(client, pages, max_requests // _COST):
+        base_val = fields.get(param) or "1"
 
-            def probe(value: str, action=action, fields=fields, param=param) -> str:
-                nonlocal sent
-                sent += 1
-                return client.get(_build(action, {**fields, param: value})).text
+        def probe(value: str, action=action, fields=fields, param=param) -> str:
+            return client.get(_build(action, {**fields, param: value})).text
 
-            try:
-                base = probe(base_val)
-                quote = probe(base_val + "'")
-                error = _ERROR.search(quote)
-                # any unknown value may lead to a page that merely mentions SQL errors
-                if error and _ERROR.search(probe(base_val + "x")):
-                    error = None
-            except Exception:  # off-scope/risky/unreachable: skip this input
-                continue
+        try:
+            base = probe(base_val)
+            quote = probe(base_val + "'")
+            error = _ERROR.search(quote)
+            # any unknown value may lead to a page that merely mentions SQL errors
+            if error and _ERROR.search(probe(base_val + "x")):
+                error = None
             if error and not _ERROR.search(base):
                 findings.append(Finding(
                     "sqli", "high", "SQL injection (error-based)",
@@ -81,38 +82,42 @@ def sqli_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
                     evidence=_snippet(quote, error.group(0)),
                 ))
                 continue
-            if sent + 3 > max_requests:  # a stability fetch plus one true/false pair
-                continue
             # a page that differs between two identical requests (a CSRF token, a clock)
             # can't be judged by difference: skip it rather than guess from the churn.
+            if _norm(base, base_val) != _norm(probe(base_val), base_val):
+                continue
+        except Exception:  # off-scope/risky/unreachable: skip this input
+            client.untested += 1
+            continue
+        failed = False
+        for pair in _PAIRS:
             try:
-                base2 = probe(base_val)
+                bodies = [probe(base_val + suffix) for suffix in pair]
             except Exception:
+                failed = True
                 continue
-            if _norm(base, base_val) != _norm(base2, base_val):
-                continue
-            # string-context first, then numeric-context (an unquoted id); one hit is enough
-            for t_suffix, f_suffix in (("' AND '1'='1", "' AND '1'='2"),
-                                       (" AND 1=1", " AND 1=2")):
-                if sent + 2 > max_requests:
-                    break
-                true_val, false_val = base_val + t_suffix, base_val + f_suffix
-                try:
-                    is_true, is_false = probe(true_val), probe(false_val)
-                except Exception:
-                    continue
-                toks = (base_val, true_val, false_val)  # strip the same values from all three
-                base_n, true_n, false_n = (
-                    _norm(base, *toks), _norm(is_true, *toks), _norm(is_false, *toks)
-                )
-                if true_n == base_n and false_n != base_n:
-                    findings.append(Finding(
-                        "sqli", "high", "SQL injection (boolean-based)",
-                        _build(action, {**fields, param: true_val}),
-                        f"The {where} changes the query's logic: a true condition reproduces the "
-                        "normal page while a false one changes it, so the input is not parameterised.",
-                        evidence=f"true condition: {len(is_true)} bytes, "
-                                 f"false condition: {len(is_false)} bytes",
-                    ))
-                    break
+            if _boolean_hit(base_val, base, pair, bodies):
+                findings.append(Finding(
+                    "sqli", "high", BOOLEAN_TITLE,
+                    _build(action, {**fields, param: base_val + pair[0]}),
+                    f"The {where} changes the query's logic: a true condition reproduces the "
+                    "normal page while a false one changes it, so the input is not parameterised.",
+                    evidence=f"true condition: {len(bodies[0])} bytes, "
+                             f"false condition: {len(bodies[1])} bytes",
+                ))
+                break
+        else:
+            client.untested += failed
     return findings
+
+
+def confirm_boolean(client, url: str) -> bool:
+    """Send the three requests behind a boolean finding again."""
+    for name, value in parse_qsl(urlsplit(url).query, keep_blank_values=True):
+        for pair in _PAIRS:
+            if value.endswith(pair[0]):
+                base_val = value.removesuffix(pair[0])
+                base, *bodies = (client.get(_build(url, {name: base_val + suffix})).text
+                                 for suffix in ("", *pair))
+                return _boolean_hit(base_val, base, pair, bodies)
+    return False

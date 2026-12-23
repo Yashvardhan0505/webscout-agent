@@ -29,16 +29,18 @@ def missing_auth_check(authed_client, pages, logged_in_text, *,
     anon = authed_client.without_session()
     sent = 0
     for url, authed in pages:
-        if sent >= max_requests:
-            break
         # only pages we actually saw logged in (the marker proves that view)
         if "html" not in authed.headers.get("content-type", "").lower() \
                 or logged_in_text not in authed.text:
+            continue
+        if sent >= max_requests:
+            authed_client.untested += 1
             continue
         try:
             resp = anon.get(url)
             sent += 1
         except Exception:  # off-scope/risky/unreachable: skip
+            authed_client.untested += 1
             continue
         if resp.status_code == 200 \
                 and "html" in resp.headers.get("content-type", "").lower() \

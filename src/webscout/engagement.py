@@ -43,6 +43,7 @@ class Objective:
     run: Callable[[], str]  # does the work and returns a one-line result
     status: str = "pending"  # pending, running, done or failed
     result: str = ""
+    untested: int = 0  # inputs, pages or scripts it skipped
 
 
 class _Links(HTMLParser):
@@ -122,6 +123,7 @@ def map_site(
     note = f", {risky} risky link(s) skipped" if risky else ""
     left = len(queue) + len(defer)
     if left:
+        client.untested += left
         note += f", stopped at the {max_pages}-request limit with {left} link(s) left"
     return pages, note
 
@@ -135,7 +137,7 @@ _API_CALL = re.compile(r"""["'`](/[\w/.-]*\?[\w.-]+=)""")
 _SCRIPT_SRC = re.compile(r"""(?:src|href)=["']([^"']+\.js)["']""")
 
 
-def _read_scripts(client, pages, max_scripts: int = 15) -> dict[str, str]:
+def _read_scripts(client, pages, max_scripts: int = 40) -> dict[str, str]:
     """URL -> text of the site's own in-scope script files."""
     scripts, seen_s, texts = [], set(), {}
     for url, response in pages:
@@ -143,20 +145,21 @@ def _read_scripts(client, pages, max_scripts: int = 15) -> dict[str, str]:
             continue
         scripts += [urljoin(url, m) for m in _SCRIPT_SRC.findall(response.text)]
     for src in scripts:
-        if len(seen_s) >= max_scripts:
-            break
         absu = urldefrag(src).url
         if absu in seen_s or not client.scope.in_scope(absu) or client.is_risky(absu):
             continue
         seen_s.add(absu)
+        if len(seen_s) > max_scripts:
+            client.untested += 1
+            continue
         try:
             texts[absu] = client.get(absu).text
         except httpx.HTTPError:
-            continue
+            client.untested += 1
     return texts
 
 
-def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 20,
+def discover_api(client, pages, *, max_scripts: int = 40, max_endpoints: int = 20,
                  script_text: str | None = None):
     """Read the site's own script files to find the API addresses a JavaScript
     app calls, so the XSS and SQL-injection checks can reach pages that have no
@@ -172,13 +175,14 @@ def discover_api(client, pages, *, max_scripts: int = 15, max_endpoints: int = 2
             else script_text)
     found, seen_u = [], set()
     for path in sorted(set(_API_CALL.findall(text))):
-        if len(found) >= max_endpoints:
-            break
         absu = urldefrag(urljoin(base, path)).url
         if (absu in seen_u or not client.scope.in_scope(absu)
                 or client.is_risky(absu)):
             continue
         seen_u.add(absu)
+        if len(found) >= max_endpoints:
+            client.untested += 1
+            continue
         try:
             response = client.get(absu)
         except httpx.HTTPError:
@@ -289,6 +293,7 @@ class Engagement:
         """Work one objective. A failure is recorded, so a check that did not run
         never looks clean; an interrupt or a brain problem leaves it pending."""
         objective.status = "running"
+        before = self._client.untested
         try:
             objective.result = objective.run()
             objective.status = "done"
@@ -297,6 +302,14 @@ class Engagement:
             raise
         except Exception as exc:  # scanners and networks fail in many ways
             objective.status, objective.result = "failed", str(exc)
+        objective.untested = self._client.untested - before
+        if objective.untested:
+            objective.result += f", {objective.untested} not tested"
+
+    def untested(self) -> list[str]:
+        """The finished steps that skipped something, for every report to show."""
+        return [f"{o.title}: {o.untested} not tested" for o in self.objectives
+                if o.status == "done" and o.untested]
 
     def _start(self) -> str:
         """The target on the scheme and port it really answers on. The path is kept:

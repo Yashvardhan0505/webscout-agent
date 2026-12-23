@@ -84,6 +84,7 @@ def exposure_check(client, base_url: str, *, max_hidden: int = 10) -> list[Findi
         try:
             response = client.get(url)
         except (httpx.HTTPError, ScopeError):
+            client.untested += 1
             continue
         match = proof.search(response.text) if response.status_code == 200 else None
         if match:

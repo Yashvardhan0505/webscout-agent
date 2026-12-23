@@ -6,6 +6,19 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1]
+
+### Fixed
+
+- **Inputs could go untested without a word.** Each check stopped after 40 requests, so path
+  traversal covered about 4 inputs and SQL injection about 6. The limit is now 400, and
+  `/item?id=1` and `/item?id=2` count as one input.
+- The app and every report now say how many pages, scripts or inputs a check skipped, whether from
+  a limit or because the site did not answer. A report with gaps no longer gets an A.
+- CORS, cookie, template-injection and boolean SQL-injection findings are re-tested in code, so
+  they no longer read "unconfirmed" without an AI model.
+- Software on CISA's list is now INCONCLUSIVE, not CONFIRMED: a version label is not proof of a hole.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

@@ -44,7 +44,7 @@ def test_kev_confirm_refetches_and_matches():
     f = Finding("kev", "medium", "Software with known-exploited vulnerabilities",
                 "http://127.0.0.1:3000/", "", "Server: Apache/2.4.29")
     verdict = proof_verdict(c, f)
-    assert verdict and "CONFIRMED" in verdict
+    assert verdict.startswith("INCONCLUSIVE")  # a name is not proof of a hole
 
 
 def test_products_named_only_core_keep_their_vendor():

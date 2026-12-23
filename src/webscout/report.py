@@ -22,7 +22,7 @@ _POSTURE = [
     ("medium", "C", "Some issues to fix."),
     ("low", "B", "Minor hardening recommended."),
 ]
-_GRADE_COLOR = {"A": "#2e7d32", "B": "#fbc02d", "C": "#f57c00", "D": "#d32f2f", "F": "#7b1fa2"}
+_GRADE_COLOR = {"A": "#2e7d32", "B": "#fbc02d", "C": "#f57c00", "D": "#d32f2f", "F": "#7b1fa2", "?": "#616161"}
 
 
 def _posture(counts: dict[str, int]) -> tuple[str, str]:
@@ -57,11 +57,11 @@ def _summary(target: str, assessments, counts: dict[str, int]) -> str:
     """A plain-language paragraph a non-technical client can read: what was scanned,
     the headline result, and what to do next."""
     if not assessments:
-        return (f"WebScout scanned {target} and confirmed no security issues with the "
+        return (f"WebScout scanned {target} and found no security issues with the "
                 "checks it ran. Scan again after each change to stay clear.")
     serious = counts.get("critical", 0) + counts.get("high", 0)
     top = assessments[0].finding  # assessments arrive sorted most-severe first
-    bits = [f"WebScout scanned {target} and confirmed {len(assessments)} issue(s)."]
+    bits = [f"WebScout scanned {target} and found {len(assessments)} issue(s)."]
     if serious:
         bits.append(f'{serious} need prompt attention; the most serious is '
                     f'"{top.title}" ({top.severity}).')
@@ -133,6 +133,10 @@ def html_report(engagement, *, prepared_by: str = "", ai_summary: bool = False) 
     brain = type(engagement.brain).__name__
     model = getattr(engagement.brain, "model", "")
     grade, headline = _posture(counts)
+    unfinished = [o for o in engagement.objectives if o.status != "done"]
+    skipped = engagement.untested()
+    if grade == "A" and (unfinished or skipped):  # a top grade needs a full scan
+        grade, headline = "?", "No serious issues found, but not everything was tested."
     summary = (_ai_summary(engagement, assessments) if ai_summary else None)
     ai_written = summary is not None
     if not ai_written:
@@ -159,7 +163,9 @@ def html_report(engagement, *, prepared_by: str = "", ai_summary: bool = False) 
           for sev in reversed(SEVERITIES) if sev in counts),
         "</ul>",
     ]
-    unfinished = [o for o in engagement.objectives if o.status != "done"]
+    if skipped:
+        out.append('<p class="warn"><strong>Not everything was tested.</strong> A request limit was '
+                   "reached or the site did not answer.<br>" + "<br>".join(map(_esc, skipped)) + "</p>")
     if unfinished:
         out.append('<p class="warn"><strong>Incomplete: this is not a clean result.</strong><br>'
                    + "<br>".join(f"{_esc(o.title)}: {_esc(o.status)}"

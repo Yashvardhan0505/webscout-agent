@@ -15,6 +15,8 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 from .findings import Finding
 from .login import _Forms
 
+# per check: about 80 seconds at the default rate
+MAX_REQUESTS = 400
 _TEXT = ("text", "search", "email", "url", "tel", "")
 
 
@@ -35,6 +37,24 @@ def _targets(page_url: str, html: str):
         for i in inputs:
             if i.get("name") and i.get("type", "text").lower() in _TEXT:
                 yield f"form field {i['name']}", action, dict(fields), i["name"]
+
+
+def unique_inputs(client, targets, limit: int) -> list:
+    """The first `limit` different inputs; the rest are counted in client.untested. One input
+    with another value (/item?id=1 and /item?id=2) is the same input."""
+    found, seen = [], set()
+    for target in targets:
+        _, action, fields, param = target
+        keys = {(action, param), (_build(action, {**fields, param: ""}), param)}
+        if not keys & seen:
+            found.append(target)
+        seen |= keys
+    client.untested += max(0, len(found) - limit)
+    return found[:limit]
+
+
+def page_inputs(client, pages, limit: int) -> list:
+    return unique_inputs(client, (t for url, r in pages for t in _targets(url, r.text)), limit)
 
 
 def prioritise(brain, target: str, pages):
@@ -78,62 +98,47 @@ def _snippet(body: str, needle: str, width: int = 40) -> str:
     return re.sub(r"\s+", " ", chunk).strip()
 
 
-def reflected_xss_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
+def reflected_xss_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Finding]:
     """Probe each GET input across the mapped pages once; report inputs whose raw
     `<tag>` marker survives into the response (so the page does not escape HTML)."""
     findings: list[Finding] = []
-    seen: set[tuple[str, str]] = set()
-    sent = 0
-    for page_url, response in pages:
-        for where, action, fields, param in _targets(page_url, response.text):
-            if sent >= max_requests:
-                return findings
-            key = (action, param)
-            if key in seen:
-                continue
-            seen.add(key)
-            needle = "ws" + secrets.token_hex(4)
-            payload = f"{needle}<x>"  # raw < and > come back only if nothing escapes them
-            url = _build(action, {**fields, param: payload})
-            try:
-                reply = client.get(url)
-            except Exception:  # off-scope/risky/unreachable: skip this input, keep going
-                continue
-            sent += 1
-            body = reply.text
+    for where, action, fields, param in page_inputs(client, pages, max_requests // 2):
+        needle = "ws" + secrets.token_hex(4)
+        payload = f"{needle}<x>"  # raw < and > come back only if nothing escapes them
+        url = _build(action, {**fields, param: payload})
+        # body-tag escaping is not the whole story: a value reflected inside a quoted
+        # attribute is dangerous if the attribute's own delimiter quote survives, even
+        # where < and > are escaped. One probe carries both a raw ' and a raw ", each
+        # after its own marker; we report only the quote that delimits the attribute, so
+        # a harmless non-delimiter quote (a raw ' left inside a "..." value) is not a hit.
+        attr = f"{needle}a'{needle}b\"ws"  # marker a + raw ', marker b + raw "
+        aurl = _build(action, {**fields, param: attr})
+        try:
+            reply = client.get(url)
             # a payload echoed in JSON or another non-HTML body can't run as script
-            is_html = "html" in reply.headers.get("content-type", "").lower()
-            if payload in body and is_html:  # reflected, not escaped, in an HTML page
+            if "html" not in reply.headers.get("content-type", "").lower():
+                continue
+            if payload in reply.text:  # reflected, not escaped, in an HTML page
                 findings.append(Finding(
                     "xss", "high", "Reflected cross-site scripting (XSS)", url,
                     f"The {where} is reflected into the page without escaping, so a crafted "
                     "link can run script in a visitor's browser.",
-                    evidence=_snippet(body, needle),
+                    evidence=_snippet(reply.text, needle),
                 ))
                 continue
-            # body-tag escaping is not the whole story: a value reflected inside a quoted
-            # attribute is dangerous if the attribute's own delimiter quote survives, even
-            # where < and > are escaped. One probe carries both a raw ' and a raw ", each
-            # after its own marker; we report only the quote that delimits the attribute, so
-            # a harmless non-delimiter quote (a raw ' left inside a "..." value) is not a hit.
-            if not is_html or sent >= max_requests:
-                continue
-            attr = f"{needle}a'{needle}b\"ws"  # marker a + raw ', marker b + raw "
-            aurl = _build(action, {**fields, param: attr})
-            try:
-                abody = client.get(aurl).text
-            except Exception:
-                continue
-            sent += 1
-            quote = _attr_breakout(abody, needle)
-            if quote:
-                findings.append(Finding(
-                    "xss", "high", "Reflected XSS (HTML attribute)", aurl,
-                    f"The {where} is reflected inside a {quote}-quoted HTML attribute whose "
-                    f"{quote} quote is not escaped, so a crafted value can add an event handler "
-                    "that runs script even though < and > are escaped.",
-                    evidence=_snippet(abody, needle),
-                ))
+            abody = client.get(aurl).text
+        except Exception:  # off-scope/risky/unreachable: skip this input, keep going
+            client.untested += 1
+            continue
+        quote = _attr_breakout(abody, needle)
+        if quote:
+            findings.append(Finding(
+                "xss", "high", "Reflected XSS (HTML attribute)", aurl,
+                f"The {where} is reflected inside a {quote}-quoted HTML attribute whose "
+                f"{quote} quote is not escaped, so a crafted value can add an event handler "
+                "that runs script even though < and > are escaped.",
+                evidence=_snippet(abody, needle),
+            ))
     return findings
 
 

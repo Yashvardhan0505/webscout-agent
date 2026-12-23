@@ -110,9 +110,10 @@ def auth_sqli_check(client, pages, base: str, *, script_text: str = "",
         targets += _form_targets(url, response.text)
 
     for label, url, fields, ident, pwfield, kind in targets:
-        if sent + 2 > max_requests:
-            break
         if url in done:
+            continue
+        if sent + 2 > max_requests:
+            client.untested += 1
             continue
         pw = secrets.token_hex(4)
         benign = "ws" + secrets.token_hex(3)
@@ -127,6 +128,7 @@ def auth_sqli_check(client, pages, base: str, *, script_text: str = "",
             r0 = send(benign)
             rb = send(benign + _BYPASS)
         except Exception:  # off-scope/risky/refused/unreachable: skip this target
+            client.untested += 1
             continue
         r0b = None  # a second wrong login, fetched only when the robust signal needs it
         narrow = 200 <= rb.status_code < 300 and not 200 <= r0.status_code < 300
@@ -148,6 +150,7 @@ def auth_sqli_check(client, pages, base: str, *, script_text: str = "",
             done.add(url)
             continue
         if sent + 2 > max_requests:
+            client.untested += 1
             continue
         try:
             rq = send(benign + "'")

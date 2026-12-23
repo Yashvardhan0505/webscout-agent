@@ -51,9 +51,12 @@ def idor_check(client_a, client_b, pages, *, max_requests: int = 40) -> list[Fin
     sent = 0
     for page_url, _ in pages:
         for key, value in parse_qsl(urlsplit(page_url).query, keep_blank_values=True):
-            if not _ID.match(value) or (page_url, key) in seen or sent + 3 > max_requests:
+            if not _ID.match(value) or (page_url, key) in seen:
                 continue
             seen.add((page_url, key))
+            if sent + 3 > max_requests:
+                client_a.untested += 1
+                continue
             other = _with(page_url, key, _mutate(value))
             try:
                 a_real = _norm(client_a.get(page_url).text)
@@ -61,6 +64,7 @@ def idor_check(client_a, client_b, pages, *, max_requests: int = 40) -> list[Fin
                 b_resp = client_b.get(page_url)
                 sent += 3
             except Exception:  # off-scope/risky/unreachable: skip this input
+                client_a.untested += 1
                 continue
             b_real = _norm(b_resp.text)
             selects = a_real != a_other and len(a_real) >= 20  # the id picks a real object

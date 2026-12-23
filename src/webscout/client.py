@@ -54,6 +54,7 @@ class SafeClient:
         self._audit = audit
         self._avoid = tuple(avoid)
         self.cut_short = 0  # responses larger than MAX_BODY
+        self.untested = 0  # inputs, pages and scripts a check had to skip; reports must say so
         self._client = httpx.Client(
             transport=transport, timeout=timeout, follow_redirects=False
         )

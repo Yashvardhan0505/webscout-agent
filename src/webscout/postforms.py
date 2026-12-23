@@ -121,15 +121,19 @@ def post_form_check(client, pages, *, max_requests: int = 30) -> list[Finding]:
     for page_url, response in pages:
         for action, fields, text in _post_forms(page_url, response.text):
             for field in text:
-                if (action, field) in seen or sent + 1 > max_requests:
+                if (action, field) in seen:
                     continue
                 seen.add((action, field))
+                if sent + 1 > max_requests:
+                    client.untested += 1
+                    continue
                 marker = "ws" + secrets.token_hex(4)
                 payload = marker + "<x>"
                 try:
                     r = client.request("POST", action, data={**fields, field: payload})
                     sent += 1
                 except Exception:  # off-scope/risky/refused/unreachable
+                    client.untested += 1
                     continue
                 html = "html" in r.headers.get("content-type", "")
                 submitted.append((marker, action, html and payload in r.text))
@@ -157,8 +161,11 @@ def post_form_check(client, pages, *, max_requests: int = 30) -> list[Finding]:
     # re-fetch the mapped pages once; a marker that persists is stored XSS
     stored: dict[str, tuple[str, str]] = {}
     for page_url, _ in pages:
-        if not submitted or sent + 1 > max_requests:
+        if not submitted:
             break
+        if sent + 1 > max_requests:
+            client.untested += 1
+            continue
         try:
             resp = client.get(page_url)
             sent += 1

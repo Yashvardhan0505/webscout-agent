@@ -45,20 +45,24 @@ def incomplete_note(engagement) -> str:
     """What to tell the user when steps did not run, or "" when all did: a check that
     did not run must never look clean."""
     missed = [o for o in engagement.objectives if o.status != "done"]
+    skipped = len(engagement.untested())
+    partial = (f"{skipped} step(s) had to skip some pages or inputs, so no findings there does "
+               "not mean they are safe. The plan shows how many.") if skipped else ""
     if not missed:
-        return ""
+        return partial
     note = (f"{len(missed)} step(s) did not finish, so this scan is incomplete. "
             "See the plan for which.")
     if any(w in (o.result or "").lower() for o in missed
            for w in ("timed out", "timeout", "connect", "read error", "temporarily")):
         note += (" The site may have been asleep — free hosts sleep when idle. Open it "
                  "in your browser to wake it, then scan again.")
-    return note
+    return f"{note} {partial}".strip()
 
 
 def step_statuses(engagement: Engagement) -> dict[str, str]:
     """Each step's outcome for the JSON report, so a failed one never looks clean."""
-    return {o.title: "ok" if o.status == "done" else f"error: {o.result or o.status}"
+    return {o.title: f"error: {o.result or o.status}" if o.status != "done"
+            else f"partial: {o.untested} not tested" if o.untested else "ok"
             for o in engagement.objectives}
 
 

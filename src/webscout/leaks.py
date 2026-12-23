@@ -102,6 +102,7 @@ def _ask(anon, url: str) -> tuple[str, str] | None:
                 "accept": "application/json, text/event-stream"})
             proof, title = _MCP_REPLY, MCP_TITLE
     except (httpx.HTTPError, ScopeError):
+        anon.untested += 1
         return None
     match = proof.search(response.text) if response.status_code == 200 else None
     return (title, re.sub(r"\s+", " ", match.group(0))[:120]) if match else None
@@ -142,6 +143,7 @@ def leaks_check(client, base_url: str, pages, scripts: dict[str, str]) -> list[F
                 MCP_TITLE: "An MCP server gives AI agents tools and data. This one starts a "
                            "conversation with any stranger. Fine if it is meant to be public.",
             }[title], proof))
+    client.untested += anon.untested
     seen = set()
     for url, response in pages:
         for f in _framework_findings(client.scope.host, url, response.text):

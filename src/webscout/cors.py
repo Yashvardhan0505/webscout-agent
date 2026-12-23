@@ -20,6 +20,7 @@ def cors_check(client, base_url: str) -> list[Finding]:
     try:
         resp = client.get(base_url, headers={"Origin": _PROBE})
     except (httpx.HTTPError, ScopeError):
+        client.untested += 1
         return []
     allow = resp.headers.get("access-control-allow-origin", "").strip()
     creds = resp.headers.get("access-control-allow-credentials", "").strip().lower() == "true"

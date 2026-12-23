@@ -14,7 +14,7 @@ import re
 import secrets
 
 from .findings import Finding
-from .xss import _build, _snippet, _targets
+from .xss import MAX_REQUESTS, _build, _snippet, page_inputs
 
 # Known-safe files to read as proof. /etc/passwd is deliberately absent: its name
 # trips the safety filter, and these prove the same bug.
@@ -59,53 +59,41 @@ def _rfi_probe(client, action: str, fields: dict, param: str) -> Finding | None:
     )
 
 
-def path_traversal_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
+def path_traversal_check(client, pages, *, max_requests: int = MAX_REQUESTS) -> list[Finding]:
     """Probe each GET input across the mapped pages; report inputs that read back
     a system file. Only content the probe newly reveals counts, so a page that
     already mentions one of these markers is not a false alarm."""
     findings: list[Finding] = []
-    seen: set[tuple[str, str]] = set()
-    sent = 0
-    for page_url, response in pages:
-        for where, action, fields, param in _targets(page_url, response.text):
-            if sent >= max_requests:
-                return findings
-            key = (action, param)
-            if key in seen:
-                continue
-            seen.add(key)
-            if sent >= max_requests:
-                return findings
-            rfi = _rfi_probe(client, action, fields, param)  # code execution is the worst case
-            sent += 1
-            if rfi:
-                findings.append(rfi)
-                continue
+    cost = 2 + len(_PAYLOADS)
+    for where, action, fields, param in page_inputs(client, pages, max_requests // cost):
+        rfi = _rfi_probe(client, action, fields, param)  # code execution is the worst case
+        if rfi:
+            findings.append(rfi)
+            continue
+        try:
+            base = client.get(_build(action, fields)).text
+        except Exception:  # off-scope/risky/unreachable: skip this input
+            client.untested += 1
+            continue
+        if _MARKER.search(base):  # the page says this on its own; no signal here
+            continue
+        failed = False
+        for payload in _PAYLOADS:
+            url = _build(action, {**fields, param: payload})
             try:
-                base = client.get(_build(action, fields)).text
-                sent += 1
-            except Exception:  # off-scope/risky/unreachable: skip this input
+                body = client.get(url).text
+            except Exception:
+                failed = True
                 continue
-            if _MARKER.search(base):  # the page says this on its own; no signal here
-                continue
-            for payload in _PAYLOADS:
-                if sent >= max_requests:
-                    return findings
-                url = _build(action, {**fields, param: payload})
-                if client.is_risky(url):
-                    continue
-                try:
-                    body = client.get(url).text
-                    sent += 1
-                except Exception:
-                    continue
-                hit = _MARKER.search(body)
-                if hit:
-                    findings.append(Finding(
-                        "traversal", "high", "Path traversal / file inclusion", url,
-                        f"The {where} is used to build a file path with no limit, so a crafted "
-                        "value reads files outside the web folder (or runs them, if included).",
-                        evidence=_snippet(body, hit.group(0)),
-                    ))
-                    break
+            hit = _MARKER.search(body)
+            if hit:
+                findings.append(Finding(
+                    "traversal", "high", "Path traversal / file inclusion", url,
+                    f"The {where} is used to build a file path with no limit, so a crafted "
+                    "value reads files outside the web folder (or runs them, if included).",
+                    evidence=_snippet(body, hit.group(0)),
+                ))
+                break
+        else:
+            client.untested += failed
     return findings

@@ -86,7 +86,8 @@ def test_request_budget_is_respected():
     pages = [_page(client, f"p{n}") for n in range(10)]
     calls.clear()
     reflected_xss_check(client, pages, max_requests=3)
-    assert len(calls) == 3
+    assert len(calls) == 2  # one whole input; the other nine are counted, not forgotten
+    assert client.untested == 9
 
 
 def test_engagement_runs_xss_only_when_asked():

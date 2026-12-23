@@ -117,10 +117,10 @@ def test_request_budget_is_respected():
     client = _client(handler)
     pages = [_page(client, f"p{n}") for n in range(5)]
     calls.clear()
-    sqli_check(client, pages, max_requests=5)
-    # base, quote, stability refetch, then the string-context true/false pair = 5;
-    # the numeric pair and the next input would exceed the budget.
-    assert len(calls) == 5
+    sqli_check(client, pages, max_requests=8)
+    # base, quote, stability refetch, then the string and numeric true/false pairs
+    assert len(calls) == 7
+    assert client.untested == 4  # the inputs that did not fit
 
 
 def test_engagement_runs_sqli_only_when_asked():

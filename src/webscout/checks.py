@@ -11,11 +11,15 @@ from html.parser import HTMLParser
 import httpx
 
 from .client import SafeClient
+from .cookies import cookies_check
+from .cors import cors_check
 from .errors import ScopeError
 from .findings import Finding
 from .fixes import GUIDANCE
 from .kev import known_exploited_from_header
 from .redirectcheck import goes_to_canary
+from .sqli import BOOLEAN_TITLE, confirm_boolean
+from .ssti import confirm_ssti
 
 # (header name, severity, title, detail, https_only)
 _HEADER_RULES = [
@@ -281,9 +285,9 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
                                           resp.headers.get("x-powered-by", ""))
         if not hit:
             return None
-        return (f"CONFIRMED (checked in code): the response still reveals {hit[0].title()}, "
-                f"which is in CISA's Known Exploited Vulnerabilities catalog. "
-                f"Fix: {GUIDANCE[finding.title]}.")
+        return (f"INCONCLUSIVE (checked in code): the site still says it runs {hit[0].title()}, "
+                "which has bugs used in real attacks. Whether yours is patched can't be seen from "
+                f"outside, so check the version. Fix: {GUIDANCE[finding.title]}.")
     if finding.check == "idor":  # the cross-account read was proven at scan time
         try:
             body = client.get(finding.url).text  # re-prove the object is still there
@@ -311,6 +315,20 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): the injected code ran again and returned its "
                 f"computed output. Fix: {GUIDANCE[finding.title]}.")
+    if finding.check in ("cors", "cookies", "ssti") or finding.title == BOOLEAN_TITLE:
+        try:
+            if finding.check == "ssti":
+                again = confirm_ssti(client, finding.url)
+            elif finding.title == BOOLEAN_TITLE:
+                again = confirm_boolean(client, finding.url)
+            else:  # without a session: a site sets its cookie on the first visit only
+                look = cors_check if finding.check == "cors" else cookies_check
+                again = any((f.title, f.evidence) == (finding.title, finding.evidence)
+                            for f in look(client.without_session(), finding.url))
+        except (httpx.HTTPError, ScopeError):
+            return None
+        return ("CONFIRMED (checked in code): the same test gave the same result again. "
+                f"Fix: {GUIDANCE[finding.title]}.") if again else None
     if finding.check == "leaks":
         from .leaks import leak_verdict  # looks again without a session
         return leak_verdict(client, finding, GUIDANCE[finding.title])

@@ -57,6 +57,8 @@ def _report(engagement: Engagement) -> str:
         lines += [f"- {o.title}: {o.status}" + (f" ({o.result})" if o.result else "")
                   for o in unfinished]
         lines.append("")
+    if skipped := engagement.untested():
+        lines += ["## Not everything was tested", "", *(f"- {s}" for s in skipped), ""]
     lines += [f"## Issues judged: {len(engagement.assessments)}", ""]
     for a in engagement.assessments:
         f = a.finding
