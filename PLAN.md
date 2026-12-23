@@ -15,14 +15,18 @@ An AI agent that checks **websites you own** for security problems, **confirms e
 
 **"Proof, not guesses."** Normal scanners report many false alarms. Our agent safely re-tests each finding and attaches evidence, so it reports only confirmed issues. We prove it with numbers:
 
-| Measured on OWASP Juice Shop | Scanners alone | Scanners + our agent |
+| Measured on OWASP Juice Shop 20.5.0 | Scanners alone (ZAP + Nuclei) | Scanners + WebScout |
 |---|---|---|
-| Real issues found | ? | ? |
-| False alarms | ? | ? |
-| Time per scan | ? | ? |
-| AI cost per scan | n/a | ? |
+| Real issues found | 7 surfaced, but only **4 flagged correctly** — 3 mishandled (redirect: wrong proof; stack-trace leak: mislabelled as *pass*; open `/ftp`: a robots.txt clue, never followed) | every alert re-tested in code; the real ones **confirmed with evidence**, the 3 clues are what the agent is built to follow |
+| False alarms | **~8** (socket.io "clickjacking", session-id-in-URL, private-IP, timestamp; + Nuclei non-issues) | **0** — dubious findings are marked inconclusive/info, never confirmed |
+| Time per scan | minutes per tool (ZAP AJAX spider ~3 min) | + seconds of code re-checks (a fresh homepage pass ran in 15 s) |
+| AI cost per scan | n/a | **~$0** — confirmations settle in code; the model judges only the ambiguous leftovers |
 
-This table is the centrepiece of the README.
+Numbers from `lab/baseline/` (ZAP basic + AJAX, Nuclei, and WebScout runs against Juice Shop
+20.5.0, Dec 2026) plus a fresh WebScout pass on the current code. "Scanners + WebScout" is the
+agent re-judging the scanner alerts — confirming each real issue in code and dropping the
+noise; a full active-check pass (XSS/SQLi via `engage`) is a larger run, so these are the
+passive/import figures. This comparison is the centrepiece of the README story.
 
 ### Direction (proposed 2026-12-21): autonomous agent, safety enforced in code
 
