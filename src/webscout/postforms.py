@@ -23,6 +23,23 @@ _TEXT = ("text", "search", "email", "url", "tel", "")
 _SKIP = ("password",)  # a login form is the auth check's job, not this one
 
 
+def _placeholder(inp: dict) -> str:
+    """A valid-looking value for a field we are not injecting, so a form with other
+    required fields still submits (an empty required field would be rejected and nothing
+    stored). Shaped by input type where the shape matters."""
+    t = inp.get("type", "text").lower()
+    tag = "ws" + secrets.token_hex(2)
+    if t == "email":
+        return f"{tag}@ws.test"
+    if t == "url":
+        return f"https://ws.test/{tag}"
+    if t in ("number", "range"):
+        return "1"
+    if t == "tel":
+        return "5550100"
+    return tag
+
+
 def _post_forms(page_url: str, html: str):
     """(action, fields, text_field_names) for each POST form that is not a login."""
     forms = _Forms()
@@ -37,7 +54,10 @@ def _post_forms(page_url: str, html: str):
         if not text:
             continue
         action = urldefrag(urljoin(page_url, attrs.get("action", "") or page_url)).url
-        fields = {i["name"]: i.get("value", "") for i in inputs if i.get("name")}
+        # empty fields get a valid placeholder so other required fields don't block the
+        # submit; the field we inject is overwritten with the payload by the caller.
+        fields = {i["name"]: (i.get("value") or _placeholder(i))
+                  for i in inputs if i.get("name")}
         yield action, fields, text
 
 

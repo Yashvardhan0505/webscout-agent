@@ -110,7 +110,7 @@ A clean result does not mean a site is safe. These are known gaps, checked again
 - **SQL injection that shows no database error** is still missed on a page that changes on every load: a CSRF token or a clock makes the before/after comparison unreliable, so it is skipped rather than guessed. (Numeric-context inputs and pages that echo the probe encoded are now covered.)
 - **Login SQL injection** (opt-in) is still missed on a form that returns the same status *and* the same redirect for both a failed and a successful login, differing only in the page body.
 - **XSS** in a *single-quoted* HTML attribute, or in a `<script>` / event-handler (JavaScript) context, is missed — the attribute check covers double-quoted attributes only.
-- **Stored XSS** (opt-in) is missed on forms with more than one required field.
+- **Stored XSS** (opt-in) is still missed when a required field is a `<select>` (dropdown) or has a server-side format the filled-in placeholder doesn't match; plain required text/email/url/number fields are now filled in so they no longer block it.
 - **JavaScript apps** are only partly covered: there is no real browser, so addresses built while the page runs are not found.
 - **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the *query* (not an id in the path or a header, and missed on pages with a per-request token).
 - **Not tested at all:** business logic and file uploads.

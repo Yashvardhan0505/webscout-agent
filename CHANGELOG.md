@@ -8,6 +8,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Changed
 
+- The opt-in POST-form checks (stored/reflected XSS, create-time SQL errors) fill a
+  form's other fields with a valid, type-appropriate placeholder instead of leaving
+  them empty, so a form with more than one required field now submits and its stored
+  XSS is found.
 - The login SQL-injection bypass check (opt-in) no longer relies on the failed login
   being a non-2xx status: it compares the injected attempt's outcome (redirect target,
   else status) against two different wrong logins, so a form that answers 200 on failure

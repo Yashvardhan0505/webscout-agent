@@ -46,6 +46,27 @@ def test_finds_stored_xss():
     assert "<x>" in findings[0].evidence
 
 
+def test_stored_xss_found_despite_another_required_field():
+    # a second required field ("name") must be filled or the POST is rejected; the old
+    # code left it empty, so nothing was stored and the stored XSS was missed.
+    form = ('<form method="post" action="/gb"><input name="name" required>'
+            '<textarea name="msg"></textarea><button name="b">go</button></form>')
+    saved: list[str] = []
+
+    def handler(request):
+        if request.method == "POST":
+            data = _submitted(request)
+            if not data.get("name"):  # required: an empty submission is rejected
+                return httpx.Response(400, html="name required")
+            saved.append(data.get("msg", ""))
+            return httpx.Response(200, html="<p>thanks</p>")
+        return httpx.Response(200, html=form + "".join(f"<p>{v}</p>" for v in saved))
+
+    client = _client(handler)
+    findings = post_form_check(client, [_page(client)])
+    assert any(f.title == "Stored cross-site scripting (XSS)" for f in findings)
+
+
 def test_escaped_output_is_not_flagged():
     client = _client(_guestbook(escape=True))
     assert post_form_check(client, [_page(client)]) == []
