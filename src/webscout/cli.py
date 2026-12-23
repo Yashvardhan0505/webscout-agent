@@ -18,6 +18,7 @@ from .audit import AuditLog
 from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
+from .errors import ScopeError
 from .findings import SEVERITIES, Finding
 from .fixes import APPLY, FILENAME, fix_config, fix_hint, propose_fixes
 from .login import PASSWORD_VARIABLE
@@ -217,7 +218,7 @@ def _engage(args) -> int:
         scanners["ZAP"] = lambda: external("zap", run_zap_baseline)
     with SafeClient(
         roe.target, verified=verified, rate_per_second=roe.rate_per_second, audit=audit,
-        allowed_ports=roe.allowed_ports, logged_in=roe.login is not None, avoid=roe.avoid,
+        allowed_ports=roe.allowed_ports, avoid=roe.avoid,
     ) as client:
         engagement = Engagement(
             roe.target, client, brain, scanners=scanners, max_cost_usd=roe.max_cost_usd,
@@ -264,6 +265,9 @@ def _scan(args) -> int:
     except httpx.HTTPError as exc:  # target down/unreachable: report, don't crash
         print(f"could not reach {host}: {exc}", file=sys.stderr)
         return 3
+    except ScopeError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
     sources = {"security-headers": "ok"}
 
     scan_url = page_url(target)

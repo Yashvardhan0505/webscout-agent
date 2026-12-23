@@ -60,14 +60,13 @@ def _report(engagement: Engagement) -> str:
     lines += [f"## Issues judged: {len(engagement.assessments)}", ""]
     for a in engagement.assessments:
         f = a.finding
-        pages = sorted({x.url for x in engagement.findings
-                        if x.title.casefold() == f.title.casefold()})
+        others = engagement.also_reported(f)
         lines += [f"### [{f.severity}] {f.title}", "", f"Checked at {f.url}: {a.verdict}", ""]
         if f.detail:
             lines += [f.detail, ""]
-        if len(pages) > 1:
+        if others:
             lines += ["Also reported, not checked one by one:",
-                      *(f"- {url}" for url in pages if url != f.url), ""]
+                      *(f"- {url}" for url in others), ""]
     lines.append(f"AI cost: ${engagement.brain.cost_usd:.4f}")
     return "\n".join(lines)
 

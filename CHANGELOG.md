@@ -4,6 +4,30 @@ All notable changes to WebScout Agent are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- Links that look like they delete or change something are now refused in every scan,
+  not only when logged in.
+- The rules file rejects unknown settings, unknown checks and a quoted
+  `allow_state_changing: "false"`, which used to count as true.
+- Responses are cut at 5 MB, so a link to a huge file cannot fill the memory.
+
+### Changed
+
+- High and critical findings are confirmed one by one. One "false alarm" no longer
+  marks others with the same title.
+- In the web app's JSON report, `scanners` now lists every step of the scan.
+
+### Fixed
+
+- Scanning `http://` judged the redirect to HTTPS instead of the site. A redirect to
+  another host now stops the scan and names the address to use.
+- The web app's JSON report said "ok" when the scan had failed, and so did a crashed Nuclei.
+- CSRF cookies were reported as stealable login cookies, and a cookie with "secure" in
+  its name passed the Secure check.
+
 ## [0.1.3] - 2026-12-23
 
 ### Added

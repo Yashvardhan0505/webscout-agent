@@ -33,6 +33,7 @@ def test_run_nuclei_applies_rate_limit_and_keeps_safe_flags(monkeypatch):
 
     class _P:
         stdout = ""
+        returncode = 0
 
     def _run(cmd, **kw):
         captured["cmd"] = cmd

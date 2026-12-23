@@ -21,10 +21,14 @@ from .errors import ScopeError, VerificationError
 from .ratelimit import RateLimiter
 from .scope import ScopeGuard
 
-# links a logged-in scan must never open: they end the session or change things
+# links a scan must never open: they end the session or change things
 _RISKY = re.compile(
     r"(log|sign)[-_]?(out|off)|delete|remove|destroy|reset|setup|install|passw", re.IGNORECASE
 )
+
+
+# larger bodies are cut, so one big download cannot fill the memory
+MAX_BODY = 5_000_000
 
 
 class SafeClient:
@@ -36,7 +40,6 @@ class SafeClient:
         rate_per_second: float = 5.0,
         audit: AuditLog | None = None,
         allowed_ports=(),
-        logged_in: bool = False,
         avoid=(),
         transport: httpx.BaseTransport | None = None,
         timeout: float = 10.0,
@@ -49,26 +52,22 @@ class SafeClient:
             )
         self._rl = RateLimiter(rate_per_second)
         self._audit = audit
-        self._logged_in = logged_in
         self._avoid = tuple(avoid)
+        self.cut_short = 0  # responses larger than MAX_BODY
         self._client = httpx.Client(
             transport=transport, timeout=timeout, follow_redirects=False
         )
 
-    def is_risky(self, url: str, *, unlinked: bool = False) -> bool:
+    def is_risky(self, url: str) -> bool:
         """True for a URL the owner excluded, or one that looks like it changes
-        something when this client is used for a logged-in scan. An `unlinked`
-        address, read from a script or robots.txt, is held to that even logged out:
-        no visitor would click it.
+        something. Being logged out does not make such a link safe.
 
         shortcut: judges by the words in the URL, so a harmless-looking link can
         still change data; list such paths under `avoid` in the RoE.
         """
         parts = urlsplit(url)
         path = unquote(f"{parts.path}?{parts.query}")
-        return any(word in path for word in self._avoid) or (
-            (self._logged_in or unlinked) and _RISKY.search(path) is not None
-        )
+        return any(word in path for word in self._avoid) or _RISKY.search(path) is not None
 
     def request(
         self, method: str, url: str, *, data: dict | None = None, json: dict | None = None
@@ -79,10 +78,34 @@ class SafeClient:
         self._rl.wait()
         if self._audit is not None:
             self._audit.record(target=self.scope.host, method=method, url=url)
-        return self._client.request(method, url, data=data, json=json)
+        with self._client.stream(method, url, data=data, json=json) as response:
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                body += chunk
+                if len(body) >= MAX_BODY:
+                    self.cut_short += 1
+                    break
+        # the body is already decoded, so the headers that describe its encoding must go
+        headers = [(k, v) for k, v in response.headers.multi_items()
+                   if k not in ("content-encoding", "content-length", "transfer-encoding")]
+        return httpx.Response(response.status_code, headers=headers,
+                              content=bytes(body[:MAX_BODY]), request=response.request)
 
     def get(self, url: str) -> httpx.Response:
         return self.request("GET", url)
+
+    def settle(self, url: str) -> httpx.Response:
+        """GET a start address, following redirects that stay in scope (http to
+        https, usually), so the real page is judged and not the redirect."""
+        for _ in range(5):
+            response = self.get(url)
+            if not response.is_redirect:
+                return response
+            url = str(response.url.join(response.headers["location"]))
+            if not self.scope.in_scope(url):
+                raise ScopeError(f"{response.url} redirects to {url}, which is outside the "
+                                 "approved scope; to scan it, make it the target")
+        raise ScopeError(f"{response.url} redirects too many times")
 
     def location_in_scope(self, response: httpx.Response) -> bool:
         """True if this response's redirect target is still in scope."""

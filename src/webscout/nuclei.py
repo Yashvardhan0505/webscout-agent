@@ -63,4 +63,6 @@ def run_nuclei(
     if rate_per_second:
         cmd += ["-rl", str(max(1, int(rate_per_second)))]  # cap requests/sec like SafeClient
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    if proc.returncode:  # a run that failed must never look clean
+        raise RuntimeError(f"nuclei exited with {proc.returncode}: {proc.stderr.strip()[-300:]}")
     return parse_nuclei_jsonl(proc.stdout)

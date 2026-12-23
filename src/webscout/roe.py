@@ -7,7 +7,7 @@ stage. Rules in code, not just in a document.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 import yaml
 
@@ -29,6 +29,9 @@ class RoE:
     allow_state_changing: bool = False
 
 
+OPT_IN_CHECKS = ("auth-post", "post-write")
+
+
 def load_roe(path: str) -> RoE:
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
@@ -36,6 +39,17 @@ def load_roe(path: str) -> RoE:
         raise ValueError("roe file must be a mapping of settings")
     if not data.get("target"):
         raise ValueError("roe: 'target' is required")
+    # a misspelled safety setting must not be silently ignored
+    unknown = set(data) - {f.name for f in fields(RoE)}
+    if unknown:
+        raise ValueError(f"roe: unknown setting(s): {', '.join(sorted(map(str, unknown)))}")
+    checks = data.get("checks") or list(RoE.checks)
+    known = (*RoE.checks, *OPT_IN_CHECKS)
+    if not isinstance(checks, list) or any(c not in known for c in checks):
+        raise ValueError(f"roe: 'checks' must be a list from: {', '.join(known)}")
+    allow_state_changing = data.get("allow_state_changing", False)
+    if not isinstance(allow_state_changing, bool):  # the text "false" would count as true
+        raise ValueError("roe: 'allow_state_changing' must be true or false, without quotes")
     avoid = data.get("avoid") or []
     if not isinstance(avoid, list) or not all(isinstance(a, str) and a for a in avoid):
         raise ValueError("roe: 'avoid' must be a list of paths")
@@ -50,8 +64,8 @@ def load_roe(path: str) -> RoE:
         allowed_ports=tuple(int(p) for p in (data.get("allowed_ports") or [])),
         rate_per_second=float(data.get("rate_per_second", 5.0)),
         max_cost_usd=float(data.get("max_cost_usd", 0.50)),
-        checks=tuple(data.get("checks") or RoE.checks),
+        checks=tuple(checks),
         avoid=tuple(avoid),
         login=login,
-        allow_state_changing=bool(data.get("allow_state_changing", False)),
+        allow_state_changing=allow_state_changing,
     )

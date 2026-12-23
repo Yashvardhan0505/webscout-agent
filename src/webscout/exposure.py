@@ -63,7 +63,7 @@ def exposure_check(client, base_url: str, *, max_hidden: int = 10) -> list[Findi
 
     findings = []
     for url, ((severity, title, detail), proof) in wanted.items():
-        if not client.scope.in_scope(url) or client.is_risky(url, unlinked=True):
+        if not client.scope.in_scope(url) or client.is_risky(url):
             continue
         try:
             response = client.get(url)

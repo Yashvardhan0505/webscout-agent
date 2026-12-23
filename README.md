@@ -145,9 +145,8 @@ Opens a terminal app that shows the rules and a plan. Nothing is sent until you 
 
 ### Logging in
 
-To scan pages behind a login, add a **test account** to the rules file (see `roe.example.yaml`), put `WEBSCOUT_PASSWORD=...` in `.env`, and run `engage --roe roe.yaml`. While logged in:
+To scan pages behind a login, add a **test account** to the rules file (see `roe.example.yaml`), put `WEBSCOUT_PASSWORD=...` in `.env`, and run `engage --roe roe.yaml`. Links that log out, delete, reset or change passwords are never opened, logged in or not, and you can list more under `avoid`. While logged in:
 
-- links that log out, delete, reset or change passwords are never opened, and you can list more under `avoid`
 - the AI can only fetch pages the scan already found, and never sees the session cookie's value
 - if the login fails or the session ends, the report says the scan is incomplete
 

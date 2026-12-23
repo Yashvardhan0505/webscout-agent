@@ -9,7 +9,7 @@ URL = "http://127.0.0.1:3000/"
 
 
 def _client(handler):
-    return SafeClient(URL, rate_per_second=1000, logged_in=True,
+    return SafeClient(URL, rate_per_second=1000,
                       transport=httpx.MockTransport(handler))
 
 

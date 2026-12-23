@@ -46,7 +46,7 @@ class Site:
         return httpx.Response(200, html=INNER + '<a href="/inner">i</a>')
 
     def client(self, **kwargs):
-        return SafeClient(URL, rate_per_second=1000, logged_in=True,
+        return SafeClient(URL, rate_per_second=1000,
                           transport=httpx.MockTransport(self), **kwargs)
 
 

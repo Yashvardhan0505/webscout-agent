@@ -179,4 +179,5 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
 
 
 def security_headers_check(client: SafeClient, base_url: str) -> list[Finding]:
-    return evaluate_headers(client.get(base_url), base_url)
+    response = client.settle(base_url)
+    return evaluate_headers(response, str(response.url))

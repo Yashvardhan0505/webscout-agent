@@ -9,7 +9,6 @@ so it can only guess which cookies hold a session, from the name.
 from __future__ import annotations
 
 import re
-from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 
 import httpx
@@ -19,19 +18,17 @@ from .findings import Finding
 
 # names that usually mean "this cookie keeps you logged in"
 _SESSION = re.compile(r"sess|sid|auth|token|jwt|login|remember", re.IGNORECASE)
+# a site's own scripts often have to read these, so HttpOnly would break them
+_CSRF = re.compile(r"csrf|xsrf", re.IGNORECASE)
 
 
 def _set_cookies(*responses):
-    """(raw Set-Cookie line, parsed cookie) for every cookie the site sets."""
+    """(name, attribute names in lower case) for every cookie the site sets."""
     for response in responses:
         for line in response.headers.get_list("set-cookie"):
-            jar = SimpleCookie()
-            try:
-                jar.load(line)
-            except Exception:  # a malformed header is not our bug to crash on
-                continue
-            for morsel in jar.values():
-                yield line, morsel
+            pair, *attributes = line.split(";")
+            yield (pair.partition("=")[0].strip(),
+                   {a.partition("=")[0].strip().lower() for a in attributes})
 
 
 def cookies_check(client, base_url: str, extra=()) -> list[Finding]:
@@ -42,10 +39,8 @@ def cookies_check(client, base_url: str, extra=()) -> list[Finding]:
         return []
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
-    for line, morsel in _set_cookies(first, *(r for _, r in extra)):
-        name = morsel.key
-        session = bool(_SESSION.search(name))
-        flags = line.lower()
+    for name, flags in _set_cookies(first, *(r for _, r in extra)):
+        session = bool(_SESSION.search(name)) and not _CSRF.search(name)
         checks = [
             (session and "httponly" not in flags, "high", "Session cookie readable by scripts",
              "A script on the page can read this login cookie, so one cross-site scripting bug "
