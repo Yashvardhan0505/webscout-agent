@@ -1,7 +1,7 @@
 # Scan results against the live test target
 
-Two runs are recorded here, both against the project's own deliberately vulnerable
-target app (`app.py`). Date: 2026-12-23.
+The runs here are all against the project's own deliberately vulnerable target app
+(`app.py`), in two environments. Date: 2026-12-23.
 
 1. **A reproducible local scan** — see "Executed local scan" below — against the target
    on `127.0.0.1`, which anyone can re-run straight from this repo, no hosting needed.
@@ -83,6 +83,28 @@ SSTI is not planted in this public target (a Jinja template-injection endpoint i
 RCE, and this app is meant to be deployable to a throwaway host). Its detection is proven
 instead by `tests/test_ssti.py` over the exact response shape a template engine produces;
 the CORS detection is likewise covered by `tests/test_cors.py`.
+
+## Executed live-AI scan — the AI's real verdict (2026-12-23)
+
+Re-running the same local target with a real model wired in shows what the `--live` /
+`--openai` verdict (promised in the row above) actually produces:
+
+```
+webscout scan http://127.0.0.1:8099 --live    # real Claude (claude-haiku-5-5)
+→ AI cost: $0.0006
+```
+
+The AI adjudicated all 7 findings. Six it **CONFIRMED in code** (CSP, known-exploited
+software, Referrer-Policy, nosniff, clickjacking, version disclosure) — each "a fresh
+response has this problem." The one judgement call, the HIGH CORS finding, it marked
+**INCONCLUSIVE**, and said why: its fetch tool cannot send an `Origin` header, so it could
+not reproduce the reflection the deterministic check had already captured with evidence. It
+gave the exact way to settle it (resend with `Origin: https://evil.example`) and flagged the
+inconsistent server stack (Werkzeug + Apache + PHP on a Python origin).
+
+That is the restraint from the previous section, now shown with a live model in the loop: the
+AI declined to *confirm* a finding it could not personally reproduce, rather than rubber-stamp
+it — for $0.0006.
 
 ## Honest notes
 - **Render's edge rewrote the `Server` header** to `cloudflare`, dropping our planted
