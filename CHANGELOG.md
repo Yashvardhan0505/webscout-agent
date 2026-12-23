@@ -6,15 +6,21 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.1.6] - 2026-12-23
+## [0.1.7] - 2026-12-23
 
 ### Fixed
 
-- **Windows app: first launch after install.** Edge opens a fresh browser profile on the very
-  first run and can drop the port from the `--app` URL, so the window landed on a dead
-  `http://127.0.0.1` ("can't reach this page") while the app server was in fact running. The
-  launcher now detects that the window never reached the loading page and re-opens it on the
-  now-warm profile. Later launches were unaffected.
+- **Windows app: "can't reach this page" when opened from the installer.** Edge restarts itself
+  when an installer starts it, so the process WebScout had launched ended while the window stayed
+  open. WebScout took that as the window closing and stopped its own server. It now watches the
+  browser profile's lock file, which stays until the window really closes.
+
+## [0.1.6] - 2026-12-23
+
+### Changed
+
+- Windows app: re-open the window if it never reaches the loading page. This was meant to fix the
+  "can't reach this page" error but was based on a wrong diagnosis and did not; see 0.1.7.
 
 ## [0.1.5] - 2026-12-23
 

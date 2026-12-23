@@ -31,20 +31,21 @@ def test_the_loading_page_does_not_count_as_ready():
         server.server_close()
 
 
-def test_a_request_marks_the_window_connected():
-    # the launcher re-opens the window when this never fires (first-run Edge drops the port)
+def test_the_app_outlives_a_browser_that_restarts_itself(tmp_path):
+    import subprocess
     import threading
-    import urllib.request
-    desktop._Loading.connected.clear()
-    server = desktop.ThreadingHTTPServer(("127.0.0.1", 0), desktop._Loading)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        assert not desktop._Loading.connected.is_set()
-        urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/").read()
-        assert desktop._Loading.connected.wait(1), "a GET must mark the window connected"
-    finally:
-        server.shutdown()
-        server.server_close()
+    lock = tmp_path / "window" / "lockfile"
+    lock.parent.mkdir()
+    lock.touch()
+    window = subprocess.Popen([sys.executable, "-c", ""])  # ends at once, as Edge's first process does
+    waiting = threading.Thread(target=desktop._wait_until_closed, args=(window, tmp_path, 0.5), daemon=True)
+    waiting.start()
+    window.wait()
+    waiting.join(1.5)
+    assert waiting.is_alive()  # the window is still open
+    lock.unlink()
+    waiting.join(5)
+    assert not waiting.is_alive()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows mutex")
