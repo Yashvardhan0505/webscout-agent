@@ -85,6 +85,7 @@ def test_wrong_password_never_looks_like_a_clean_scan():
     site = Site()
     out = _run(_engagement(site, password="nope"))
     assert "login failed" in out and "not a clean result" in out
+    assert "not logged in" in out and "outside the allowed scope" not in out
     assert "/inner" not in {path for _, path in site.sent}
 
 

@@ -256,6 +256,8 @@ class Engagement:
         return f"logged in, landed on {self._home}"
 
     def _still_logged_in(self) -> bool:
+        if not self._home:
+            raise LoginError("not logged in")
         return shows_login(self._client.get(self._home), self.login)
 
     def _map(self) -> str:
