@@ -6,6 +6,8 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-23
+
 ### Changed
 
 - The reflected-XSS attribute check now covers **single-quoted** attributes as well as
