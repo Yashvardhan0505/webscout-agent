@@ -149,7 +149,7 @@ pip install "webscout-agent[app]"
 webscout serve
 ```
 
-It opens a page where you enter a site you own, prove ownership, pick the checks, and see each finding with its fix — then download the HTML or JSON report. The Scan button stays locked until the ownership check passes, so it can't be pointed at someone else's site. Your token for each site is kept in `.webscout/tokens.json` in your home folder, so you only place it once.
+It opens a page where you enter a site you own, prove ownership, pick the checks, and see each finding with its fix — then download the HTML or JSON report. The HTML report is client-ready: it opens with a letter grade, a plain-language summary of what was found and what to do, and an optional "Prepared by" line for your own name or company, before the technical findings — print it to PDF straight from the browser. The Scan button stays locked until the ownership check passes, so it can't be pointed at someone else's site. Your token for each site is kept in `.webscout/tokens.json` in your home folder, so you only place it once.
 
 (If the `webscout` command isn't found, `python -m webscout serve` does the same thing.)
 

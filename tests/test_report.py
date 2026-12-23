@@ -28,6 +28,26 @@ def test_untrusted_evidence_and_verdict_are_escaped():
     assert 'class="verdict confirmed"' in html and ">high<" in html
 
 
+def test_posture_and_summary_from_counts():
+    from webscout.report import _posture, _summary
+
+    assert _posture({"high": 1, "low": 2})[0] == "D"   # worst present decides the grade
+    assert _posture({"medium": 1})[0] == "C"
+    assert _posture({})[0] == "A"
+    assert "no security issues" in _summary("http://x", [], {})
+
+
+def test_report_has_grade_summary_and_branding():
+    finding = Finding("xss", "high", "Reflected XSS", URL)
+    e = _engagement(MockLLM([Done("CONFIRMED yes")]), scanners={"x": lambda: [finding]})
+    while (o := e.next_objective()) is not None:
+        e.run(o)
+    html = html_report(e, prepared_by="Acme Security")
+    assert 'class="grade"' in html and ">D<" in html     # a high finding -> grade D
+    assert "prompt attention" in html                     # the client-facing headline
+    assert "Prepared by Acme Security" in html            # branding
+
+
 def test_report_marks_an_incomplete_run():
     def boom():
         raise RuntimeError("docker down")

@@ -67,7 +67,7 @@ def _scanned(monkeypatch, status):
     import webscout.webrun
     monkeypatch.setattr(webscout.webrun, "scan_site",
                         lambda target, **kw: _engagement(target, status))
-    monkeypatch.setattr(webscout.report, "html_report", lambda e: "report")
+    monkeypatch.setattr(webscout.report, "html_report", lambda e, **kw: "report")
     at = _app().run(timeout=30)
     at.text_input[0].set_value("http://127.0.0.1:3000").run(timeout=30)
     next(b for b in at.button if b.label == "Scan").click().run(timeout=30)

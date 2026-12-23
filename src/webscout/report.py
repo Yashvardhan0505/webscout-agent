@@ -15,6 +15,42 @@ from .fixes import fix_config, fix_hint
 _COLOR = {"critical": "#7b1fa2", "high": "#d32f2f", "medium": "#f57c00",
           "low": "#fbc02d", "info": "#0277bd"}
 
+# the worst severity present decides a client-friendly letter grade and headline
+_POSTURE = [
+    ("critical", "F", "Critical issues found — act now."),
+    ("high", "D", "Serious issues need prompt attention."),
+    ("medium", "C", "Some issues to fix."),
+    ("low", "B", "Minor hardening recommended."),
+]
+_GRADE_COLOR = {"A": "#2e7d32", "B": "#fbc02d", "C": "#f57c00", "D": "#d32f2f", "F": "#7b1fa2"}
+
+
+def _posture(counts: dict[str, int]) -> tuple[str, str]:
+    """A letter grade and one-line headline from the severity counts, for a reader
+    who is not going to read the finding list."""
+    for sev, grade, headline in _POSTURE:
+        if counts.get(sev):
+            return grade, headline
+    return "A", "No issues of concern were confirmed."
+
+
+def _summary(target: str, assessments, counts: dict[str, int]) -> str:
+    """A plain-language paragraph a non-technical client can read: what was scanned,
+    the headline result, and what to do next."""
+    if not assessments:
+        return (f"WebScout scanned {target} and confirmed no security issues with the "
+                "checks it ran. Scan again after each change to stay clear.")
+    serious = counts.get("critical", 0) + counts.get("high", 0)
+    top = assessments[0].finding  # assessments arrive sorted most-severe first
+    bits = [f"WebScout scanned {target} and confirmed {len(assessments)} issue(s)."]
+    if serious:
+        bits.append(f'{serious} need prompt attention; the most serious is '
+                    f'"{top.title}" ({top.severity}).')
+    else:
+        bits.append("None are high-severity — they are hardening improvements.")
+    bits.append("Each issue below has a plain-language fix.")
+    return " ".join(bits)
+
 _CSS = """
 :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5; }
 body { max-width: 50rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
@@ -22,6 +58,11 @@ h1 { margin-bottom: .2rem; } .meta { color: #666; margin-top: 0; }
 .counts { display: flex; gap: .5rem; flex-wrap: wrap; padding: 0; list-style: none; }
 .counts li { padding: .25rem .6rem; border-radius: .4rem; color: #fff; font-size: .9rem; }
 .warn { background: #fff3e0; border: 1px solid #f57c00; padding: .75rem 1rem; border-radius: .4rem; }
+.posture { display: flex; gap: 1rem; align-items: center; background: #f6f8fa;
+           border-radius: .6rem; padding: 1rem 1.2rem; margin: 1rem 0; }
+.grade { font-size: 2.2rem; font-weight: 700; color: #fff; min-width: 3rem; height: 3rem;
+         display: flex; align-items: center; justify-content: center; border-radius: .5rem; flex: none; }
+.posture p { margin: .3rem 0 0; }
 .issue { border: 1px solid #ddd; border-left-width: .35rem; border-radius: .4rem;
          padding: .5rem 1rem 1rem; margin: 1rem 0; }
 .issue h2 { font-size: 1.1rem; }
@@ -58,7 +99,7 @@ def _verdict_class(verdict: str) -> str:
     return "open"
 
 
-def html_report(engagement) -> str:
+def html_report(engagement, *, prepared_by: str = "") -> str:
     assessments = sorted(
         engagement.assessments,
         key=lambda a: -(SEVERITIES.index(a.finding.severity) if a.finding.severity in SEVERITIES
@@ -71,6 +112,9 @@ def html_report(engagement) -> str:
     login = engagement.login.username if engagement.login else "not logged in"
     brain = type(engagement.brain).__name__
     model = getattr(engagement.brain, "model", "")
+    grade, headline = _posture(counts)
+    summary = _summary(engagement.target, assessments, counts)
+    by = f" · Prepared by {_esc(prepared_by)}" if prepared_by else ""
     out = [
         "<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
         f"<title>WebScout report — {_esc(engagement.target)}</title>",
@@ -78,7 +122,11 @@ def html_report(engagement) -> str:
         "<h1>WebScout report</h1>",
         f'<p class="meta">{_esc(engagement.target)} · '
         f'{datetime.now(UTC):%Y-%m-%d %H:%M UTC} · login: {_esc(login)} · '
-        f'AI: {_esc(model or brain)}</p>',
+        f'AI: {_esc(model or brain)}{by}</p>',
+        f'<section class="posture"><div class="grade" '
+        f'style="background:{_GRADE_COLOR[grade]}">{grade}</div>'
+        f'<div><strong>{_esc(headline)}</strong>'
+        f'<p>{_esc(summary)}</p></div></section>',
         f"<p>Coverage: {_esc(engagement.coverage)}</p>",
         '<ul class="counts">',
         *(f'<li style="background:{_COLOR.get(sev, "#555")}">{counts[sev]} {sev}</li>'

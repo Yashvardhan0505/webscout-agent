@@ -15,6 +15,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Client-ready HTML report: the report now opens with a plain-language cover - a
+  letter grade (A-F) from the worst finding, a short summary of what was found and
+  what to do next, and an optional "Prepared by" line for a freelancer or agency's
+  name - above the technical findings, so it can be printed to PDF and handed to a
+  non-technical client. The web app has a "Prepared by" field for the branding.
 - Stack-aware fixes: `webscout fix` now writes security-header fixes in the format
   the site's host uses - a `_headers` file for Netlify and Cloudflare Pages, a
   `headers` block in `vercel.json` for Vercel, alongside the existing Apache, nginx

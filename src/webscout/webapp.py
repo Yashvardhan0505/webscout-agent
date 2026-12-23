@@ -84,8 +84,10 @@ def _show_results(engagement, host: str) -> None:
                 st.html('<div class="ws-sub">Also reported, not checked one by one:<br>'
                         + "<br>".join(map(escape, others)) + "</div>")
     verdicts = {a.finding: a.verdict for a in assessments}
+    prepared_by = st.text_input("Prepared by (optional, shown on the report)").strip()
     col1, col2 = st.columns(2)
-    col1.download_button("Download HTML report", html_report(engagement),
+    col1.download_button("Download HTML report",
+                         html_report(engagement, prepared_by=prepared_by),
                          file_name="webscout-report.html", mime="text/html")
     col2.download_button(
         "Download JSON",
