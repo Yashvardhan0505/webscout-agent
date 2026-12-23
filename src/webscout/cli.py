@@ -1,4 +1,4 @@
-"""`python -m webscout`: the scan, engage, fix and token commands."""
+"""`python -m webscout`: the scan, engage, bots, fix and token commands."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,7 @@ import yaml
 from .agentloop import BudgetExceeded, StubBrain
 from .app import run_app
 from .audit import AuditLog
+from .bottrap import NOT_TESTED, check_caught, describe, load_caught
 from .claude import BrainError, ClaudeBrain
 from .client import SafeClient
 from .engagement import Engagement
@@ -359,6 +360,43 @@ def _scan(args) -> int:
     return exit_code
 
 
+def _bots(args) -> int:
+    """Check the places a bot trap saw being attacked. Same gate and limits as a scan."""
+    try:
+        places = load_caught(args.caught)
+    except (OSError, ValueError) as exc:
+        print(f"cannot use {args.caught}: {exc}", file=sys.stderr)
+        return 2
+    authorized = _authorize(args)
+    if authorized is None:
+        return 2
+    roe, verified = authorized
+    host = ScopeGuard(roe.target).host
+    print("Checking the places likely bots attacked. Being listed is not proof of a weakness.\n")
+    outcomes = []
+    try:
+        with SafeClient(
+            roe.target, verified=verified, rate_per_second=roe.rate_per_second,
+            audit=AuditLog(args.audit), allowed_ports=roe.allowed_ports, avoid=roe.avoid,
+        ) as client:
+            for place, outcome, why in check_caught(client, roe.target, places, roe.checks):
+                outcomes.append(outcome)
+                print(describe(place, outcome, why) + "\n", flush=True)
+    except httpx.HTTPError as exc:
+        print(f"could not reach {host}: {exc}", file=sys.stderr)
+        return 3
+    except ScopeError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
+        return 2
+    counts = ", ".join(f"{outcomes.count(o)} {o.lower()}" for o in dict.fromkeys(outcomes))
+    print(f"{len(outcomes)} attacked place(s) on {host}" + (f": {counts}." if counts else "."))
+    if NOT_TESTED in outcomes:
+        print("Not tested does not mean safe.")
+    if guessed := len(places) - len(outcomes):
+        print(f"{guessed} guessed address(es) in the file need no check.")
+    return 0
+
+
 def _diff(args) -> int:
     """Show what changed between the two most recent scans of a target, and, with
     --fail-on, exit non-zero when a new finding is at or above a severity - so a
@@ -521,14 +559,15 @@ def main(argv=None) -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    target = argparse.ArgumentParser(add_help=False)  # options every target command shares
-    target.add_argument(
+    gate = argparse.ArgumentParser(add_help=False)  # options every target command shares
+    gate.add_argument(
         "target", nargs="?", help="e.g. http://127.0.0.1:3000 (omit if --roe sets it)"
     )
-    target.add_argument("--roe", help="Rules of Engagement YAML (sets target/ports/rate/checks)")
-    target.add_argument("--token", help="ownership token (required for non-local targets)")
-    target.add_argument("--rate", type=float, default=5.0, help="max requests per second")
-    target.add_argument("--audit", default="scans/audit.jsonl", help="request audit log path")
+    gate.add_argument("--roe", help="Rules of Engagement YAML (sets target/ports/rate/checks)")
+    gate.add_argument("--token", help="ownership token (required for non-local targets)")
+    gate.add_argument("--rate", type=float, default=5.0, help="max requests per second")
+    gate.add_argument("--audit", default="scans/audit.jsonl", help="request audit log path")
+    target = argparse.ArgumentParser(add_help=False, parents=[gate])  # and what a scan adds
     target.add_argument("--nuclei", action="store_true", help="also run Nuclei (safe templates)")
     target.add_argument("--nuclei-update", action="store_true",
                         help="refresh Nuclei templates first, to include new CVE checks")
@@ -570,6 +609,11 @@ def main(argv=None) -> int:
     sub.add_parser(
         "engage", parents=[target], help="open the app: approve a plan, then watch it run"
     )
+    bots = sub.add_parser(
+        "bots", parents=[gate], help="check the places an AI bot trap saw being attacked"
+    )
+    bots.add_argument("--caught", required=True, metavar="FILE", help="the trap's caught.json")
+    bots.set_defaults(nuclei=False, zap=False)
 
     diff_p = sub.add_parser("diff", help="show what changed since the last scan (needs --db)")
     diff_p.add_argument("target", nargs="?",
@@ -603,6 +647,8 @@ def main(argv=None) -> int:
         return _kev_update()
     if args.command == "verify":
         return _verify(args)
+    if args.command == "bots":
+        return _bots(args)
     if args.command == "engage":
         return _engage(args)
     if args.command == "fix":

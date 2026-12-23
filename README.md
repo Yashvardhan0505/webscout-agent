@@ -213,6 +213,14 @@ To scan pages behind a login, add a **test account** to the rules file (see `roe
 
 It judges a link by the words in its URL, so use a test copy of the site if a plain link can change data. Login forms built by JavaScript don't work yet, and ZAP and Nuclei still run logged out.
 
+## Checking what bots attacked
+
+```bash
+webscout bots http://127.0.0.1:8200 --caught caught.json
+```
+
+Reads the export of an AI bot trap (a separate demo project) and runs WebScout's own check on each place the likely bots attacked: SQL injection, reflected XSS or exposed files. Each place gets one plain result: weakness confirmed, possible weakness, none found or **not tested**. Attackers wrote that file, so nothing in it is replayed and it cannot change the target. Ownership proof and the rules file apply as usual. Attacks sent through a form (POST) are listed as not tested.
+
 ## Finding real bugs: reflected XSS
 
 Beyond missing headers, WebScout actively tests the inputs it finds for **reflected cross-site scripting**: it sends a harmless random marker into each search box and URL parameter and checks whether it comes back into the page uncleaned. Only safe GET requests, never a form that changes something. It catches two contexts: a raw marker that survives into the page body (so `<` and `>` are not escaped), and a marker reflected inside a quoted HTML attribute — single- or double-quoted — where the attribute's own delimiter quote survives unescaped, which allows an event-handler injection even when `<` and `>` are escaped.

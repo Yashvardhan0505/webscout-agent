@@ -8,6 +8,9 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- `webscout bots <target> --caught caught.json` reads an AI bot trap's export and runs the matching
+  safe check on each place the bots attacked. The file is treated as hostile: nothing in it is
+  replayed, and it cannot change the target.
 - SQL injection is now tested on pages where part of the content changes on every load.
 - Reflected XSS inside JavaScript: script tags, event handlers and `javascript:` links.
 - Ids in the path, such as `/item/5`, are tested like query values, also in the two-account IDOR check.
