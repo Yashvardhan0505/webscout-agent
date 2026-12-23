@@ -17,6 +17,7 @@ import dns.resolver
 import streamlit as st
 
 # absolute imports: Streamlit execs this file as a loose script, with no package
+from webscout import aikey
 from webscout.cli import _json_report, _load_env, _ownership_steps
 from webscout.fixes import fix_config, fix_hint
 from webscout.login import Login
@@ -35,6 +36,7 @@ _SEVERITIES = ("critical", "high", "medium", "low", "info")
 
 
 _load_env()  # pick up ANTHROPIC_API_KEY from a .env, as the CLI does
+aikey.load_saved()
 
 
 def _ai_providers() -> dict[str, str]:
@@ -141,6 +143,35 @@ def _owned(target: str, host: str) -> bool:
     return True
 
 
+def _ai_key_input() -> None:
+    """Paste a key once, instead of editing a file. It is never shown again."""
+    with st.expander("Add an AI key (optional) — writes the report summary"):
+        kept = ("Windows encrypts it for your account on this PC." if aikey.CAN_SAVE
+                else "It is kept only until you close the app.")
+        st.markdown(f"Paste a key from [Claude](https://platform.claude.com/settings/keys) or "
+                    f"[OpenAI](https://platform.openai.com/api-keys). {kept} It is sent only to "
+                    "that provider, which charges you for AI scans.")
+        with st.form("ai key", clear_on_submit=True, border=False):
+            key = st.text_input("AI key", type="password", placeholder="sk-...").strip()
+            if not st.form_submit_button("Save key"):
+                return
+        name = aikey.env_name(key)
+        if name is None:
+            st.error("That does not look like a Claude or OpenAI key. They start with sk-.")
+            return
+        with st.spinner("Checking the key..."):
+            problem = aikey.problem_with(name, key)
+        if problem:
+            st.error(problem)
+            return
+        try:
+            aikey.remember(name, key)
+        except OSError:
+            st.error("Windows could not save the key.")
+            return
+    st.rerun()
+
+
 def _login_inputs(target: str) -> tuple[Login | None, str]:
     """Optional login, so the scan runs as a signed-in user and can check broken
     access control. All four fields are needed; the password stays in this session
@@ -182,8 +213,10 @@ def _workspace(rail) -> None:
             elif use_ai:
                 brain_kind = next(iter(providers.values()))
         else:
-            st.html('<div class="ws-sub">Set ANTHROPIC_API_KEY or OPENAI_API_KEY to let the AI '
-                    "write the report summary and prioritise which pages to probe first.</div>")
+            _ai_key_input()
+        if aikey.has_saved() and st.button("Remove saved AI key"):
+            aikey.forget()
+            st.rerun()
         login, password = _login_inputs(target)
         scan = st.button("Scan", type="primary", key="scan")
 

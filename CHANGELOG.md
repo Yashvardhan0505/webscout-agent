@@ -8,6 +8,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [0.1.7] - 2026-12-23
 
+### Added
+
+- **Paste an AI key into the app** instead of editing a `.env` file. The key is checked first with
+  a free request. On Windows it is kept encrypted for that Windows account and can be removed with
+  one click; elsewhere it is never written to disk.
+
 ### Fixed
 
 - **Windows app: "can't reach this page" when opened from the installer.** Edge restarts itself
