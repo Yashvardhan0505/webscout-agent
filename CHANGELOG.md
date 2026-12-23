@@ -8,6 +8,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Changed
 
+- The login SQL-injection bypass check (opt-in) no longer relies on the failed login
+  being a non-2xx status: it compares the injected attempt's outcome (redirect target,
+  else status) against two different wrong logins, so a form that answers 200 on failure
+  and redirects after a good login is now caught. It stays false-positive-free - an
+  injected value that is rejected (4xx) or redirected back to the login page is not a
+  bypass.
 - The no-error SQL-injection check covers more cases without new false alarms: it
   probes numeric-context inputs (`... AND 1=2`, no quotes), strips the probe in its
   encoded forms before comparing so a page that echoes the input escaped no longer

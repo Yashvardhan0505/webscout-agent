@@ -37,6 +37,35 @@ _TEXT = ("text", "email", "search", "tel", "url", "")
 _BYPASS = "' OR 1=1-- "
 
 
+def _outcome(r):
+    """A login attempt's visible result: where it redirects (a success usually leaves
+    the login page), or its status when it does not. Robust to a form that answers 200
+    on a failed login and redirects after a good one."""
+    if 300 <= r.status_code < 400:
+        return ("redirect", r.headers.get("location", ""))
+    return ("status", r.status_code)
+
+
+def _redirects_to_login(r, login_url: str) -> bool:
+    """A 3xx back to the login endpoint itself is a rejected login, not a success."""
+    if not 300 <= r.status_code < 400:
+        return False
+    loc = urljoin(login_url, r.headers.get("location", "")).split("?")[0].rstrip("/")
+    return loc == login_url.split("?")[0].rstrip("/")
+
+
+def _bypassed(login_url: str, r0, rb, r0b=None) -> bool:
+    """True if the injected always-true login `rb` looks authenticated next to the benign
+    failure `r0`. Narrow signal: a 2xx where the wrong login was not. Robust signal (for a
+    200-on-failure form): the injection breaks a failure outcome that two different wrong
+    logins (`r0`, `r0b`) share, and is neither an error nor a redirect back to login."""
+    if 200 <= rb.status_code < 300 and not 200 <= r0.status_code < 300:
+        return True
+    if rb.status_code >= 400 or r0b is None or _redirects_to_login(rb, login_url):
+        return False
+    return _outcome(r0) == _outcome(r0b) and _outcome(rb) != _outcome(r0)
+
+
 def _post(client, url, body, kind):
     if kind == "json":
         return client.request("POST", url, json=body)
@@ -99,14 +128,22 @@ def auth_sqli_check(client, pages, base: str, *, script_text: str = "",
             rb = send(benign + _BYPASS)
         except Exception:  # off-scope/risky/refused/unreachable: skip this target
             continue
-        if 200 <= rb.status_code < 300 and not 200 <= r0.status_code < 300:
+        r0b = None  # a second wrong login, fetched only when the robust signal needs it
+        narrow = 200 <= rb.status_code < 300 and not 200 <= r0.status_code < 300
+        if not narrow and rb.status_code < 400 and not _redirects_to_login(rb, url) \
+                and sent + 1 <= max_requests:
+            try:
+                r0b = send("wz" + secrets.token_hex(3))
+            except Exception:
+                r0b = None
+        if _bypassed(url, r0, rb, r0b):
             findings.append(Finding(
                 "sqli", "high", "SQL injection (login authentication bypass)", url,
                 f"The {label} is placed in the login query unescaped: a benign login is "
                 "rejected, but an injected always-true condition logs in, so authentication "
                 "can be bypassed.",
                 evidence=f"benign login: HTTP {r0.status_code}; "
-                         f"\"' OR 1=1--\": HTTP {rb.status_code} (accepted)",
+                         f"injected ' OR 1=1--: HTTP {rb.status_code}",
             ))
             done.add(url)
             continue
@@ -145,9 +182,17 @@ def confirm_login_sqli(client, url: str) -> str | None:
                 rb = _post(client, url, {ident: benign + _BYPASS, "password": pw}, kind)
             except Exception:  # off-scope/risky/refused/unreachable
                 continue
-            if 200 <= rb.status_code < 300 and not 200 <= r0.status_code < 300:
+            r0b = None
+            if not (200 <= rb.status_code < 300 and not 200 <= r0.status_code < 300) \
+                    and rb.status_code < 400 and not _redirects_to_login(rb, url):
+                try:
+                    r0b = _post(client, url, {ident: "wz" + secrets.token_hex(3),
+                                              "password": pw}, kind)
+                except Exception:
+                    r0b = None
+            if _bypassed(url, r0, rb, r0b):
                 return (f"a benign login is rejected (HTTP {r0.status_code}) but an injected "
-                        f"always-true condition is accepted (HTTP {rb.status_code})")
+                        f"always-true condition changes the outcome (HTTP {rb.status_code})")
             try:
                 rq = _post(client, url, {ident: benign + "'", "password": pw}, kind)
             except Exception:
