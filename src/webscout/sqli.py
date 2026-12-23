@@ -11,6 +11,8 @@ data-changing payload. A hit carries the URL and the evidence, so it is proof.
 from __future__ import annotations
 
 import re
+from html import escape as _html_escape
+from urllib.parse import quote as _url_quote
 
 from .findings import Finding
 from .xss import _build, _snippet, _targets
@@ -22,14 +24,23 @@ _ERROR = re.compile(
 )
 
 
+def _variants(p: str) -> set[str]:
+    """`p` as it might be echoed back: raw, HTML-entity-encoded (hex and decimal) and
+    percent-encoded. Stripping all of these means a page that reflects the probe in its
+    safe, escaped form is still compared on its result, not on our input."""
+    decimal = (p.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+               .replace('"', "&#34;").replace("'", "&#39;"))
+    return {p, _html_escape(p, quote=True), decimal, _url_quote(p, safe="")}
+
+
 def _norm(body: str, *payloads: str) -> str:
-    """The page with the probe values and whitespace removed, so two responses
-    differ only where the *result* differs, not where the input does. Every
-    probe value is stripped from every response (longest first), so a short
-    value like "1" cannot make two otherwise-identical pages look different -
-    the bug that hid blind injection on a page that does not reflect its input."""
-    for p in sorted(payloads, key=len, reverse=True):
-        body = body.replace(p, "")
+    """The page with the probe values (in every encoding they might be echoed in) and
+    whitespace removed, so two responses differ only where the *result* differs, not
+    where the input does. Stripped longest first, so a short value like "1" cannot make
+    two otherwise-identical pages differ - the bug that hid blind injection on a page
+    that does not reflect its input."""
+    for s in sorted({v for p in payloads for v in _variants(p)}, key=len, reverse=True):
+        body = body.replace(s, "")
     return re.sub(r"\s+", " ", body).strip()
 
 
@@ -70,24 +81,38 @@ def sqli_check(client, pages, *, max_requests: int = 40) -> list[Finding]:
                     evidence=_snippet(quote, error.group(0)),
                 ))
                 continue
-            if sent + 2 > max_requests:
+            if sent + 3 > max_requests:  # a stability fetch plus one true/false pair
                 continue
-            true_val, false_val = base_val + "' AND '1'='1", base_val + "' AND '1'='2"
+            # a page that differs between two identical requests (a CSRF token, a clock)
+            # can't be judged by difference: skip it rather than guess from the churn.
             try:
-                is_true, is_false = probe(true_val), probe(false_val)
+                base2 = probe(base_val)
             except Exception:
                 continue
-            toks = (base_val, true_val, false_val)  # strip the same values from all three
-            base_n, true_n, false_n = (
-                _norm(base, *toks), _norm(is_true, *toks), _norm(is_false, *toks)
-            )
-            if true_n == base_n and false_n != base_n:
-                findings.append(Finding(
-                    "sqli", "high", "SQL injection (boolean-based)",
-                    _build(action, {**fields, param: true_val}),
-                    f"The {where} changes the query's logic: a true condition reproduces the "
-                    "normal page while a false one changes it, so the input is not parameterised.",
-                    evidence=f"true condition: {len(is_true)} bytes, "
-                             f"false condition: {len(is_false)} bytes",
-                ))
+            if _norm(base, base_val) != _norm(base2, base_val):
+                continue
+            # string-context first, then numeric-context (an unquoted id); one hit is enough
+            for t_suffix, f_suffix in (("' AND '1'='1", "' AND '1'='2"),
+                                       (" AND 1=1", " AND 1=2")):
+                if sent + 2 > max_requests:
+                    break
+                true_val, false_val = base_val + t_suffix, base_val + f_suffix
+                try:
+                    is_true, is_false = probe(true_val), probe(false_val)
+                except Exception:
+                    continue
+                toks = (base_val, true_val, false_val)  # strip the same values from all three
+                base_n, true_n, false_n = (
+                    _norm(base, *toks), _norm(is_true, *toks), _norm(is_false, *toks)
+                )
+                if true_n == base_n and false_n != base_n:
+                    findings.append(Finding(
+                        "sqli", "high", "SQL injection (boolean-based)",
+                        _build(action, {**fields, param: true_val}),
+                        f"The {where} changes the query's logic: a true condition reproduces the "
+                        "normal page while a false one changes it, so the input is not parameterised.",
+                        evidence=f"true condition: {len(is_true)} bytes, "
+                                 f"false condition: {len(is_false)} bytes",
+                    ))
+                    break
     return findings

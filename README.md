@@ -107,7 +107,7 @@ So the AI is a weak sorter, not a safety net — which is why WebScout leans on 
 
 A clean result does not mean a site is safe. These are known gaps, checked against small test pages:
 
-- **SQL injection that shows no database error** is missed when the page repeats your input safely encoded, changes on every load, or uses the input as a plain number.
+- **SQL injection that shows no database error** is still missed on a page that changes on every load: a CSRF token or a clock makes the before/after comparison unreliable, so it is skipped rather than guessed. (Numeric-context inputs and pages that echo the probe encoded are now covered.)
 - **Login SQL injection** (opt-in) is missed on forms that answer 200 for a failed login and redirect after a good one.
 - **XSS** in a *single-quoted* HTML attribute, or in a `<script>` / event-handler (JavaScript) context, is missed — the attribute check covers double-quoted attributes only.
 - **Stored XSS** (opt-in) is missed on forms with more than one required field.

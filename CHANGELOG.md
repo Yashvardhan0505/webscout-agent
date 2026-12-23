@@ -8,6 +8,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Changed
 
+- The no-error SQL-injection check covers more cases without new false alarms: it
+  probes numeric-context inputs (`... AND 1=2`, no quotes), strips the probe in its
+  encoded forms before comparing so a page that echoes the input escaped no longer
+  hides the result, and skips a page that changes between two identical requests
+  (a CSRF token or clock) instead of guessing from the churn.
 - The crawler spends its request budget on real pages: it never fetches non-HTML
   files (stylesheets, images, PDFs, archives, README/`.md`, `.yml`), and it visits
   low-value pages (source viewers, help, docs, `about`, `phpinfo`) only after the

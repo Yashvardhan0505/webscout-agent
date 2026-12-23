@@ -58,6 +58,48 @@ def test_blind_injection_on_a_page_that_does_not_reflect_input():
     assert len(findings) == 1 and "boolean-based" in findings[0].title
 
 
+def test_numeric_context_injection_is_reported():
+    # injectable only without quotes: the string-context probe changes nothing, but the
+    # numeric one (`... AND 1=2`) hides the row.
+    def handler(request):
+        v = request.url.params.get("id", "")
+        rows = "" if "1=2" in v else "<tr>Bob</tr>"
+        return httpx.Response(200, html=f"{FORM}<table>{rows}</table>")
+
+    client = _client(handler)
+    findings = sqli_check(client, [_page(client)])
+    assert len(findings) == 1 and "boolean-based" in findings[0].title
+
+
+def test_encoded_reflection_does_not_hide_injection():
+    # the page echoes the input HTML-encoded; stripping only the raw payload used to
+    # leave the encoded echo, making true != base and missing the real injection.
+    from html import escape
+
+    def handler(request):
+        v = request.url.params.get("id", "")
+        rows = "" if "'1'='2" in v else "<tr>Al</tr>"
+        return httpx.Response(
+            200, html=f"{FORM}<table>{rows}</table> you sent {escape(v, quote=True)}")
+
+    client = _client(handler)
+    findings = sqli_check(client, [_page(client)])
+    assert len(findings) == 1 and "boolean-based" in findings[0].title
+
+
+def test_unstable_page_is_not_probed_for_boolean_sqli():
+    # a page that differs between two identical requests can't be judged by difference;
+    # the check must skip it rather than report a flaky or false result.
+    n = {"i": 0}
+
+    def handler(request):
+        n["i"] += 1
+        return httpx.Response(200, html=f"{FORM}<p>nonce {n['i']}</p>")
+
+    client = _client(handler)
+    assert sqli_check(client, [_page(client)]) == []
+
+
 def test_parameterised_input_is_not_reported():
     def handler(request):  # the value never changes the page: nothing to find
         return httpx.Response(200, html=FORM + "<tr>Alice</tr> fixed")
@@ -76,7 +118,9 @@ def test_request_budget_is_respected():
     pages = [_page(client, f"p{n}") for n in range(5)]
     calls.clear()
     sqli_check(client, pages, max_requests=5)
-    assert len(calls) == 4  # one input fully probed (4), the next would exceed 5
+    # base, quote, stability refetch, then the string-context true/false pair = 5;
+    # the numeric pair and the next input would exceed the budget.
+    assert len(calls) == 5
 
 
 def test_engagement_runs_sqli_only_when_asked():
