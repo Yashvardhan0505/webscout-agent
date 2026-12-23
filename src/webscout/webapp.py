@@ -7,6 +7,7 @@ ownership is proven - the Scan button stays locked until the check passes.
 """
 from __future__ import annotations
 
+import os
 from collections import Counter
 from html import escape
 from pathlib import Path
@@ -16,7 +17,7 @@ import dns.resolver
 import streamlit as st
 
 # absolute imports: Streamlit execs this file as a loose script, with no package
-from webscout.cli import _json_report, _ownership_steps
+from webscout.cli import _json_report, _load_env, _ownership_steps
 from webscout.fixes import fix_config, fix_hint
 from webscout.login import Login
 from webscout.report import html_report
@@ -31,6 +32,18 @@ _CHECKS = {
 }
 _GLYPH = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗"}
 _SEVERITIES = ("critical", "high", "medium", "low", "info")
+
+
+_load_env()  # pick up ANTHROPIC_API_KEY from a .env, as the CLI does
+
+
+def _ai_brain():
+    """A live Claude brain when a key is available, else None (the scan uses the free
+    stub). Lazy import so the app runs without the optional `anthropic` package."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return None
+    from webscout.claude import ClaudeBrain
+    return ClaudeBrain()
 
 
 def _label(text: str, right="") -> str:
@@ -148,15 +161,28 @@ def _workspace(rail) -> None:
                           selection_mode="multi", format_func=_CHECKS.get)
         st.html('<div class="ws-sub">Security headers are always checked. The checks above send '
                 "harmless test requests to your site.</div>")
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            use_ai = st.checkbox("Use AI (writes the report summary and prioritises pages) — "
+                                 "uses your Anthropic key", value=False)
+        else:
+            use_ai = False
+            st.html('<div class="ws-sub">Set ANTHROPIC_API_KEY to let the AI write the report '
+                    "summary and prioritise which pages to probe first.</div>")
         login, password = _login_inputs(target)
         scan = st.button("Scan", type="primary", key="scan")
 
     if scan:
         st.session_state.pop("engagement", None)
+        brain = None
+        if use_ai:
+            try:
+                brain = _ai_brain()
+            except Exception as exc:  # no anthropic package / bad setup: scan without AI
+                st.warning(f"AI unavailable ({exc}); scanning without it.")
         with st.spinner("Scanning..."):
             st.session_state["engagement"] = scan_site(
                 target, verified=True, checks=chosen, login=login, password=password,
-                timeout=10.0 if is_local_target(host) else 20.0,
+                brain=brain, timeout=10.0 if is_local_target(host) else 20.0,
                 on_update=lambda e: rail.html(_rail_html(e)))
     engagement = st.session_state.get("engagement")
     if engagement is not None and engagement.target == target:  # never show another site's results

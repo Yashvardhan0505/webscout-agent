@@ -35,6 +35,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- Live AI in the web/desktop app: when `ANTHROPIC_API_KEY` is set, a "Use AI" toggle lets
+  the scan run with the real Claude brain, so the AI-written summary and page prioritisation
+  actually fire in the app (and findings code can't settle get a real verdict). Off by
+  default and hidden without a key — the app still runs fully offline on the free stub.
 - Eval for the AI-written executive summary (`lab/ai-summary/summary_eval.py`), the
   counterpart to the judge eval: it scores each summary in code — grounded (no invented
   finding/number), leads with the worst severity, 2–4 sentences with no markdown — runs
