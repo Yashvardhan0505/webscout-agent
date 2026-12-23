@@ -10,10 +10,11 @@ import httpx
 from .audit import AuditLog
 from .checks import security_headers_check
 from .client import SafeClient
+from .cors import cors_check
 from .findings import Finding
 from .scope import page_url
 
-CHECKS = [security_headers_check]
+CHECKS = [security_headers_check, cors_check]
 
 
 def run_scan(

@@ -102,7 +102,7 @@ def test_session_that_ends_while_mapping_fails_the_map():
 def test_session_that_ends_before_a_verdict_is_renewed():
     site = Site()
     engagement = _engagement(site)
-    for _ in range(3):  # log in, map, check headers
+    for _ in range(4):  # log in, map, check headers, check CORS
         engagement.run(engagement.next_objective())
     site.valid = False
     engagement.run(engagement.next_objective())

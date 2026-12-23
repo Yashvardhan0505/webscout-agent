@@ -21,6 +21,7 @@ from .authz import missing_auth_check
 from .checks import evaluate_headers
 from .claude import BrainError
 from .cookies import cookies_check
+from .cors import cors_check
 from .exposure import exposure_check
 from .findings import DOUBT, Finding
 from .idor import idor_check
@@ -236,6 +237,7 @@ class Engagement:
             *([Objective(f"Log in as {login.username}", self._log_in)] if login else []),
             Objective("Map the site", self._map),
             Objective("Check security headers on every page", self._check_headers),
+            Objective("Check the CORS policy", self._cors),
             *([Objective("Look for reflected XSS (active, safe GET probes)", self._xss)]
               if test_xss else []),
             *([Objective("Look for SQL injection (active, safe GET probes)", self._sqli)]
@@ -338,6 +340,11 @@ class Engagement:
         self.findings += found
         where = f"{len(self._pages)} page(s)" if self._pages else "the root response"
         return f"{len(found)} finding(s) on {where}"
+
+    def _cors(self) -> str:
+        found = cors_check(self._client, self._start())
+        self.findings += found
+        return f"{len(found)} CORS finding(s)"
 
     def _xss(self) -> str:
         if not self._pages:

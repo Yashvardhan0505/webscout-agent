@@ -24,7 +24,8 @@ def test_run_scan_fetches_the_root_in_scope():
         transport=httpx.MockTransport(handler),
         rate_per_second=1000,
     )
-    assert seen == ["http://127.0.0.1:3000/"]
+    # the header check and the CORS probe both GET the root; both must stay in scope
+    assert set(seen) == {"http://127.0.0.1:3000/"}
 
 
 def test_run_scan_keeps_the_target_path():
@@ -39,4 +40,4 @@ def test_run_scan_keeps_the_target_path():
         transport=httpx.MockTransport(handler),
         rate_per_second=1000,
     )
-    assert seen == ["http://127.0.0.1:3000/app/web/?a=1"]
+    assert set(seen) == {"http://127.0.0.1:3000/app/web/?a=1"}  # every request keeps the path

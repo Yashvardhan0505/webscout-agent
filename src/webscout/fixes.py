@@ -43,6 +43,12 @@ GUIDANCE = {
         "set SameSite=Lax (or Strict) when you set this cookie",
     "Open redirect":
         "only redirect to a fixed list of your own paths, never to a whole URL from the request",
+    "Permissive CORS policy (any origin reflected)":
+        "reflect only an allow-list of trusted origins into Access-Control-Allow-Origin, never "
+        "the request's Origin, and don't send Access-Control-Allow-Credentials to an untrusted one",
+    "CORS allows any origin with credentials":
+        "never combine Access-Control-Allow-Origin: * with Access-Control-Allow-Credentials; "
+        "name the specific trusted origins instead",
     "Open folder listing":
         "turn listings off (Apache: `Options -Indexes`) and move private files out of the web folder",
     "Server version disclosed":

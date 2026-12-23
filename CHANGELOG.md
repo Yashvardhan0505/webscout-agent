@@ -35,6 +35,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ### Added
 
+- CORS misconfiguration check: a safe, read-only probe that sends a made-up `Origin`
+  and flags a server that reflects it into `Access-Control-Allow-Origin` (medium, or
+  high when credentials are allowed), or that combines `*` with credentials. A plain
+  `*` public API is not flagged. Runs in both `scan` and `engage`.
 - Client-ready HTML report: the report now opens with a plain-language cover - a
   letter grade (A-F) from the worst finding, a short summary of what was found and
   what to do next, and an optional "Prepared by" line for a freelancer or agency's

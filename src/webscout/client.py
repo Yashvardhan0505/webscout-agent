@@ -80,7 +80,8 @@ class SafeClient:
         return any(word in path for word in self._avoid) or _RISKY.search(path) is not None
 
     def request(
-        self, method: str, url: str, *, data: dict | None = None, json: dict | None = None
+        self, method: str, url: str, *, data: dict | None = None, json: dict | None = None,
+        headers: dict | None = None,
     ) -> httpx.Response:
         self.scope.check(url)  # raises before any byte leaves the process
         if self.is_risky(url):
@@ -88,7 +89,7 @@ class SafeClient:
         self._rl.wait()
         if self._audit is not None:
             self._audit.record(target=self.scope.host, method=method, url=url)
-        with self._client.stream(method, url, data=data, json=json) as response:
+        with self._client.stream(method, url, data=data, json=json, headers=headers) as response:
             body = bytearray()
             for chunk in response.iter_bytes():
                 body += chunk
@@ -101,8 +102,8 @@ class SafeClient:
         return httpx.Response(response.status_code, headers=headers,
                               content=bytes(body[:MAX_BODY]), request=response.request)
 
-    def get(self, url: str) -> httpx.Response:
-        return self.request("GET", url)
+    def get(self, url: str, *, headers: dict | None = None) -> httpx.Response:
+        return self.request("GET", url, headers=headers)
 
     def settle(self, url: str) -> httpx.Response:
         """GET a start address, following redirects that stay in scope (http to
