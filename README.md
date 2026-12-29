@@ -245,6 +245,8 @@ Beyond the local practice sites, WebScout has been run against a live host on th
 
 It has also been pointed at a real application it was never tuned on — **OWASP Juice Shop**, an Angular single-page app with a REST backend. With almost no plain links to crawl, WebScout read the app's own JavaScript to discover its API and found a real, documented **SQL injection** at `/rest/products/search`, alongside an open `/ftp` folder listing and an exposed `/metrics` page — zero false positives. It's a teaching app, not production software, so this proves WebScout generalizes to code it wasn't built for, not that it found a zero-day in the wild. Details: [lab/oss-scan/NOTES.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/oss-scan/NOTES.md).
 
+And on a **real site that isn't broken on purpose**: [Spot the Bug](https://github.com/Yashvardhan0505/spot-the-bug), a game I run on Cloudflare Workers. WebScout proved ownership from a home-page tag, confirmed one missing header (HSTS), and came back clean after a one-line fix. The finding was correct, though its real impact there is small, because browsers already force HTTPS on every `.dev` address. Full run: [lab/real-site/RESULTS.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/lab/real-site/RESULTS.md).
+
 ## Fix proposals
 
 ```bash
