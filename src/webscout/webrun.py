@@ -70,7 +70,7 @@ def step_statuses(engagement: Engagement) -> dict[str, str]:
 
 def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5.0,
               brain=None, transport=None, audit_path: str = "scans/audit.jsonl",
-              timeout: float = 10.0, login: Login | None = None, password: str = "",
+              timeout: float = 10.0, login: Login | None = None, password: str = "", allowed_ports=(),
               on_update=lambda engagement: None) -> Engagement:
     """Scan a target we are allowed to touch (ownership-verified or local). Headers
     are always checked; `checks` picks the active GET checks. With a `login`, it
@@ -81,7 +81,8 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
     `on_update` gets the engagement after every step. Returns the finished Engagement.
     """
     with SafeClient(target, verified=verified, rate_per_second=rate_per_second,
-                    audit=AuditLog(audit_path), transport=transport, timeout=timeout) as client:
+                    audit=AuditLog(audit_path), transport=transport, timeout=timeout,
+                    allowed_ports=allowed_ports) as client:
         engagement = Engagement(
             target, client, brain or StubBrain(), login=login, password=password,
             test_xss="xss" in checks, test_sqli="sqli" in checks,

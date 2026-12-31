@@ -6,6 +6,18 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
+### Added
+
+- `webscout scan --gentle` also looks for exposed files, leaked keys and unsafe cookies on every page it finds,
+  with no attack-style tests. A scan that could not finish exits with an error, so it never looks like a pass.
+
+### Changed
+
+- The GitHub Action runs these gentle checks. Before, it checked only headers, CORS and known-vulnerable
+  software on the start page, so a build that passed before may now fail.
+
 ## [0.6.1] - 2026-12-31
 
 ### Fixed
