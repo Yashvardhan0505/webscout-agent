@@ -54,6 +54,12 @@ _HEADER_RULES = [
 ]
 
 
+# browsers use HTTPS for every site under these, header or not. The ones open to the public,
+# from https://chromium.googlesource.com/chromium/src/+/main/net/http/transport_security_state_static.json
+_ALWAYS_HTTPS = frozenset(
+    "app bank boo channel dad day dev esq foo ing insurance meme mov new nexus page phd prof "
+    "rsvp zip".split())
+
 WEAK_CSP = "Weak Content-Security-Policy"
 _ANY_SOURCE = {"*", "http:", "https:", "data:"}
 
@@ -138,6 +144,11 @@ def evaluate_headers(response: httpx.Response, url: str) -> list[Finding]:
             continue
         sent = [v for v in (headers.get(name), meta.found.get(name)) if v]
         if not any(_useful(name, v) for v in sent):
+            domain = response.request.url.host.rstrip(".").rpartition(".")[2].lower()
+            if name == "strict-transport-security" and domain in _ALWAYS_HTTPS:
+                severity = "info"
+                detail = (f"Browsers already use HTTPS for every .{domain} site, so this header "
+                          "adds little here.")
             findings.append(Finding(
                 "security-headers", severity, title, url,
                 detail if not sent else f"It is sent, but this value does not protect. {detail}",

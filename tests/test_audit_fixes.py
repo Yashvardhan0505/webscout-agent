@@ -87,7 +87,7 @@ def test_a_logged_out_scan_never_opens_a_delete_link():
     map_site(client, URL)
     with pytest.raises(ScopeError):
         client.get(URL + "users/delete?id=7")
-    assert sent == ["/"]
+    assert sent == ["/", "/sitemap.xml"]
 
 
 @pytest.mark.parametrize("line", [

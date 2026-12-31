@@ -65,3 +65,22 @@ def test_it_runs_before_the_login_and_code_confirms_the_hit():
     e.run(e.objectives[0])
     e._confirm(e.findings[0])
     assert e.assessments[0].verdict.startswith("CONFIRMED (checked in code)")
+
+
+@pytest.mark.parametrize("line", [
+    "//registry.npmjs.org/:_authToken=npm_s3cr3t", "_authToken = npm_s3cr3t",
+])
+def test_an_npm_token_is_found_and_never_shown(line):
+    [found] = exposure_check(_client({"/.npmrc": f"save-exact=true\n{line}\n"}), URL)
+    assert found.url == URL + ".npmrc" and found.severity == "high"
+    assert "s3cr3t" not in repr(found)
+
+
+@pytest.mark.parametrize("body", [
+    "registry=https://registry.npmjs.org/\n",
+    "//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n",
+    "//registry.npmjs.org/:_authToken=\nsave-exact=true\n",
+    "<html>Home page</html>",
+])
+def test_an_npmrc_without_a_token_is_not_reported(body):
+    assert exposure_check(_client({"/.npmrc": body}), URL) == []
