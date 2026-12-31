@@ -27,6 +27,38 @@ _COOKIE = ("Someone could take over a customer's login.",
 _CORS = ("Another website could read information from yours.",
          "Allow only the websites you trust to read from yours.", _DEV)
 
+CHECKLIST_INTRO = ("WebScout cannot judge your site's own rules. Ask your web developer each question "
+                   "that fits your site. Every answer should be yes.")
+# (question, what to do if the answer is no)
+CHECKLIST = (
+    ("Does your server work out the final price itself?",
+     "Look up prices on the server and ignore any price the browser sends."),
+    ("Does your server confirm each payment with the payment company before accepting an order?",
+     "Ask the payment company directly. Do not rely on a message from the browser."),
+    ("Does your server check quantities and how often a coupon is used?",
+     "Set limits on the server, and refuse anything outside them."),
+    ("Is every new account an ordinary one, whatever the sign-up form sends?",
+     "Set the role on the server, and let only an admin change it."),
+    ("Is there a limit on wrong passwords and login codes for each account?",
+     "Slow down or pause logins after a few wrong tries."),
+    ("Do login codes and password reset links expire soon and work only once?",
+     "Make them random, short-lived and useless after the first use."),
+    ("Are uploaded files limited to the types you need, and stored where they cannot run?",
+     "Check the type on the server and keep uploads away from the site's code."),
+    ("If your site uses Supabase or Firebase, does every table have access rules?",
+     "Turn the rules on for every table, and test them with two ordinary accounts."),
+    ("If your site has an AI assistant, can it reach only what the current user may see?",
+     "Check permissions in code. Instructions to the AI are not enough."),
+    ("Can each customer open only their own orders, files and messages?",
+     "Check on the server who owns each item before showing or changing it."),
+    ("If people sign in with Google or a similar service, does your server verify the reply?",
+     "Use the service's official library, and never trust a name or email the browser sends."),
+    ("If your site opens web addresses that people give it, are private addresses blocked?",
+     "Allow only the sites you need, and refuse addresses inside your own network."),
+    ("Are the packages your site is built with checked for known security problems?",
+     "Turn on automatic alerts, such as GitHub's Dependabot, and install the updates."),
+)
+
 # finding title -> (what could happen, what to do, who can do it)
 _PLAIN = {
     "SQL injection (error-based)": _SQL,
@@ -91,6 +123,9 @@ _PLAIN = {
     "Exposed debug or status page": (
         "Anyone can open a page meant only for whoever runs the server.",
         "Remove the page, or put it behind a login.", _HOST),
+    "Detailed error pages shown to everyone": (
+        "When something goes wrong, the site shows strangers how it is built.",
+        "Turn off development mode on the live site.", _DEV),
     "Open folder listing": (
         "Anyone can browse a list of your files, and may find private ones.",
         "Turn off folder listing.", _HOST),

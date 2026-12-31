@@ -11,6 +11,8 @@ All notable changes to WebScout Agent are recorded here. The format follows
 - Pages listed in `/sitemap.xml` are scanned too, under the same scope, risky-link and page limits.
 - Exposed `.npmrc` files that hold an npm token are reported. The token is never shown.
 - The opt-in form check now finds command injection on Windows servers.
+- Sites left in development mode, which show their code details on error pages, are reported (Django, Rails).
+- Every report ends with a checklist of things a scan cannot judge, such as prices, payments and uploads.
 
 ### Changed
 

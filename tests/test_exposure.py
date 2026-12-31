@@ -4,7 +4,7 @@ import pytest
 from webscout import SafeClient
 from webscout.agentloop import StubBrain
 from webscout.engagement import Engagement
-from webscout.exposure import exposure_check
+from webscout.exposure import error_page_check, exposure_check
 from webscout.login import Login
 
 URL = "http://127.0.0.1:3000/"
@@ -84,3 +84,31 @@ def test_an_npm_token_is_found_and_never_shown(line):
 ])
 def test_an_npmrc_without_a_token_is_not_reported(body):
     assert exposure_check(_client({"/.npmrc": body}), URL) == []
+
+
+DJANGO = "<p>You\u2019re seeing this error because you have <code>DEBUG = True</code> in your settings.</p>"
+
+
+@pytest.mark.parametrize("page", [DJANGO, "<p><code>Rails.root: /srv/shop</code></p>"])
+def test_development_error_pages_are_found_and_confirmed(page):
+    e = Engagement(URL, _client({}, missing=httpx.Response(404, html=page)), StubBrain(),
+                   test_exposure=True)
+    e.run(e.objectives[0])
+    [found] = e.findings
+    assert found.title == "Detailed error pages shown to everyone"
+    assert "/srv/shop" not in repr(found)  # the server's own paths stay out of the report
+    e._confirm(found)
+    assert e.assessments[0].verdict.startswith("CONFIRMED (checked in code)")
+
+
+@pytest.mark.parametrize("answer", [
+    httpx.Response(404, html="<h1>Not Found</h1>"),
+    httpx.Response(200, html=DJANGO),  # a page that writes about the setting
+])
+def test_a_plain_error_page_or_an_article_is_not_reported(answer):
+    assert error_page_check(_client({}, missing=answer), URL) == []
+
+
+def test_an_unanswered_error_page_counts_as_not_tested():
+    client = _client({}, missing=httpx.Response(503))
+    assert error_page_check(client, URL) == [] and client.untested == 1
