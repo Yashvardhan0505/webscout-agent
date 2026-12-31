@@ -65,6 +65,35 @@ WebScout only scans a site after you prove you own it, so it can't be aimed at s
 
 A local site (`localhost`, `127.0.0.1`) needs no token. Add `--ollama qwen3:8b` for AI verdicts, or leave it out. See [SECURITY.md](https://github.com/Yashvardhan0505/webscout-agent/blob/main/SECURITY.md) for how the ownership check works.
 
+## Use it in GitHub Actions
+
+Check your live site on a schedule, and fail the build when something serious is found.
+
+1. Install WebScout (`pip install webscout-agent`), then follow steps 1 and 2 [above](#scan-your-own-website) to prove you own the site.
+2. Save the whole `webscout-verify=...` line as a repository secret named `WEBSCOUT_TOKEN`.
+3. Add this file to your repository:
+
+```yaml
+# .github/workflows/webscout.yml
+name: WebScout
+on:
+  workflow_dispatch:      # run it by hand
+  schedule:
+    - cron: "0 7 * * *"   # and every day at 07:00 UTC
+permissions: {}
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Yashvardhan0505/webscout-agent@v0.7.0
+        with:
+          url: https://yoursite.com
+          token: ${{ secrets.WEBSCOUT_TOKEN }}
+          fail-on: high   # or critical, medium, low, info, never
+```
+
+The Action runs only the gentle checks: security headers, CORS, cookies, exposed files, leaked keys and software with known bugs. It does **not** test for XSS, SQL injection or other attacks, so a passing build does not mean the site is safe. The app and `webscout engage` run those tests.
+
 ## What it checks
 
 | Area | What WebScout looks for |
@@ -75,7 +104,7 @@ A local site (`localhost`, `127.0.0.1`) needs no token. Add `--ollama qwen3:8b` 
 | Known bugs | Software on CISA's list of bugs used in real attacks |
 | Logged in (optional) | Session fixation, pages missing a login check, one user reading another's data |
 
-It can also [write the fixes](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/guide.md#fix-proposals) for missing headers, [run in GitHub Actions](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/guide.md#in-ci-github-action), [print JSON](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/guide.md#json-output-scripts-and-ci) and [open as a web app](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/guide.md#web-app).
+It can also [write the fixes](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/guide.md#fix-proposals) for missing headers, [run in GitHub Actions](#use-it-in-github-actions), [print JSON](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/guide.md#json-output-scripts-and-ci) and [open as a web app](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/guide.md#web-app).
 
 ## Demo
 
