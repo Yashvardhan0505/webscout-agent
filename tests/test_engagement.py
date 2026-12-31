@@ -48,7 +48,7 @@ def test_map_follows_links_but_stays_in_scope():
     pages, note = map_site(_client(sent), URL)
     assert note == ""
     assert [url for url, _ in pages] == [URL, URL + "about"]
-    assert sent == [URL, URL + "about", URL + "gone"]
+    assert sent == [URL, URL + "sitemap.xml", URL + "about", URL + "gone"]
 
 
 def test_crawl_skips_assets_and_defers_low_value_pages():
@@ -69,6 +69,8 @@ def test_map_follows_in_scope_redirect_and_respects_the_page_limit():
     def handler(request):
         if request.url.path == "/":
             return httpx.Response(302, headers={"location": "/p0"})
+        if request.url.path == "/sitemap.xml":
+            return httpx.Response(404)
         n = int(request.url.path[2:])
         return httpx.Response(200, html=f'<a href="/p{n + 1}">next</a>')
 
@@ -282,3 +284,41 @@ def test_headers_are_checked_on_a_json_root_with_no_html_pages():
     out = _drive(Engagement(URL, client, StubBrain()), "/run", "/report")
     assert "the root response" in out
     assert "Content-Security-Policy" in out
+
+
+def test_map_finds_pages_only_the_sitemap_lists():
+    sent = []
+    client = _client(sent, {
+        "/": '<a href="/team">a</a>', "/team": "", "/hidden": "", "/sale": "",
+        "/sitemap.xml": f"<urlset><url><loc> {URL}hidden?a=1&amp;b=2 </loc></url>"
+                        f"<url><loc><![CDATA[{URL}sale]]></loc></url>"
+                        f"<url><loc>{URL}team</loc></url>"
+                        f"<url><loc>{URL}users/delete</loc></url>"
+                        "<url><loc>https://other.example/x</loc></url></urlset>",
+    })
+    pages, note = map_site(client, URL)
+    assert [u for u, _ in pages] == [URL, URL + "team", URL + "hidden?a=1&b=2", URL + "sale"]
+    assert "1 risky link(s) skipped" in note
+    assert not any("delete" in u or "other.example" in u for u in sent)
+
+
+def test_sitemap_pages_count_towards_the_limit_and_an_index_is_reported_as_untested():
+    listed = "".join(f"<loc>{URL}p{n}</loc>" for n in range(5)) + f"<loc>{URL}more.xml</loc>"
+    client = _client(None, {"/": "", "/sitemap.xml": listed, **{f"/p{n}": "" for n in range(5)}})
+    pages, note = map_site(client, URL, max_pages=3)
+    assert len(pages) == 3 and "3 link(s) left" in note
+    assert client.untested == 4  # three pages and the second sitemap
+
+
+@pytest.mark.parametrize("sitemap", ["<loc>", "<html>Home page</html>", "<loc>http://[bad</loc>", None])
+def test_a_missing_or_broken_sitemap_does_not_stop_the_scan(sitemap):
+    def handler(request):
+        if request.url.path == "/sitemap.xml":
+            if sitemap is None:
+                raise httpx.ReadTimeout("slow")
+            return httpx.Response(200, text=sitemap)
+        return httpx.Response(200, html="ok")
+
+    client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
+    pages, note = map_site(client, URL)
+    assert [u for u, _ in pages] == [URL] and note == ""

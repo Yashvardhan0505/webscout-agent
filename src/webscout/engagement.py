@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
 
@@ -22,6 +23,7 @@ from .checks import evaluate_headers
 from .claude import BrainError
 from .cookies import cookies_check
 from .cors import cors_check
+from .errors import ScopeError
 from .exposure import exposure_check
 from .findings import DOUBT, Finding
 from .idor import idor_check
@@ -73,10 +75,30 @@ _LOW_VALUE = re.compile(
 )
 
 
+def _sitemap(client, start: str) -> list[str]:
+    """Page addresses in the site's /sitemap.xml, or none if it has no readable one.
+    Matched as text, not parsed as XML, so nothing in the file can be expanded.
+
+    shortcut: an index that points to more sitemaps is not followed, only counted as
+    untested; read those too when a large site needs it.
+    """
+    try:
+        response = client.get(urljoin(start, "/sitemap.xml"))
+    except (httpx.HTTPError, ScopeError):
+        return []
+    if response.status_code != 200:
+        return []
+    found = [unescape(u) for u in re.findall(
+        r"<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)", response.text[:500_000])]
+    pages = [u for u in found if not u.lower().endswith((".xml", ".xml.gz"))]
+    client.untested += len(found) - len(pages)
+    return pages
+
+
 def map_site(
     client, start: str, *, max_pages: int = 30
 ) -> tuple[list[tuple[str, httpx.Response]], str]:
-    """Follow links from `start`. Returns the HTML pages that answered 200, and a
+    """Follow links from `start` and its sitemap. Returns the HTML pages that answered 200, and a
     note about any links that were not opened. The request budget goes to real
     feature pages first: non-HTML files are never fetched, and low-value pages
     (source viewers, help, docs) are left until the feature pages are done.
@@ -103,6 +125,8 @@ def map_site(
             parser = _Links()
             parser.feed(response.text)
             links = parser.found
+        if url == start:
+            links = [*links, *_sitemap(client, start)]  # linked pages first
         for link in links:
             try:
                 absolute = urldefrag(urljoin(url, link)).url

@@ -6,8 +6,15 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Pages listed in `/sitemap.xml` are scanned too, under the same scope, risky-link and page limits.
+- Exposed `.npmrc` files that hold an npm token are reported. The token is never shown.
+- The opt-in form check now finds command injection on Windows servers.
+
 ### Changed
 
+- A missing HSTS header is only a note on domains where browsers always use HTTPS, such as `.dev`.
 - The README is shorter and starts with a scan you can try in a minute. The details moved to `docs/guide.md`
   and `docs/results.md`.
 - Added a contributing guide and issue forms.

@@ -107,3 +107,15 @@ def test_weak_csp(policy, weak):
 def test_a_useless_value_is_shown_as_evidence():
     found = evaluate_headers(_resp("http://e.com/", {"referrer-policy": "unsafe-url"}), "u")
     assert any(f.evidence == "referrer-policy: unsafe-url" for f in found)
+
+
+@pytest.mark.parametrize("url, severity", [
+    ("https://example.dev/", "info"),
+    ("https://shop.example.app/", "info"),
+    ("https://example.com/", "medium"),
+    ("https://dev.example.com/", "medium"),
+])
+def test_missing_hsts_is_only_a_note_where_browsers_always_use_https(url, severity):
+    [hsts] = [f for f in evaluate_headers(_resp(url, {}), url) if "HSTS" in f.title]
+    assert hsts.severity == severity
+    assert ("already use HTTPS" in hsts.detail) == (severity == "info")

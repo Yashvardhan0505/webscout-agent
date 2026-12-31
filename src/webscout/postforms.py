@@ -97,24 +97,27 @@ def _post_forms(page_url: str, html: str, form_values):
         yield action, fields, text
 
 
+_SEPARATORS = (";", "|", "&")  # "&" carries the Windows (cmd.exe) payload
+
+
 def _inject(a: int, b: int, prefix: str, sep: str) -> tuple[str, str]:
-    """A payload and the output that proves it ran. `echo WSc..=$((a*b))` makes
-    the shell compute a*b, so the product can only appear if our input reached a
-    shell; a page that merely reflects the input shows the literal `$((a*b))`."""
+    """A payload and a pattern for the output that proves it ran. `echo WSc..=$((a*b))`
+    makes the shell compute a*b, so the product can only appear if our input reached a
+    shell; a page that merely reflects the input shows the literal `$((a*b))`. On
+    Windows `set /a` prints the product, on the line after the tag."""
     tag = f"WSc{a}x{b}"
+    if sep == "&":
+        return (f"{prefix}& echo {tag}=& set /a {a}*{b}",
+                rf"{tag}=(?:\s|<br\s*/?>)*{a * b}")
     return f"{prefix}{sep} echo {tag}=$(({a}*{b}))", f"{tag}={a * b}"
 
 
 def _command_injection(client, action, fields, field, *, budget):
     """Submit an arithmetic echo through `field` and report OS command injection
-    if the shell computed it. Returns (requests used, finding or None).
-
-    shortcut: the arithmetic trick is POSIX-shell only, so a Windows target
-    (cmd.exe) is missed; add a `set /a` payload when that matters.
-    """
+    if the shell computed it. Returns (requests used, finding or None)."""
     used = 0
     prefix = fields.get(field) or "127.0.0.1"  # a harmless default for a ping-style field
-    for sep in (";", "|"):
+    for sep in _SEPARATORS:
         if used >= budget:
             break
         a, b = secrets.randbelow(900) + 100, secrets.randbelow(900) + 100
@@ -124,12 +127,12 @@ def _command_injection(client, action, fields, field, *, budget):
             used += 1
         except Exception:  # off-scope/risky/refused/unreachable
             continue
-        if signal in r.text:  # the shell evaluated our arithmetic: it ran our command
+        if proof := re.search(signal, r.text):  # the shell did our arithmetic: it ran our command
             return used, Finding(
                 "command", "critical", "OS command injection", action,
                 f"The POST form field {field} is passed to a shell: an injected command "
                 "ran and returned its computed output.",
-                evidence=_snippet(r.text, signal))
+                evidence=_snippet(r.text, proof.group(0)))
     return used, None
 
 
@@ -142,7 +145,8 @@ def confirm_command_injection(client, action: str) -> str | None:
         return None
     for act, fields, text in _post_forms(action, html, client.form_values):
         for field in text:
-            _used, finding = _command_injection(client, act, fields, field, budget=2)
+            _used, finding = _command_injection(client, act, fields, field,
+                                                budget=len(_SEPARATORS))
             if finding:
                 return "an injected command ran again and returned its computed output"
     return None

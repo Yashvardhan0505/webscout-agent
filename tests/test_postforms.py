@@ -1,6 +1,7 @@
 from urllib.parse import parse_qs
 
 import httpx
+import pytest
 
 from webscout import SafeClient
 from webscout.agentloop import StubBrain
@@ -157,6 +158,35 @@ def test_command_injection_is_found_by_the_computed_output():
     cmd = [f for f in findings if f.check == "command"]
     assert len(cmd) == 1 and cmd[0].severity == "critical"
     assert "OS command injection" in cmd[0].title
+
+
+def _cmd_exe(*, vulnerable, newline="\r\n"):
+    """The same form on Windows, where only `&` and `set /a` mean anything."""
+    import re
+
+    def handler(request):
+        if request.method == "POST":
+            ip = _submitted(request).get("ip", "")
+            m = re.search(r"& echo (WSc\d+x\d+=)& set /a (\d+)\*(\d+)$", ip)
+            out = f"{m[1]}{newline}{int(m[2]) * int(m[3])}" if vulnerable and m else ""
+            return httpx.Response(200, html=f"<pre>PING {ip}\n{out}</pre>")
+        return httpx.Response(200, html='<form method="post" action="/exec"><input name="ip"></form>')
+
+    return handler
+
+
+@pytest.mark.parametrize("newline", ["\r\n", "<br />\r\n"])
+def test_command_injection_is_found_and_confirmed_on_windows(newline):
+    from webscout.checks import proof_verdict
+    client = _client(_cmd_exe(vulnerable=True, newline=newline))
+    [cmd] = [f for f in post_form_check(client, [_page(client, "exec")]) if f.check == "command"]
+    assert "CONFIRMED" in proof_verdict(client, cmd)
+
+
+def test_a_page_that_repeats_the_windows_payload_is_not_flagged():
+    client = _client(_cmd_exe(vulnerable=False))
+    findings = post_form_check(client, [_page(client, "exec")])
+    assert not any(f.check == "command" for f in findings)
 
 
 def test_a_safe_shell_form_is_not_flagged():

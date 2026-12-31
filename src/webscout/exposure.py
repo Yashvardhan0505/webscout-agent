@@ -43,6 +43,8 @@ _FILES = {
     "wp-config.php.bak": (_CONFIG, _PHP),
     "wp-config.php~": (_CONFIG, _PHP),
     ".aws/credentials": (_CONFIG, re.compile(r"^aws_access_key_id", re.M)),
+    # an npm token; a ${VARIABLE} in its place gives nothing away
+    ".npmrc": (_CONFIG, re.compile(r"^[ \t]*(?://[^\s=@]+:)?_authToken[ \t]*=(?=[ \t]*[^\s$])", re.M)),
     ".git/HEAD": (_GIT, re.compile(r"\Aref: refs/heads/")),
     "id_rsa": (_KEY, re.compile(r"\A-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     "phpinfo.php": (_DEBUG, re.compile(r"phpinfo\(\)</title>")),
