@@ -24,7 +24,7 @@ from .claude import BrainError
 from .cookies import cookies_check
 from .cors import cors_check
 from .errors import ScopeError
-from .exposure import exposure_check
+from .exposure import error_page_check, exposure_check
 from .findings import DOUBT, Finding
 from .idor import idor_check
 from .leaks import leaks_check
@@ -355,8 +355,10 @@ class Engagement:
 
     def _exposure(self) -> str:
         found = exposure_check(self._client, self._start())
-        self.findings += found
-        return f"{len(found)} exposed file(s) or folder(s)"
+        errors = error_page_check(self._client, self._start())
+        self.findings += found + errors
+        return (f"{len(found)} exposed file(s) or folder(s)"
+                + (", detailed error pages are on" if errors else ""))
 
     def _log_in(self) -> str:
         trace: dict = {}

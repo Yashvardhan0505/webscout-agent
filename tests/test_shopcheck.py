@@ -1,12 +1,16 @@
 """The plain-words verdict must match what the scan really did and found."""
+from html import unescape
+
 import httpx
 import pytest
 
 from webscout import SafeClient, fixes
+from webscout.app import _report
 from webscout.engagement import Engagement
 from webscout.report import html_report
 from webscout.shopcheck import (
     _PLAIN,
+    CHECKLIST,
     FIX_FIRST,
     NOT_ALL_CHECKED,
     NOTHING_SERIOUS,
@@ -66,6 +70,14 @@ def test_a_clean_full_scan_never_claims_the_site_is_safe():
     headline, meaning = verdict(e)
     assert headline == NOTHING_SERIOUS and "does not prove" in meaning and top_fixes(e) == []
     assert "attack-style" not in meaning
+
+
+def test_every_report_ends_with_the_owner_checklist():
+    e = scan(lambda r: None)  # also when the scan finds nothing
+    html, text = unescape(html_report(e)), _report(e)
+    for question, todo in CHECKLIST:
+        assert question in html and todo in html
+        assert f"- [ ] {question} If not: {todo}" in text
 
 
 @pytest.mark.parametrize("status", [429, 503, 403])

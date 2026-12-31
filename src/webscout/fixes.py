@@ -50,6 +50,9 @@ GUIDANCE = {
         "stop the server from serving `.git`, then change any password in the history",
     "Exposed debug or status page":
         "delete it or require a login",
+    "Detailed error pages shown to everyone":
+        "turn development mode off on the live site (Django: `DEBUG = False`; Rails: "
+        "`RAILS_ENV=production`) and show a plain error page",
     "Session cookie readable by scripts":
         "add the HttpOnly flag when you set this cookie",
     "Session cookie allowed over plain HTTP":

@@ -62,6 +62,8 @@ _FILES = {
     "actuator": (_ACTUATOR, re.compile(r'"(?:heapdump|env)"\s*:\s*\{\s*"href"')),
     "metrics": (_DEBUG, re.compile(r"^# HELP \w+", re.M)),
 }
+# shortcut: Django and Rails only, they say so on any missing page; others need a real crash
+_ERROR_PAGE = re.compile(r"because you have\s+<code>DEBUG = True</code>|<code>Rails\.root: ")
 _FOLDERS = ("backup/", "backups/", "logs/", "uploads/")
 _LISTING_TITLE = re.compile(
     r"<title>\s*(?:index of|listing directory|directory listing for) /[^<]*", re.IGNORECASE
@@ -93,3 +95,20 @@ def exposure_check(client, base_url: str, *, max_hidden: int = 10) -> list[Findi
             evidence = re.sub(r"\s+", " ", match.group(0)).strip()
             findings.append(Finding("exposure", severity, title, url, detail, evidence))
     return findings
+
+
+def error_page_check(client, base_url: str) -> list[Finding]:
+    """Ask for a page that does not exist: a site left in development mode answers with
+    details of its own code."""
+    url = urljoin(base_url, "/webscout-no-such-page")
+    try:
+        response = client.get(url)
+    except (httpx.HTTPError, ScopeError):
+        client.untested += 1
+        return []
+    # an error status, so a normal page that only writes about this setting is not a hit
+    match = _ERROR_PAGE.search(response.text) if response.status_code >= 400 else None
+    return [Finding("exposure", "medium", "Detailed error pages shown to everyone", url,
+                    "The site runs in development mode, so its error pages describe its code and "
+                    "settings to anyone.",
+                    re.sub(r"\s+", " ", match.group(0)).strip())] if match else []
