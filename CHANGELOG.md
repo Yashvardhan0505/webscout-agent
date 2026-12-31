@@ -6,6 +6,13 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-31
+
+### Fixed
+
+- The GitHub Action now prints its findings when they fail the build. Before, the step stopped with no reason shown.
+- The Action's description fits GitHub Marketplace's length limit.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added
