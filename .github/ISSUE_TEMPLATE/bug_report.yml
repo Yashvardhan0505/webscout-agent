@@ -1,0 +1,33 @@
+name: Bug report
+description: Something crashed or did not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove passwords, tokens, cookies and private site addresses before you post.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact command, or the buttons you clicked.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: "`pip show webscout-agent`, `python --version` and your operating system."
+      placeholder: WebScout 0.5.0, Python 3.12, Windows 11
+    validations:
+      required: true

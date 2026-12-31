@@ -14,7 +14,7 @@ WebScout Agent is a **defensive** security tool. Use it only against systems you
 
 ## Reporting a vulnerability in this project
 
-If you find a security issue in WebScout Agent itself, please open a private report rather than a public issue.
+If you find a security issue in WebScout Agent itself, please [report it privately](https://github.com/Yashvardhan0505/webscout-agent/security/advisories/new) rather than in a public issue.
 
 ## Secrets
 

@@ -6,6 +6,12 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The README is shorter and starts with a scan you can try in a minute. The details moved to `docs/guide.md`
+  and `docs/results.md`.
+- Added a contributing guide and issue forms.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
