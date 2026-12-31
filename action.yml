@@ -1,5 +1,5 @@
 name: "WebScout security scan"
-description: "Scan a website you own for security issues and fail the build on serious findings. Runs in your own workflow."
+description: "Check a website you own for exposed files, leaked keys and unsafe settings. Fails the build on serious findings."
 branding:
   icon: shield
   color: purple
@@ -45,7 +45,7 @@ runs:
         TOKEN: ${{ inputs.token }}
         FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        args=(scan "$URL" --fail-on "$FAIL_ON")
+        args=(scan "$URL" --gentle --fail-on "$FAIL_ON")
         if [ -n "$TOKEN" ]; then args+=(--token "$TOKEN"); fi
         code=0; out=$(webscout "${args[@]}" 2>&1) || code=$?  # a bare failure would stop here, unexplained
         echo "$out"

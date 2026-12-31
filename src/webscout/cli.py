@@ -38,6 +38,7 @@ from .verify import (
     make_token,
     meta_tag,
 )
+from .webrun import GENTLE, incomplete_note, scan_site, step_statuses
 from .zap import run_zap_baseline
 
 # print most severe first; derived from SEVERITIES so it can't drift out of sync
@@ -302,18 +303,32 @@ def _scan(args) -> int:
         return 2
 
     audit = AuditLog(args.audit)
+    unfinished = False
+    sources = {"security-headers": "ok"}
     try:
-        findings = run_scan(
-            target, verified=verified, rate_per_second=rate, audit=audit,
-            allowed_ports=allowed_ports,
-        )
+        if args.gentle:
+            engagement = scan_site(
+                target, verified=verified, checks=[c for c in GENTLE if c in roe.checks],
+                rate_per_second=rate,
+                audit_path=args.audit, allowed_ports=allowed_ports,
+            )
+            findings = engagement.findings
+            unfinished = any(o.status != "done" for o in engagement.objectives)
+            sources = {step: status for step, status in step_statuses(engagement).items()
+                       if status != "ok" or not step.startswith("Confirm ")}
+            if note := incomplete_note(engagement):
+                print(note, file=sys.stderr)
+        else:
+            findings = run_scan(
+                target, verified=verified, rate_per_second=rate, audit=audit,
+                allowed_ports=allowed_ports,
+            )
     except httpx.HTTPError as exc:  # target down/unreachable: report, don't crash
         print(f"could not reach {host}: {exc}", file=sys.stderr)
         return 3
     except ScopeError as exc:
         print(f"refusing: {exc}", file=sys.stderr)
         return 2
-    sources = {"security-headers": "ok"}
 
     scan_url = page_url(target)
     if args.nuclei:
@@ -338,7 +353,8 @@ def _scan(args) -> int:
                 print(f"agent stopped: {exc} (spent ${brain.cost_usd:.4f})", file=sys.stderr)
                 return 4
     verdicts = {a.finding: a.verdict for a in (assessments or [])}
-    exit_code = 1 if _fails(findings, args.fail_on) else 0
+    failed = _fails(findings, args.fail_on)
+    exit_code = 1 if failed else 3 if unfinished else 0  # a scan that broke off is not a pass
 
     if args.db:
         with FindingStore(args.db) as store:
@@ -350,14 +366,15 @@ def _scan(args) -> int:
         print(_json_report(target, host, findings, sources, verdicts))
         return exit_code
 
-    _print(findings, host)
+    if findings or not unfinished:  # never "no issues" for a scan that broke off
+        _print(findings, host)
     print("scanners: " + ", ".join(f"{k}={v}" for k, v in sources.items()))
     if assessments is not None:
         print()
         print(format_report(target, assessments))
         if args.live or args.openai:
             print(f"\nAI cost: ${brain.cost_usd:.4f}")
-    if exit_code:
+    if failed:
         print(f"fail-on: a finding is at or above '{args.fail_on}' severity", file=sys.stderr)
     return exit_code
 
@@ -599,6 +616,11 @@ def main(argv=None) -> int:
         "--agent",
         action="store_true",
         help="confirm findings with evidence and print a report (free stub brain, no AI)",
+    )
+    scan.add_argument(
+        "--gentle", action="store_true",
+        help="also look for exposed files, leaked keys and unsafe cookies on every page found "
+        "(no attack-style tests)",
     )
     scan.add_argument(
         "--json", action="store_true",

@@ -230,3 +230,58 @@ def test_serve_launches_streamlit(monkeypatch):
     assert cli.main(["serve"]) == 0
     assert "streamlit" in captured["cmd"] and any(c.endswith("webapp.py") for c in captured["cmd"])
     assert "--server.address=127.0.0.1" in captured["cmd"]  # not open to the network
+
+
+def _gentle(monkeypatch, tmp_path, handler, *args):
+    """`scan --gentle` against a made-up site; returns the exit code and what was asked for."""
+    import httpx
+
+    import webscout.cli as cli
+    from webscout.webrun import scan_site
+
+    sent = []
+
+    def answer(request):
+        sent.append(request.url)
+        return handler(request)
+
+    monkeypatch.setattr(cli, "scan_site", lambda *a, **k: scan_site(
+        *a, **{**k, "rate_per_second": 1000}, transport=httpx.MockTransport(answer)))
+    return cli.main(["scan", "--gentle", "--fail-on", "high", "--audit", str(tmp_path / "a.jsonl"),
+                     *args]), sent
+
+
+def _leaky(request):
+    import httpx
+
+    if request.url.path == "/.env":
+        return httpx.Response(200, text="DB_PASSWORD=hunter2")
+    if request.url.path == "/":
+        return httpx.Response(200, html='<a href="/item?id=1">item</a>')
+    return httpx.Response(404 if request.url.path != "/item" else 200)
+
+
+def test_a_gentle_scan_fails_the_build_on_an_exposed_file_and_sends_no_attacks(
+        monkeypatch, tmp_path, capsys):
+    code, sent = _gentle(monkeypatch, tmp_path, _leaky, "http://127.0.0.1:3000")
+    out = capsys.readouterr().out
+    assert code == 1 and "Exposed config or password file" in out and "hunter2" not in out
+    assert {str(u.query, "ascii") for u in sent} <= {"", "id=1"}  # only links the site has
+
+
+def test_a_gentle_scan_that_broke_off_is_not_a_pass(monkeypatch, tmp_path, capsys):
+    import httpx
+
+    def down(request):
+        raise httpx.ConnectError("refused")
+
+    code, _ = _gentle(monkeypatch, tmp_path, down, "http://127.0.0.1:3000")
+    shown = capsys.readouterr()
+    assert code == 3 and "incomplete" in shown.err and "no issues" not in shown.out
+
+
+def test_a_gentle_scan_keeps_to_the_checks_the_roe_allows(monkeypatch, tmp_path):
+    roe = tmp_path / "roe.yaml"
+    roe.write_text("target: http://127.0.0.1:3000\nchecks: [cookies]\n", encoding="utf-8")
+    code, sent = _gentle(monkeypatch, tmp_path, _leaky, "--roe", str(roe))
+    assert code == 0 and "/.env" not in {u.path for u in sent}

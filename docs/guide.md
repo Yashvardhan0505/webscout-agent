@@ -114,7 +114,7 @@ Prints the findings as JSON - each with title, severity, url, evidence and fix (
 
 ## In CI (GitHub Action)
 
-Scan a site you own on every deploy and fail the build when something regresses. The action runs entirely in your own workflow - it never sends your site to a third party.
+Scan a site you own on every deploy and fail the build when something regresses. It runs `webscout scan --gentle`: security headers, CORS, known-vulnerable software, exposed files, leaked keys and cookies. It does **not** test for XSS, SQL injection or other attacks, so a passing build does not mean the site is safe; run `webscout engage` for those. The action runs entirely in your own workflow - it never sends your site to a third party.
 
 ```yaml
 # .github/workflows/security.yml
@@ -126,7 +126,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: Yashvardhan0505/webscout-agent@main
+      - uses: Yashvardhan0505/webscout-agent@v0.7.0
         with:
           url: https://your-site.example
           token: ${{ secrets.WEBSCOUT_TOKEN }}   # the webscout-verify=... line
