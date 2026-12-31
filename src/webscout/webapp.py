@@ -20,9 +20,9 @@ from webscout import aikey
 from webscout.cli import _json_report, _load_env, _ownership_steps
 from webscout.fixes import fix_config, fix_hint
 from webscout.login import Login
-from webscout.report import html_report
+from webscout.report import checklist_html, html_report
 from webscout.scope import ScopeGuard, is_local_target
-from webscout.shopcheck import fixes_heading, top_fixes, verdict
+from webscout.shopcheck import CHECKLIST_TITLE, fixes_heading, top_fixes, verdict
 from webscout.verify import check_ownership, saved_token
 from webscout.webrun import (
     CHECKS,
@@ -91,6 +91,8 @@ def _show_results(engagement, host: str) -> None:
             if (others := engagement.also_reported(f)):
                 st.html('<div class="ws-sub">Also reported, not checked one by one:<br>'
                         + "<br>".join(map(escape, others)) + "</div>")
+    with st.expander(CHECKLIST_TITLE):
+        st.html(checklist_html())
     verdicts = {a.finding: a.verdict for a in assessments}
     prepared_by = st.text_input("Prepared by (optional, shown on the report)").strip()
     col1, col2 = st.columns(2)

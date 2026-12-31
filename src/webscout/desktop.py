@@ -49,9 +49,9 @@ from . import aikey
 from .cli import _json_report, _load_env
 from .fixes import fix_config, fix_hint
 from .login import Login
-from .report import html_report
+from .report import checklist_html, html_report
 from .scope import ScopeGuard, is_local_target, root_url
-from .shopcheck import fixes_heading, top_fixes, verdict
+from .shopcheck import CHECKLIST_TITLE, fixes_heading, top_fixes, verdict
 from .verify import WELL_KNOWN_PATH, check_ownership, meta_tag, saved_token
 from .webrun import (
     CHECKS,
@@ -593,11 +593,14 @@ class _Window(QMainWindow):
             item = QListWidgetItem(f"{a.finding.severity.upper()}  {a.finding.title}")
             item.setForeground(QColor(_COLOURS.get(a.finding.severity, "#ffffff")))
             self.findings.addItem(item)
+        self.findings.addItem(CHECKLIST_TITLE)  # always last, after the findings
         self.findings.setCurrentRow(0)
 
     def _show_finding(self, row: int) -> None:
         if self._engagement and row >= 0:
-            self.details.setHtml(finding_html(self._engagement, self._engagement.assessments[row]))
+            found = self._engagement.assessments
+            self.details.setHtml(finding_html(self._engagement, found[row]) if row < len(found)
+                                 else f"<h3>{CHECKLIST_TITLE}</h3>{checklist_html()}")
 
     def _save(self, kind: str) -> None:
         engagement, host = self._engagement, self._host

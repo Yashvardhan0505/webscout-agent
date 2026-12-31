@@ -97,7 +97,7 @@ def test_a_step_that_failed_never_looks_clean(monkeypatch):
 
 def test_results_do_not_follow_you_to_another_target(monkeypatch):
     at = _scanned(monkeypatch, "done")
-    assert at.success
+    assert at.success and "Check these yourself" in [e.label for e in at.expander]
     at.text_input[0].set_value("http://127.0.0.1:4000").run(timeout=30)
     assert not at.success and not at.exception
 
