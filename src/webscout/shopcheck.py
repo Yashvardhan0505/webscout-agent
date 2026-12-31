@@ -27,6 +27,7 @@ _COOKIE = ("Someone could take over a customer's login.",
 _CORS = ("Another website could read information from yours.",
          "Allow only the websites you trust to read from yours.", _DEV)
 
+CHECKLIST_TITLE = "Check these yourself"
 CHECKLIST_INTRO = ("WebScout cannot judge your site's own rules. Ask your web developer each question "
                    "that fits your site. Every answer should be yes.")
 # (question, what to do if the answer is no)
