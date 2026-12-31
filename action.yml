@@ -1,8 +1,5 @@
 name: "WebScout security scan"
-description: >-
-  Scan a website you own for security issues and fail the build on findings at or
-  above a severity threshold. Runs entirely in your workflow and never sends your
-  site to a third party.
+description: "Scan a website you own for security issues and fail the build on serious findings. Runs in your own workflow."
 branding:
   icon: shield
   color: purple
@@ -50,7 +47,7 @@ runs:
       run: |
         args=(scan "$URL" --fail-on "$FAIL_ON")
         if [ -n "$TOKEN" ]; then args+=(--token "$TOKEN"); fi
-        out=$(webscout "${args[@]}" 2>&1); code=$?
+        code=0; out=$(webscout "${args[@]}" 2>&1) || code=$?  # a bare failure would stop here, unexplained
         echo "$out"
         { echo "## WebScout security scan"; echo ""; echo '```'; echo "$out"; echo '```'; } \
           >> "$GITHUB_STEP_SUMMARY"
