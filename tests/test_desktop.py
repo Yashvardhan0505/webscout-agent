@@ -238,3 +238,57 @@ def test_shop_check_runs_only_the_gentle_checks_and_shows_the_verdict(window, mo
     assert seen["checks"] == {"exposure", "leaks", "cookies"}
     assert window.verdict.text() == "Fix these first"
     assert "take over a customer's login" in window.verdict_note.text()
+
+
+def test_the_page_follows_the_scan_from_the_first_click(window, monkeypatch):
+    go = threading.Event()
+
+    def scan(target, *, on_update, **kw):
+        go.wait(5)
+        return engagement()
+    monkeypatch.setattr(desktop, "scan_site", scan)
+    assert window.pages.currentWidget() is window.start and not window.foot.isVisible()
+    enter(window, LOCAL)
+    assert window.start_title.text() == "Ready to check" and window.foot.isVisible()
+    window.scan.click()  # nothing has answered yet, and the page already shows it
+    assert window.pages.currentWidget() is window.scanning and window.plan.count() == 1
+    go.set()
+    wait(lambda: not window._scanning)
+    assert window.pages.currentWidget() is window.results
+    window.findings.setCurrentRow(window.findings.count() - 1)
+    assert "<img src=x>" in window.details.toPlainText()  # the steps, shown and not interpreted
+
+
+def test_a_scan_that_cannot_start_says_why(window, monkeypatch):
+    def scan(target, **kw):
+        raise RuntimeError("no such AI key")
+    monkeypatch.setattr(desktop, "scan_site", scan)
+    enter(window, LOCAL)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    assert window.pages.currentWidget() is window.start and window.start_text.isVisible()
+    assert window.start_text.text() == "no such AI key"
+
+
+def test_a_narrow_window_stacks_the_results(window, monkeypatch):
+    monkeypatch.setattr(desktop, "scan_site", lambda t, **kw: engagement())
+    enter(window, LOCAL)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    lists = window.findings.parentWidget()
+    for width, way in ((1180, "Horizontal"), (700, "Vertical"), (1180, "Horizontal")):
+        window.resize(width, 700)
+        wait(lambda way=way: lists.orientation().name == way)
+
+
+def test_messages_move_nothing_below_them(window, monkeypatch):
+    monkeypatch.setattr(desktop, "check_ownership", lambda *a, **kw: Ownership(False, "not there yet"))
+    enter(window, REMOTE)
+    wait(window.verify.isEnabled)
+    places = set()
+    for text in ("", "Short.", "The tag was not found on the home page of this site. Check it again."):
+        window._error(text)
+        for _ in range(5):
+            desktop.QApplication.processEvents()
+        places.add(window.ownership.y())
+    assert len(places) == 1

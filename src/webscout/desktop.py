@@ -16,8 +16,19 @@ from html import escape
 from pathlib import Path
 
 import dns.resolver
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtCore import (
+    QEasingCurve,
+    QPoint,
+    QPointF,
+    QPropertyAnimation,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    QVariantAnimation,
+    Signal,
+)
+from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QApplication,
@@ -28,6 +39,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QFrame,
+    QGraphicsOpacityEffect,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -40,6 +52,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QStackedWidget,
     QTextBrowser,
     QVBoxLayout,
     QWidget,
@@ -66,39 +79,79 @@ from .webrun import (
 )
 
 _ICON = str(Path(__file__).with_name("icon.png"))
+_TICK = Path(__file__).with_name("tick.png").as_posix()
 _APP_ID = "Yashvardhan0505.WebScout"  # also on the shortcut, so the taskbar groups them
-_COLOURS = {"critical": "#ff5c6c", "high": "#ff8a65", "medium": "#f0c48a", "low": "#8ec7d2",
-            "info": "#b6c7c7", "failed": "#ff8a94", "running": "#f0c48a", "done": "#8fd0b0"}
+_COLOURS = {"critical": "#b4323c", "high": "#a8541f", "medium": "#86651a", "low": "#2f6f86",
+            "info": "#566274", "failed": "#b4323c", "running": "#2b5c9e", "done": "#2f7553"}
+_ACCENT, _INK, _MUTED = "#2b5c9e", "#17202e", "#566274"
 _STYLE = """
-QWidget { font-size: 10pt; }
-QMainWindow, QDialog, #setup { background: #12191b; }
-QLabel#title { font-size: 17pt; font-weight: 600; }
-QLabel#heading { font-size: 11pt; font-weight: 600; }
-QLabel#hint { color: #b6c7c7; }
-QLabel#error { color: #ff8a94; }
-QLabel#verdict { font-size: 15pt; font-weight: 600; }
+QWidget { font-size: 10pt; color: #17202e; }
+QMainWindow, QDialog, QStatusBar, #page { background: #f6f8fb; }
+QLabel#title { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 22pt; font-weight: 700; }
+QLabel#verdict { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 30pt; font-weight: 700; }
+QLabel#heading { font-family: "Cascadia Mono", Consolas; color: #566274; font-size: 8pt; padding-top: 8px; }
+QLabel#caption { font-size: 11pt; color: #3a4658; }
+QLabel#count { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 26pt; font-weight: 700; }
+QLabel#hint { color: #566274; }
+QLabel#error { color: #a83740; }
+QLabel#card { background: #ffffff; border: 1px solid #dce3ec; border-radius: 12px; padding: 14px 16px; }
+QLabel#step, QLabel#stepdone { color: #566274; font-size: 11pt; padding: 11px 16px; }
+QLabel#stepnow { background: #2b5c9e; color: #ffffff; border-radius: 12px;
+  font-size: 11pt; font-weight: 600; padding: 11px 16px; }
 QLineEdit, QComboBox, QListWidget, QTextBrowser {
-  background: #0b1012; border: 1px solid #3a474a; border-radius: 6px; padding: 6px; }
-QLineEdit:focus, QListWidget:focus, QTextBrowser:focus { border-color: #ee6674; }
-QListWidget::item { padding: 5px 4px; }
-QListWidget::item:selected { background: #24454c; color: #ffffff; }
-QPushButton { background: #243033; border: 1px solid #44555a; border-radius: 6px; padding: 7px 14px; }
-QPushButton:hover { background: #2e3d41; }
-QPushButton:focus { border-color: #ee6674; }
-QPushButton:disabled { color: #75868a; }
-QPushButton#scan { background: #ee6674; color: #1a0a0d; font-weight: 600; }
-QPushButton#scan:hover { background: #f57f8b; }
-QPushButton#scan:disabled { background: #55393e; color: #b09a9d; }
+  background: #ffffff; border: 1px solid #dce3ec; border-radius: 10px; padding: 8px; }
+QLineEdit:focus, QListWidget:focus, QTextBrowser:focus { border-color: #2b5c9e; }
+QListWidget { outline: 0; }
+QListWidget::item { padding: 8px; border-radius: 8px; }
+QListWidget::item:hover { background: #f6f8fb; }
+QListWidget::item:selected { background: #e4edf8; color: #17202e; }
+QPushButton { background: #ffffff; border: 1px solid #b6c2d1; border-radius: 10px; padding: 9px 16px; font-weight: 600; }
+QPushButton:hover { border-color: #17202e; }
+QPushButton:pressed { background: #eaeff5; }
+QPushButton:focus { border-color: #2b5c9e; }
+QPushButton:disabled { color: #8792a3; border-color: #dce3ec; }
+
+#side, #side #setup { background: #17263d; }
+#side QLabel, #side QCheckBox, #side QGroupBox { color: #ffffff; }
+#side QLabel#hint, #side QLabel#heading { color: #c3cfdf; }
+#side QLabel#error { background: #ffffff; color: #a83740; border-radius: 8px; padding: 4px 8px; }
+#side QCheckBox:disabled, #side QLabel:disabled { color: #7f90a8; }
+#side QLineEdit, #side QComboBox { border-color: #ffffff; }
+#side QLineEdit:disabled { background: #cdd7e4; border-color: #cdd7e4; }
+#side QLineEdit:focus { border: 2px solid #3b76c0; padding: 7px; }
+#side QPushButton { background: #17263d; color: #ffffff; border-color: #6d83a3; }
+#side QPushButton:hover { background: #223552; border-color: #ffffff; }
+#side QPushButton:focus { border: 2px solid #ffffff; padding: 8px 15px; }
+#side QPushButton:disabled { color: #7f90a8; border-color: #364a68; }
+#side QPushButton#primary { background: #3b76c0; border-color: #3b76c0; color: #ffffff; }
+#side QPushButton#primary:hover { background: #4c86cf; border-color: #4c86cf; }
+#side QPushButton#primary:focus { border-color: #ffffff; }
+#side QPushButton#primary:disabled { background: #17263d; border-color: #364a68; color: #7f90a8; }
+#side QGroupBox { border: 1px solid #364a68; border-radius: 10px; margin-top: 10px; padding: 22px 10px 8px 10px; }
+#side ::indicator { width: 16px; height: 16px; border: 1px solid #c3cfdf; border-radius: 5px; }
+#side ::indicator:hover { border-color: #ffffff; }
+#side ::indicator:checked { background: #3b76c0; border-color: #3b76c0; image: url("TICK"); }
+#side ::indicator:checked:disabled { background: #6d83a3; border-color: #6d83a3; }
+#side QCheckBox { spacing: 9px; padding: 1px; border: 1px solid transparent; border-radius: 5px; }
+#side QCheckBox:focus { border-color: #ffffff; }
+#side QGroupBox::title { subcontrol-origin: margin; left: 10px; top: 2px; }
+
+QSplitter::handle { background: transparent; }
 QScrollBar { background: transparent; border: 0; }
 QScrollBar:vertical { width: 10px; }
 QScrollBar:horizontal { height: 10px; }
-QScrollBar::handle { background: #44555a; border-radius: 5px; min-height: 28px; min-width: 28px; }
-QScrollBar::handle:hover { background: #5d7277; }
+QScrollBar::handle { background: #c6d0dc; border-radius: 5px; min-height: 28px; min-width: 28px; }
+QScrollBar::handle:hover { background: #9dabbd; }
+#side QScrollBar::handle { background: #364a68; }
+#side QScrollBar::handle:hover { background: #6d83a3; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QProgressBar { background: #0b1012; border: 0; border-radius: 3px; max-height: 6px; }
-QProgressBar::chunk { background: #8fd0b0; border-radius: 3px; }
+QProgressBar { background: #dfe6ef; border: 0; border-radius: 3px; max-height: 6px; }
+QProgressBar::chunk { background: #2b5c9e; border-radius: 3px; }
 """
+
+
+STEPS_TITLE = "What was checked"
 
 
 class _Stopped(Exception):
@@ -109,8 +162,20 @@ def _label(text: str = "", name: str = "") -> QLabel:
     label = QLabel(text)
     label.setTextFormat(Qt.TextFormat.PlainText)  # Qt guesses otherwise, and would render a site's HTML
     label.setWordWrap(True)
+    label.setIndent(0)  # or padded labels start 2px further in than the rest
     label.setObjectName(name)
+    if name == "heading":
+        font = label.font()
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.5)
+        label.setFont(font)
     return label
+
+
+def _rename(widget: QWidget, name: str) -> None:
+    widget.setObjectName(name)
+    widget.style().unpolish(widget)  # the style follows the name
+    widget.style().polish(widget)
 
 
 def _column(*widgets) -> QWidget:
@@ -123,15 +188,174 @@ def _column(*widgets) -> QWidget:
     return box
 
 
+def _motion() -> bool:
+    """False when the person turned animations off in Windows."""
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    on = ctypes.c_int(1)
+    ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(on), 0)  # SPI_GETCLIENTAREAANIMATION
+    return bool(on.value)
+
+
+def _animate(target, name: bytes, start, end, ms: int) -> QPropertyAnimation:
+    move = QPropertyAnimation(target, name, target)
+    move.setDuration(ms)
+    move.setStartValue(start)
+    move.setEndValue(end)
+    move.setEasingCurve(QEasingCurve.Type.OutCubic)
+    move.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
+    return move
+
+
+def _fade_from(widget: QWidget) -> None:
+    """Call just before changing `widget`: a picture of it as it was fades away over the change,
+    so the new content is there, and usable, from the first moment."""
+    if not widget.isVisible() or not _motion():
+        return
+    old = QLabel(widget)
+    old.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+    old.setPixmap(widget.grab())
+    old.resize(widget.size())
+    effect = QGraphicsOpacityEffect(old)
+    old.setGraphicsEffect(effect)
+    old.show()
+    _animate(effect, b"opacity", 1.0, 0.0, 260).finished.connect(old.deleteLater)
+
+
+class _Paper(QWidget):
+    """A page with a faint grid, like drawing paper."""
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor("#f6f8fb"))
+        painter.setPen(QColor("#eaeff5"))
+        for x in range(0, self.width(), 36):
+            painter.drawLine(x, 0, x, self.height())
+        for y in range(0, self.height(), 36):
+            painter.drawLine(0, y, self.width(), y)
+
+
+class _Figure(QWidget):
+    """A line drawing of a web page. A scan line passes over it and turns what it has read blue:
+    once when it appears, or again and again with `loop`."""
+
+    def __init__(self, width: int, height: int, *, loop: bool = False) -> None:
+        super().__init__()
+        self.setFixedSize(width, height)
+        self._sweep = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=2200,
+                                        loopCount=-1 if loop else 1)
+        self._sweep.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self._sweep.valueChanged.connect(lambda _: self.update())
+
+    def showEvent(self, event) -> None:
+        if _motion():
+            self._sweep.start()
+
+    def hideEvent(self, event) -> None:
+        self._sweep.stop()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width() - 2.0, self.height() - 2.0
+        line = h * (self._sweep.currentValue() if _motion() else 1.0)
+        for colour, top, bottom in ((_ACCENT, 0.0, line), (_INK, line, h + 2)):
+            painter.setClipRect(QRectF(0, top, w + 2, bottom - top))
+            painter.setPen(QPen(QColor(colour), 1.3))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(QRectF(1, 1, w, h), 9, 9)
+            painter.drawLine(QPointF(1, h * 0.16), QPointF(w, h * 0.16))
+            for n in range(3):
+                painter.drawEllipse(QPointF(w * 0.05 + n * w * 0.04, h * 0.085), w * 0.011, w * 0.011)
+            painter.drawRoundedRect(QRectF(w * 0.58, h * 0.27, w * 0.35, h * 0.34), 5, 5)
+            painter.drawLine(QPointF(w * 0.58, h * 0.61), QPointF(w * 0.72, h * 0.4))
+            painter.drawLine(QPointF(w * 0.72, h * 0.4), QPointF(w * 0.93, h * 0.58))
+            for y, end in ((0.3, 0.5), (0.39, 0.44), (0.48, 0.48), (0.74, 0.93), (0.83, 0.78)):
+                painter.drawLine(QPointF(w * 0.07, h * y), QPointF(w * end, h * y))
+            painter.drawRoundedRect(QRectF(w * 0.07, h * 0.54, w * 0.17, h * 0.09), 4, 4)
+        if 0 < line < h:
+            painter.setClipping(False)
+            painter.fillRect(QRectF(0, line - 1, w + 2, 2), QColor(_ACCENT))
+
+
+class _Skeleton(QWidget):
+    """Grey shapes where the results will be, with a slow shine while a scan runs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setAccessibleName("Results are loading")
+        self.setFixedHeight(150)
+        self._shine = QVariantAnimation(self, startValue=-0.4, endValue=1.4, duration=1900, loopCount=-1)
+        self._shine.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self._shine.valueChanged.connect(lambda _: self.update())
+
+    def showEvent(self, event) -> None:
+        if _motion():
+            self._shine.start()
+
+    def hideEvent(self, event) -> None:
+        self._shine.stop()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        middle = self._shine.currentValue() or 0.0
+        shade = QLinearGradient(0, 0, self.width(), 0)
+        for at, colour in ((middle - 0.3, "#e5ebf2"), (middle, "#f5f8fb"), (middle + 0.3, "#e5ebf2")):
+            shade.setColorAt(min(max(at, 0.0), 1.0), QColor(colour))
+        painter.setBrush(shade)
+        for row in range(self.height() // 50):
+            for top, height, share in ((4, 14, (0.62, 0.48, 0.55)[row % 3]), (26, 10, 0.24)):
+                painter.drawRoundedRect(QRectF(0, row * 50 + top, self.width() * share, height), 5, 5)
+
+
+class _Reflow(QSplitter):
+    """Two panes side by side, or one above the other when there is no room for that."""
+
+    def resizeEvent(self, event) -> None:
+        narrow = self.width() < 560
+        way = Qt.Orientation.Vertical if narrow else Qt.Orientation.Horizontal
+        if way != self.orientation():
+            self.setOrientation(way)
+            self.setSizes([170, 270] if narrow else [330, 420])
+        self.setMinimumHeight(440 if narrow else 260)
+        super().resizeEvent(event)
+
+
+def _dot(colour: str) -> QIcon:
+    picture = QPixmap(20, 20)
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(colour))
+    painter.drawEllipse(4, 4, 12, 12)
+    painter.end()
+    icon = QIcon(picture)
+    icon.addPixmap(picture, QIcon.Mode.Selected)  # or Qt tints it in the selected row
+    return icon
+
+
+def steps_html(engagement) -> str:
+    """Every step of the scan and how it went. A result can quote the site, so it is escaped."""
+    return f"<h3>{STEPS_TITLE}</h3>" + "".join(
+        f'<p><span style="color:{_COLOURS.get(o.status, _MUTED)}">{GLYPH[o.status]}</span>&nbsp; '
+        f"{escape(o.title)}" + (f'<br><span style="color:#566274">{escape(o.result)}</span>' if o.result else "")
+        + "</p>" for o in engagement.objectives)
+
+
 def finding_html(engagement, assessment) -> str:
     """One finding for the details pane. Every part can quote the site, so all is escaped."""
     f = assessment.finding
 
     def block(text: str) -> str:
-        return ('<p style="font-family:Consolas; white-space:pre-wrap; background:#1b2628">'
+        return ('<p style="font-family:Consolas; white-space:pre-wrap; background:#eaeff5">'
                 f"{escape(text)}</p>")
 
-    out = [f"<h3>{escape(f.title)}</h3><p>{escape(assessment.verdict)}</p>"]
+    out = [f'<p style="color:{_COLOURS.get(f.severity, _INK)}"><b>{escape(f.severity.capitalize())}</b></p>'
+           f"<h3>{escape(f.title)}</h3><p>{escape(assessment.verdict)}</p>"]
     if f.detail and f.detail not in assessment.verdict:
         out.append(f"<p>{escape(f.detail)}</p>")
     if f.evidence:
@@ -157,8 +381,8 @@ class _KeyDialog(QDialog):
         kept = ("Windows encrypts it for your account on this PC." if aikey.CAN_SAVE
                 else "It is kept only until you close the app.")
         info = QLabel(  # fixed text of ours, so its links may work
-            'Paste a key from <a style="color:#8ec7d2" href="https://platform.claude.com/settings/keys">'
-            'Claude</a> or <a style="color:#8ec7d2" href="https://platform.openai.com/api-keys">OpenAI</a>. '
+            'Paste a key from <a style="color:#2b5c9e; text-decoration:underline" href="https://platform.claude.com/settings/keys">'
+            'Claude</a> or <a style="color:#2b5c9e; text-decoration:underline" href="https://platform.openai.com/api-keys">OpenAI</a>. '
             f"{kept} It is sent only to that provider, which charges you for AI scans.")
         info.setWordWrap(True)
         info.setOpenExternalLinks(True)
@@ -219,7 +443,8 @@ class _Window(QMainWindow):
         split = QSplitter()
         split.addWidget(self._build_setup())
         split.addWidget(self._build_results())
-        split.setSizes([430, 750])
+        split.setSizes([390, 790])
+        split.setStretchFactor(1, 1)  # a wider window gives the room to the results
         split.setChildrenCollapsible(False)
         self.setCentralWidget(split)
         self._show_ai()
@@ -248,20 +473,24 @@ class _Window(QMainWindow):
         self.url.textChanged.connect(self._retarget)
         self.url.returnPressed.connect(self._continue)
         self.next = QPushButton("Continue")
+        self.next.setObjectName("primary")
         self.next.clicked.connect(self._continue)
         self.note = _label()
+        self.note.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.note.setMinimumHeight(2 * self.note.fontMetrics().lineSpacing() + 10)  # so a message moves nothing
 
         self.steps = _label()
         self.steps.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                            | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.tag_step, self.file_step, self.dns_step = _label(), _label(), _label()
         copy_tag = QPushButton("Copy the tag")
-        copy_tag.clicked.connect(lambda: self._copy(meta_tag(saved_token(self._host))))
+        copy_tag.clicked.connect(lambda: self._copy(meta_tag(saved_token(self._host)), copy_tag))
         save_file = QPushButton("Save the file...")
         save_file.clicked.connect(self._save_proof)
         copy_line = QPushButton("Copy the DNS value")
-        copy_line.clicked.connect(lambda: self._copy(saved_token(self._host)))
+        copy_line.clicked.connect(lambda: self._copy(saved_token(self._host), copy_line))
         self.verify = QPushButton("Verify ownership")
+        self.verify.setObjectName("primary")
         self.verify.clicked.connect(lambda: self._verify())
         self.ownership = _column(
             _label("Prove you own this site", "heading"), self.steps,
@@ -298,41 +527,79 @@ class _Window(QMainWindow):
             _label("AI (optional)", "heading"), self.use_ai, self.provider, self.ai_note,
             self.add_key, self.remove_key, self.login)
         self.scan = QPushButton("Scan")
-        self.scan.setObjectName("scan")
+        self.scan.setObjectName("primary")
         self.scan.clicked.connect(self._scan_or_stop)
         self.shop_check = QPushButton("Shop check")
         self.shop_check.clicked.connect(lambda: self._start_scan(list(GENTLE)))
 
         inside = _column(
             _label("WebScout", "title"),
-            _label("Scan a website you own for security issues. It never scans a site until you "
-                   "prove you own it.", "hint"),
+            _label("Security checks for websites you own.", "hint"),
             _label("Website", "heading"), self.url, self.next, self.note, self.ownership, self.options)
         inside.setObjectName("setup")
-        inside.layout().setContentsMargins(18, 16, 18, 16)
+        inside.layout().setContentsMargins(20, 20, 20, 16)
         inside.layout().addStretch()
         scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(inside)
-        foot = _column(self.shop_check,
-                       _label("Runs only the gentle checks, whatever is ticked above. Use it on a busy site.", "hint"),
-                       self.scan)
-        foot.layout().setContentsMargins(18, 0, 18, 12)
-        side = _column(scroll, foot)  # Scan stays in view however long the options are
-        side.setMinimumWidth(380)
+        # the margin gives up the scroll bar's 10px, so nothing moves when the bar comes and goes
+        scroll.verticalScrollBar().rangeChanged.connect(
+            lambda _, most: inside.layout().setContentsMargins(20, 20, 10 if most else 20, 16))
+        self.foot = foot = _column(self.shop_check,
+                                   _label("Runs only the gentle checks, whatever is ticked above. "
+                                          "Use it on a busy site.", "hint"),
+                                   self.scan)
+        foot.layout().setContentsMargins(20, 12, 20, 16)
+        self.setup = side = _column(scroll, foot)  # Scan stays in view however long the options are
+        side.setObjectName("side")
+        side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        side.setMinimumWidth(310)
         return side
+
+    def _build_start(self) -> QWidget:
+        """Shown while there is nothing to report: what to do, with the current step marked."""
+        self.start_title, self.start_text = _label(name="verdict"), _label(name="caption")
+        self.start_steps = [_label(f"{n}   {text}", "step") for n, text in enumerate((
+            "Enter your website's address",
+            "Prove the site is yours, once",
+            "Run a check and get the fixes in plain words"), 1)]
+        inside = _column(_Figure(250, 160), self.start_title, self.start_text, *self.start_steps)
+        inside.layout().insertSpacing(1, 14)
+        inside.layout().insertSpacing(4, 10)
+        inside.setMaximumWidth(540)
+        page = _Paper()
+        row = QHBoxLayout(page)
+        row.setContentsMargins(28, 24, 28, 24)
+        row.addWidget(inside, 1, Qt.AlignmentFlag.AlignVCenter)
+        return page
 
     def _build_results(self) -> QWidget:
         self.progress = QProgressBar(textVisible=False)
         self.plan = QListWidget(wordWrap=True)
         self.plan.setAccessibleName("Scan steps")
         self.verdict = _label(name="verdict")
-        self.verdict_note = _label()
-        self.summary = _label("No scan yet.")
+        self.meaning = _label(name="caption")
+        self.verdict_note = _label(name="card")
+        self.verdict_note.setTextFormat(Qt.TextFormat.RichText)  # our own text, and escaped
+        self.summary = _label(name="hint")
+        self.counts = {}
+        tiles = QWidget()
+        tiles_row = QHBoxLayout(tiles)
+        tiles_row.setContentsMargins(0, 4, 0, 4)
+        tiles_row.setSpacing(28)
+        for severity in SEVERITIES:
+            number = _label(name="count")
+            number.setStyleSheet(f"color: {_COLOURS[severity]}")
+            self.counts[severity] = (_column(number, _label(severity, "heading")), number)
+            self.counts[severity][0].layout().setSpacing(0)
+            tiles_row.addWidget(self.counts[severity][0])
+        tiles_row.addStretch(1)
         self.warning = _label(name="error")
         self.findings = QListWidget(wordWrap=True)
         self.findings.setAccessibleName("Findings")
+        self.findings.setIconSize(QSize(20, 20))
         for box in (self.plan, self.findings):
+            box.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
             box.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.findings.currentRowChanged.connect(self._show_finding)
         self.details = QTextBrowser()
@@ -344,50 +611,90 @@ class _Window(QMainWindow):
         self.save_json = QPushButton("Save JSON...")
         self.save_json.clicked.connect(lambda: self._save("json"))
 
-        lists = QSplitter()
+        lists = _Reflow()
         lists.addWidget(self.findings)
         lists.addWidget(self.details)
+        lists.setChildrenCollapsible(False)
         lists.setSizes([330, 420])
         saving = QWidget()
         row = QHBoxLayout(saving)
         row.setContentsMargins(0, 0, 0, 0)
         for widget in (self.prepared_by, self.save_html, self.save_json):
             row.addWidget(widget)
-        top = _column(_label("Progress", "heading"), self.progress, self.plan)
-        bottom = _column(self.verdict, self.verdict_note, _label("Findings", "heading"), self.summary, self.warning, lists, saving)
-        bottom.layout().setStretchFactor(lists, 1)
-        split = QSplitter(Qt.Orientation.Vertical)
-        split.addWidget(top)
-        split.addWidget(bottom)
-        split.setSizes([290, 490])
-        split.setChildrenCollapsible(False)
-        box = _column(split)
-        box.layout().setContentsMargins(12, 16, 18, 12)
-        self._show_engagement(None)
-        return box
+
+        self.start = self._build_start()
+        self.scanning_title = _label(name="verdict")
+        self.scanning_step = _label(name="caption")
+        head = QWidget()
+        head_row = QHBoxLayout(head)
+        head_row.setContentsMargins(0, 0, 0, 8)
+        head_row.addWidget(_column(self.scanning_title, self.scanning_step), 1, Qt.AlignmentFlag.AlignVCenter)
+        head_row.addWidget(_Figure(150, 96, loop=True))
+        self.scanning = _column(head, self.progress, _label("Steps", "heading"), self.plan,
+                                _label("Findings", "heading"), _Skeleton())
+        self.scanning.layout().setStretchFactor(self.plan, 1)
+        report = _column(self.verdict, self.meaning, self.summary, self.warning, tiles, self.verdict_note,
+                         _label("Findings", "heading"), lists)
+        report.setObjectName("page")
+        report.layout().setStretchFactor(lists, 1)
+        scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(report)
+        self.results = _column(scroll, saving)
+        for page in (self.scanning, self.results):
+            page.layout().setContentsMargins(24, 20, 24, 16)
+        self.pages = QStackedWidget()
+        for page in (self.start, self.scanning, self.results):
+            self.pages.addWidget(page)
+        self.pages.setMinimumWidth(360)
+        return self.pages
+
+    def _go(self, page: QWidget) -> None:
+        if self.pages.currentWidget() is not page:
+            _fade_from(self.pages)
+            self.pages.setCurrentWidget(page)
+            if self.pages.isVisible() and _motion():  # the new page settles into place
+                _animate(page, b"pos", QPoint(0, 18), QPoint(0, 0), 320)
+
+    def _show_start(self, title: str = "", text: str = "") -> None:
+        """The page for "no results", for where the person is now or for a given message."""
+        at = 0 if not self._host else 2 if self._allowed() else 1
+        self.start_title.setText(title or ("Check your website", "Prove it's yours", "Ready to check")[at])
+        self.start_text.setText(text or (
+            "WebScout looks for security problems on a site you own and explains how to fix them.",
+            f"This stops anyone else from scanning {self._host}. You only do it once.",
+            f"Shop check is the gentle choice for a busy site. Scan runs every check you ticked on {self._host}.",
+        )[at])
+        for n, step in enumerate(self.start_steps):
+            _rename(step, "stepdone" if n < at else "stepnow" if n == at else "step")
+            step.setText(("✓" if n < at else str(n + 1)) + step.text()[1:])
 
     # --- target and ownership ---
     def _retarget(self) -> None:
         """The address changed: nothing proven or found for the old one applies to it."""
         self._target = self._host = ""
         self.note.clear()
-        self.ownership.hide()
-        self.options.hide()
-        self.next.show()
+        self._section(None)
+        self.next.setEnabled(True)
         self._show_engagement(None)
         self._refresh_scan()
 
+    def _section(self, shown: QWidget | None) -> None:
+        """Show the ownership steps, the scan options, or neither."""
+        boxes = (self.ownership, self.options)
+        if any(box.isHidden() == (box is shown) for box in boxes):
+            _fade_from(self.setup)
+            for box in boxes:
+                box.setVisible(box is shown)
+            self.foot.setVisible(shown is self.options)  # no dead buttons before there is a site to scan
+
     def _error(self, text: str) -> None:
-        self.note.setObjectName("error")
-        self._say(text)
+        self.note.setText(text)
+        _rename(self.note, "error")
 
     def _hint(self, text: str) -> None:
-        self.note.setObjectName("hint")
-        self._say(text)
-
-    def _say(self, text: str) -> None:
         self.note.setText(text)
-        self.note.style().polish(self.note)  # the colour follows the name
+        _rename(self.note, "hint")
 
     def _continue(self) -> None:
         target = self.url.text().strip()
@@ -409,13 +716,17 @@ class _Window(QMainWindow):
             self.tag_step.setText(f"1. Paste a tag inside the <head> of your home page, {home}")
             self.file_step.setText(f"2. Or upload a file so that it opens at {home.rstrip('/')}{WELL_KNOWN_PATH}")
             self.dns_step.setText(f"3. Or add a DNS TXT record for {host}")
-            self.next.hide()
-            self.ownership.show()
+            self.next.setEnabled(False)
+            self._section(self.ownership)
+            self._refresh_scan()
             self._verify(first_look=True)  # the proof may be in place already
 
-    def _copy(self, text: str) -> None:
+    def _copy(self, text: str, button: QPushButton) -> None:
         QApplication.clipboard().setText(text)
-        self.statusBar().showMessage("Copied", 4000)
+        label = button.text()
+        if label != "✓ Copied":
+            button.setText("✓ Copied")
+            QTimer.singleShot(1600, button, lambda: button.setText(label))
 
     def _save_proof(self) -> None:
         name = WELL_KNOWN_PATH.rsplit("/", 1)[1]
@@ -432,10 +743,9 @@ class _Window(QMainWindow):
 
     def _unlock(self, text: str) -> None:
         self._hint(text)
-        self.next.hide()
-        self.ownership.hide()
+        self.next.setEnabled(False)
         self.login_url.setPlaceholderText(f"{self._target.rstrip('/')}/login")
-        self.options.show()
+        self._section(self.options)
         self._refresh_scan()
 
     def _verify(self, *, first_look: bool = False) -> None:
@@ -484,11 +794,15 @@ class _Window(QMainWindow):
         self._show_ai()
 
     # --- scan ---
+    def _allowed(self) -> bool:
+        return bool(self._host) and (is_local_target(self._host) or self._host in self._verified)
+
     def _refresh_scan(self) -> None:
-        allowed = bool(self._host) and (is_local_target(self._host) or self._host in self._verified)
+        allowed = self._allowed()
         self.scan.setEnabled(allowed or self._scanning)
         self.scan.setText("Stop" if self._scanning else "Scan")
         self.shop_check.setEnabled(allowed and not self._scanning)
+        self._show_start()
 
     def _scan_or_stop(self) -> None:
         if self._scanning:
@@ -527,12 +841,15 @@ class _Window(QMainWindow):
             self._set_scanning(False)
             self._show_engagement(engagement or (latest[0] if latest else None))
             if error and not isinstance(error, _Stopped):
+                if self._engagement is None:
+                    self._show_start("The scan could not start", str(error))
                 self._warn(f"The scan stopped early: {error}")
 
         self._stop.clear()
-        self._show_engagement(None)
-        self.summary.setText("Scanning...")
         self._set_scanning(True)
+        self.scanning_title.setText(f"Checking {self._host}")
+        self._show_plan([("running", "Starting", "")])  # at once; the real steps follow
+        self._go(self.scanning)
         self.in_background(work, finished)
 
     def _set_scanning(self, on: bool) -> None:
@@ -543,16 +860,23 @@ class _Window(QMainWindow):
 
     # --- results ---
     def _show_plan(self, steps) -> None:
-        self.plan.clear()
-        for status, title, result in steps:
-            item = QListWidgetItem(f"{GLYPH[status]}  {title}" + (f"\n     {result}" if result else ""))
-            if status in _COLOURS:
-                item.setForeground(QColor(_COLOURS[status]))
-            self.plan.addItem(item)
-            if status in ("running", "done", "failed"):
+        while self.plan.count() > len(steps):
+            self.plan.takeItem(self.plan.count() - 1)
+        for row, (status, title, result) in enumerate(steps):
+            if row == self.plan.count():
+                self.plan.addItem("")
+            item = self.plan.item(row)  # changed in place, so the list does not flicker
+            item.setText(f"{GLYPH[status]}  {title}" + (f"  ·  {result}" if result else ""))
+            item.setForeground(QColor(_COLOURS.get(status, _MUTED)))
+            if status == "running":
+                self.scanning_step.setText(f"Step {row + 1} of {len(steps)}" if len(steps) > 1 else "Starting")
                 self.plan.scrollToItem(item)
-        self.progress.setMaximum(max(len(steps), 1))
-        self.progress.setValue(sum(s[0] in ("done", "failed") for s in steps))
+        done = sum(s[0] in ("done", "failed") for s in steps)
+        self.progress.setMaximum(max(len(steps), 1) * 100)
+        if done and _motion():
+            _animate(self.progress, b"value", self.progress.value(), done * 100, 450)
+        else:
+            self.progress.setValue(done * 100)
 
     def _warn(self, text: str) -> None:
         self.warning.setText(f"{self.warning.text()} {text}".strip())
@@ -564,21 +888,20 @@ class _Window(QMainWindow):
         self.details.clear()
         self.warning.clear()
         self.warning.hide()
-        self.verdict.setVisible(engagement is not None)
-        self.verdict_note.setVisible(engagement is not None)
         self.save_html.setEnabled(engagement is not None)
         self.save_json.setEnabled(engagement is not None)
         if engagement is None:
-            self._show_plan([])
-            self.summary.setText("No scan yet.")
+            self._go(self.start)
             return
-        self._show_plan([(o.status, o.title, o.result) for o in engagement.objectives])
         headline, meaning = verdict(engagement)
         self.verdict.setText(headline)
-        fixes = [f"{n}. {harm} {todo} Send this to {who}."
+        self.meaning.setText(meaning)
+        fixes = [f'<tr><td style="color:{_ACCENT}; padding:5px 14px 5px 0"><b>{n:02}</b></td>'
+                 f'<td style="padding:5px 0"><b>{escape(harm, quote=False)}</b><br>{escape(todo, quote=False)} '
+                 f'<span style="color:{_MUTED}">Send this to {escape(who, quote=False)}.</span></td></tr>'
                  for n, (harm, todo, who) in enumerate(top_fixes(engagement), 1)]
-        self.verdict_note.setText("\n".join(
-            [meaning, *([f"\n{fixes_heading(headline)}:", *fixes] if fixes else [])]))
+        self.verdict_note.setText(f"<b>{fixes_heading(headline)}</b><table>{''.join(fixes)}</table>")
+        self.verdict_note.setVisible(bool(fixes))
         found = engagement.assessments
         counts = Counter(a.finding.severity for a in found)
         summary = " · ".join(f"{counts[s]} {s}" for s in SEVERITIES if counts[s])
@@ -589,18 +912,24 @@ class _Window(QMainWindow):
             summary = ("Nothing found by the steps that ran." if incomplete
                        else "✓ No issues were found by these checks.")
         self.summary.setText(summary or f"{len(found)} finding(s)")
+        self.summary.setVisible(not found)  # the big numbers say it otherwise
+        for severity, (tile, number) in self.counts.items():
+            number.setText(str(counts[severity]))
+            tile.setVisible(counts[severity] > 0)
         for a in found:
-            item = QListWidgetItem(f"{a.finding.severity.upper()}  {a.finding.title}")
-            item.setForeground(QColor(_COLOURS.get(a.finding.severity, "#ffffff")))
-            self.findings.addItem(item)
-        self.findings.addItem(CHECKLIST_TITLE)  # always last, after the findings
+            self.findings.addItem(QListWidgetItem(_dot(_COLOURS.get(a.finding.severity, _INK)),
+                                                  f"{a.finding.title}\n{a.finding.severity.capitalize()}"))
+        for title in (CHECKLIST_TITLE, STEPS_TITLE):  # always after the findings
+            self.findings.addItem(QListWidgetItem(_dot("#b6c2d1"), title))
         self.findings.setCurrentRow(0)
+        self._go(self.results)
 
     def _show_finding(self, row: int) -> None:
         if self._engagement and row >= 0:
             found = self._engagement.assessments
             self.details.setHtml(finding_html(self._engagement, found[row]) if row < len(found)
-                                 else f"<h3>{CHECKLIST_TITLE}</h3>{checklist_html()}")
+                                 else f"<h3>{CHECKLIST_TITLE}</h3>{checklist_html()}" if row == len(found)
+                                 else steps_html(self._engagement))
 
     def _save(self, kind: str) -> None:
         engagement, host = self._engagement, self._host
@@ -667,8 +996,8 @@ def make_app() -> QApplication:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("WebScout")
     app.setStyle("Fusion")
-    app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
-    app.setStyleSheet(_STYLE)
+    app.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    app.setStyleSheet(_STYLE.replace("TICK", _TICK))
     return app
 
 

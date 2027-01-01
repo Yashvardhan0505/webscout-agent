@@ -51,7 +51,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-webscout = ["webapp.css", "icon.png", "data/*.json"]
+webscout = ["webapp.css", "icon.png", "tick.png", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
