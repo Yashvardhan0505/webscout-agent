@@ -85,7 +85,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: Yashvardhan0505/webscout-agent@v0.7.0
+      - uses: Yashvardhan0505/webscout-agent@v0.8.0
         with:
           url: https://yoursite.com
           token: ${{ secrets.WEBSCOUT_TOKEN }}
