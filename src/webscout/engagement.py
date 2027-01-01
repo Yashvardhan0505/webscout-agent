@@ -157,7 +157,8 @@ def map_site(
 # literal (a template literal's fixed prefix counts). Group 1 is the path+parameter;
 # the leading quote keeps it to literals, and the query marks it testable. Broader
 # than /rest and /api so a path like /products/search?q= is reached too.
-_API_CALL = re.compile(r"""["'`](/[\w/.-]*\?[\w.-]+=)""")
+# A leading ${host} is dropped: the path is then only ever tried on the site being scanned.
+_API_CALL = re.compile(r"""["'`](?:\$\{[\w.$]+\})?(/[\w/.-]*\?[\w.-]+=)""")
 _SCRIPT_SRC = re.compile(r"""(?:src|href)=["']([^"']+\.js)["']""")
 
 
