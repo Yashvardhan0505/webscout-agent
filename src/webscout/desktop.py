@@ -14,6 +14,7 @@ import traceback
 from collections import Counter
 from html import escape
 from pathlib import Path
+from string import Template
 
 import dns.resolver
 from PySide6.QtCore import (
@@ -22,6 +23,7 @@ from PySide6.QtCore import (
     QPointF,
     QPropertyAnimation,
     QRectF,
+    QSettings,
     QSize,
     Qt,
     QTimer,
@@ -45,7 +47,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QProgressBar,
@@ -53,6 +54,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSplitter,
     QStackedWidget,
+    QStyledItemDelegate,
     QTextBrowser,
     QVBoxLayout,
     QWidget,
@@ -81,73 +83,99 @@ from .webrun import (
 _ICON = str(Path(__file__).with_name("icon.png"))
 _TICK = Path(__file__).with_name("tick.png").as_posix()
 _APP_ID = "Yashvardhan0505.WebScout"  # also on the shortcut, so the taskbar groups them
-_COLOURS = {"critical": "#b4323c", "high": "#a8541f", "medium": "#86651a", "low": "#2f6f86",
-            "info": "#566274", "failed": "#b4323c", "running": "#2b5c9e", "done": "#2f7553"}
-_ACCENT, _INK, _MUTED = "#2b5c9e", "#17202e", "#566274"
+_THEMES = {
+    "light": {
+        "page": "#f6f8fb", "card": "#ffffff", "line": "#dce3ec", "edge": "#b6c2d1", "grid": "#eaeff5",
+        "ink": "#17202e", "muted": "#566274", "soft": "#3a4658", "off": "#8792a3", "accent": "#2b5c9e",
+        "chosen": "#e4edf8", "bar": "#c6d0dc", "bar_hover": "#9dabbd", "track": "#dfe6ef",
+        "bone": "#e5ebf2", "shine": "#f5f8fb", "critical": "#b4323c", "high": "#a8541f",
+        "medium": "#86651a", "low": "#2f6f86", "done": "#2f7553", "error": "#a83740", "side": "#17263d",
+        "side_ink": "#ffffff", "side_muted": "#c3cfdf", "side_off": "#7f90a8", "side_line": "#364a68",
+        "side_edge": "#6d83a3", "side_hover": "#223552", "side_field_off": "#cdd7e4", "button": "#3b76c0",
+        "button_hover": "#3069b1", "on_button": "#ffffff", "info": "#566274",
+        "failed": "#b4323c", "running": "#2b5c9e", "progress": "#2b5c9e",
+    },
+    "dark": {
+        "page": "#0f1416", "card": "#0b1012", "line": "#2b373a", "edge": "#46575b", "grid": "#182023",
+        "ink": "#f1f5f5", "muted": "#a9babc", "soft": "#c8d4d5", "off": "#75868a", "accent": "#ee6674",
+        "chosen": "#24363b", "bar": "#354347", "bar_hover": "#5d7277", "track": "#1e282b",
+        "bone": "#1a2326", "shine": "#2a373b", "critical": "#ff6b79", "high": "#ff9a78",
+        "medium": "#f0c48a", "low": "#8ec7d2", "done": "#8fd0b0", "error": "#ff8a94", "side": "#151c1f",
+        "side_ink": "#f1f5f5", "side_muted": "#a9babc", "side_off": "#75868a", "side_line": "#2b373a",
+        "side_edge": "#46575b", "side_hover": "#29363a", "side_field_off": "#182023", "button": "#ee6674",
+        "button_hover": "#f57f8b", "on_button": "#1a0a0d", "info": "#b6c7c7",
+        "failed": "#ff6b79", "running": "#f0c48a", "progress": "#8fd0b0",
+    },
+}
+_C = dict(_THEMES["light"])  # the colours in use, by name. A severity or step status is a name too
+_SETTINGS = "settings.ini"  # beside the log: main() moves to that folder first
 _STYLE = """
-QWidget { font-size: 10pt; color: #17202e; }
-QMainWindow, QDialog, QStatusBar, #page { background: #f6f8fb; }
+QWidget { font-size: 10pt; color: $ink; }
+QMainWindow, QDialog, QStatusBar, #page { background: $page; }
 QLabel#title { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 22pt; font-weight: 700; }
 QLabel#verdict { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 30pt; font-weight: 700; }
-QLabel#heading { font-family: "Cascadia Mono", Consolas; color: #566274; font-size: 8pt; padding-top: 8px; }
-QLabel#caption { font-size: 11pt; color: #3a4658; }
+QLabel#heading { font-family: "Cascadia Mono", Consolas; color: $muted; font-size: 8pt; padding-top: 8px; }
+QLabel#caption { font-size: 11pt; color: $soft; }
 QLabel#count { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 26pt; font-weight: 700; }
-QLabel#hint { color: #566274; }
-QLabel#error { color: #a83740; }
-QLabel#card { background: #ffffff; border: 1px solid #dce3ec; border-radius: 12px; padding: 14px 16px; }
-QLabel#step, QLabel#stepdone { color: #566274; font-size: 11pt; padding: 11px 16px; }
-QLabel#stepnow { background: #2b5c9e; color: #ffffff; border-radius: 12px;
+QLabel#hint { color: $muted; }
+QLabel#error { color: $error; }
+QLabel#card { background: $card; border: 1px solid $line; border-radius: 12px; padding: 14px 16px; }
+QLabel#step, QLabel#stepdone { color: $muted; font-size: 11pt; padding: 11px 16px; }
+QLabel#stepnow { background: $accent; color: $on_button; border-radius: 12px;
   font-size: 11pt; font-weight: 600; padding: 11px 16px; }
 QLineEdit, QComboBox, QListWidget, QTextBrowser {
-  background: #ffffff; border: 1px solid #dce3ec; border-radius: 10px; padding: 8px; }
-QLineEdit:focus, QListWidget:focus, QTextBrowser:focus { border-color: #2b5c9e; }
+  background: $card; border: 1px solid $line; border-radius: 10px; padding: 8px; }
+QLineEdit:focus, QListWidget:focus, QTextBrowser:focus { border-color: $accent; }
 QListWidget { outline: 0; }
 QListWidget::item { padding: 8px; border-radius: 8px; }
-QListWidget::item:hover { background: #f6f8fb; }
-QListWidget::item:selected { background: #e4edf8; color: #17202e; }
-QPushButton { background: #ffffff; border: 1px solid #b6c2d1; border-radius: 10px; padding: 9px 16px; font-weight: 600; }
-QPushButton:hover { border-color: #17202e; }
-QPushButton:pressed { background: #eaeff5; }
-QPushButton:focus { border-color: #2b5c9e; }
-QPushButton:disabled { color: #8792a3; border-color: #dce3ec; }
+QListWidget::item:hover { background: $page; }
+QListWidget::item:selected { background: $chosen; color: $ink; }
+QPushButton { background: $card; border: 1px solid $edge; border-radius: 10px; padding: 9px 16px; font-weight: 600; }
+QPushButton:hover { border-color: $ink; }
+QPushButton:pressed { background: $grid; }
+QPushButton:focus { border-color: $accent; }
+QPushButton:disabled { color: $off; border-color: $line; }
 
-#side, #side #setup { background: #17263d; }
-#side QLabel, #side QCheckBox, #side QGroupBox { color: #ffffff; }
-#side QLabel#hint, #side QLabel#heading { color: #c3cfdf; }
-#side QLabel#error { background: #ffffff; color: #a83740; border-radius: 8px; padding: 4px 8px; }
-#side QCheckBox:disabled, #side QLabel:disabled { color: #7f90a8; }
-#side QLineEdit, #side QComboBox { border-color: #ffffff; }
-#side QLineEdit:disabled { background: #cdd7e4; border-color: #cdd7e4; }
-#side QLineEdit:focus { border: 2px solid #3b76c0; padding: 7px; }
-#side QPushButton { background: #17263d; color: #ffffff; border-color: #6d83a3; }
-#side QPushButton:hover { background: #223552; border-color: #ffffff; }
-#side QPushButton:focus { border: 2px solid #ffffff; padding: 8px 15px; }
-#side QPushButton:disabled { color: #7f90a8; border-color: #364a68; }
-#side QPushButton#primary { background: #3b76c0; border-color: #3b76c0; color: #ffffff; }
-#side QPushButton#primary:hover { background: #4c86cf; border-color: #4c86cf; }
-#side QPushButton#primary:focus { border-color: #ffffff; }
-#side QPushButton#primary:disabled { background: #17263d; border-color: #364a68; color: #7f90a8; }
-#side QGroupBox { border: 1px solid #364a68; border-radius: 10px; margin-top: 10px; padding: 22px 10px 8px 10px; }
-#side ::indicator { width: 16px; height: 16px; border: 1px solid #c3cfdf; border-radius: 5px; }
-#side ::indicator:hover { border-color: #ffffff; }
-#side ::indicator:checked { background: #3b76c0; border-color: #3b76c0; image: url("TICK"); }
-#side ::indicator:checked:disabled { background: #6d83a3; border-color: #6d83a3; }
+#side, #side #setup { background: $side; }
+#side QLabel, #side QCheckBox, #side QGroupBox { color: $side_ink; }
+#side QLabel#hint, #side QLabel#heading { color: $side_muted; }
+#side QLabel#error { background: $card; color: $error; border-radius: 8px; padding: 4px 8px; }
+#side QCheckBox:disabled, #side QLabel:disabled { color: $side_off; }
+#side QLineEdit, #side QComboBox { border-color: $card; }
+#side QLineEdit:disabled { background: $side_field_off; border-color: $side_field_off; }
+#side QLineEdit:focus { border: 2px solid $button; padding: 7px; }
+#side QPushButton { background: $side; color: $side_ink; border-color: $side_edge; }
+#side QPushButton:hover { background: $side_hover; border-color: $side_ink; }
+#side QPushButton:focus { border: 2px solid $side_ink; padding: 8px 15px; }
+#side QPushButton:disabled { color: $side_off; border-color: $side_line; }
+#side QPushButton#quiet { border-color: $side; color: $side_muted; padding: 5px 9px; font-weight: 400; }
+#side QPushButton#quiet:hover { color: $side_ink; }
+#side QPushButton#quiet:focus { border: 1px solid $side_ink; }
+#side QPushButton#primary { background: $button; border-color: $button; color: $on_button; }
+#side QPushButton#primary:hover { background: $button_hover; border-color: $button_hover; }
+#side QPushButton#primary:focus { border-color: $side_ink; }
+#side QPushButton#primary:disabled { background: $side; border-color: $side_line; color: $side_off; }
+#side QGroupBox { border: 1px solid $side_line; border-radius: 10px; margin-top: 10px; padding: 22px 10px 8px 10px; }
+#side ::indicator { width: 16px; height: 16px; border: 1px solid $side_muted; border-radius: 5px; }
+#side ::indicator:hover { border-color: $side_ink; }
+#side ::indicator:checked { background: $button; border-color: $button; image: url("$tick"); }
+#side ::indicator:checked:disabled { background: $side_edge; border-color: $side_edge; }
 #side QCheckBox { spacing: 9px; padding: 1px; border: 1px solid transparent; border-radius: 5px; }
-#side QCheckBox:focus { border-color: #ffffff; }
+#side QCheckBox:focus { border-color: $side_ink; }
 #side QGroupBox::title { subcontrol-origin: margin; left: 10px; top: 2px; }
 
 QSplitter::handle { background: transparent; }
 QScrollBar { background: transparent; border: 0; }
 QScrollBar:vertical { width: 10px; }
 QScrollBar:horizontal { height: 10px; }
-QScrollBar::handle { background: #c6d0dc; border-radius: 5px; min-height: 28px; min-width: 28px; }
-QScrollBar::handle:hover { background: #9dabbd; }
-#side QScrollBar::handle { background: #364a68; }
-#side QScrollBar::handle:hover { background: #6d83a3; }
+QScrollBar::handle { background: $bar; border-radius: 5px; min-height: 28px; min-width: 28px; }
+QScrollBar::handle:hover { background: $bar_hover; }
+#side QScrollBar::handle { background: $side_line; }
+#side QScrollBar::handle:hover { background: $side_edge; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QProgressBar { background: #dfe6ef; border: 0; border-radius: 3px; max-height: 6px; }
-QProgressBar::chunk { background: #2b5c9e; border-radius: 3px; }
+QProgressBar { background: $track; border: 0; border-radius: 3px; max-height: 6px; }
+QProgressBar::chunk { background: $progress; border-radius: 3px; }
 """
 
 
@@ -228,8 +256,8 @@ class _Paper(QWidget):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor("#f6f8fb"))
-        painter.setPen(QColor("#eaeff5"))
+        painter.fillRect(self.rect(), QColor(_C["page"]))
+        painter.setPen(QColor(_C["grid"]))
         for x in range(0, self.width(), 36):
             painter.drawLine(x, 0, x, self.height())
         for y in range(0, self.height(), 36):
@@ -260,7 +288,7 @@ class _Figure(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width() - 2.0, self.height() - 2.0
         line = h * (self._sweep.currentValue() if _motion() else 1.0)
-        for colour, top, bottom in ((_ACCENT, 0.0, line), (_INK, line, h + 2)):
+        for colour, top, bottom in ((_C["accent"], 0.0, line), (_C["ink"], line, h + 2)):
             painter.setClipRect(QRectF(0, top, w + 2, bottom - top))
             painter.setPen(QPen(QColor(colour), 1.3))
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -276,7 +304,7 @@ class _Figure(QWidget):
             painter.drawRoundedRect(QRectF(w * 0.07, h * 0.54, w * 0.17, h * 0.09), 4, 4)
         if 0 < line < h:
             painter.setClipping(False)
-            painter.fillRect(QRectF(0, line - 1, w + 2, 2), QColor(_ACCENT))
+            painter.fillRect(QRectF(0, line - 1, w + 2, 2), QColor(_C["accent"]))
 
 
 class _Skeleton(QWidget):
@@ -303,12 +331,22 @@ class _Skeleton(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         middle = self._shine.currentValue() or 0.0
         shade = QLinearGradient(0, 0, self.width(), 0)
-        for at, colour in ((middle - 0.3, "#e5ebf2"), (middle, "#f5f8fb"), (middle + 0.3, "#e5ebf2")):
+        for at, colour in ((middle - 0.3, _C["bone"]), (middle, _C["shine"]), (middle + 0.3, _C["bone"])):
             shade.setColorAt(min(max(at, 0.0), 1.0), QColor(colour))
         painter.setBrush(shade)
         for row in range(self.height() // 50):
             for top, height, share in ((4, 14, (0.62, 0.48, 0.55)[row % 3]), (26, 10, 0.24)):
                 painter.drawRoundedRect(QRectF(0, row * 50 + top, self.width() * share, height), 5, 5)
+
+
+class _Rows(QStyledItemDelegate):
+    """Qt forgets the padding of a row when it wraps the text, and cuts off the last line."""
+
+    def sizeHint(self, option, index) -> QSize:
+        size = super().sizeHint(option, index)
+        room = self.parent().viewport().width() - 16 - (34 if index.data(Qt.ItemDataRole.DecorationRole) else 6)
+        text = option.fontMetrics.boundingRect(0, 0, room, 9999, int(Qt.TextFlag.TextWordWrap), index.data())
+        return QSize(size.width(), max(size.height(), text.height() + 18))
 
 
 class _Reflow(QSplitter):
@@ -341,8 +379,8 @@ def _dot(colour: str) -> QIcon:
 def steps_html(engagement) -> str:
     """Every step of the scan and how it went. A result can quote the site, so it is escaped."""
     return f"<h3>{STEPS_TITLE}</h3>" + "".join(
-        f'<p><span style="color:{_COLOURS.get(o.status, _MUTED)}">{GLYPH[o.status]}</span>&nbsp; '
-        f"{escape(o.title)}" + (f'<br><span style="color:#566274">{escape(o.result)}</span>' if o.result else "")
+        f'<p><span style="color:{_C.get(o.status, _C["muted"])}">{GLYPH[o.status]}</span>&nbsp; '
+        f"{escape(o.title)}" + (f'<br><span style="color:{_C["muted"]}">{escape(o.result)}</span>' if o.result else "")
         + "</p>" for o in engagement.objectives)
 
 
@@ -351,10 +389,10 @@ def finding_html(engagement, assessment) -> str:
     f = assessment.finding
 
     def block(text: str) -> str:
-        return ('<p style="font-family:Consolas; white-space:pre-wrap; background:#eaeff5">'
+        return (f'<p style="font-family:Consolas; white-space:pre-wrap; background:{_C["grid"]}">'
                 f"{escape(text)}</p>")
 
-    out = [f'<p style="color:{_COLOURS.get(f.severity, _INK)}"><b>{escape(f.severity.capitalize())}</b></p>'
+    out = [f'<p style="color:{_C.get(f.severity, _C["ink"])}"><b>{escape(f.severity.capitalize())}</b></p>'
            f"<h3>{escape(f.title)}</h3><p>{escape(assessment.verdict)}</p>"]
     if f.detail and f.detail not in assessment.verdict:
         out.append(f"<p>{escape(f.detail)}</p>")
@@ -380,9 +418,10 @@ class _KeyDialog(QDialog):
         self.setMinimumWidth(440)
         kept = ("Windows encrypts it for your account on this PC." if aikey.CAN_SAVE
                 else "It is kept only until you close the app.")
+        link = f'style="color:{_C["accent"]}; text-decoration:underline"'
         info = QLabel(  # fixed text of ours, so its links may work
-            'Paste a key from <a style="color:#2b5c9e; text-decoration:underline" href="https://platform.claude.com/settings/keys">'
-            'Claude</a> or <a style="color:#2b5c9e; text-decoration:underline" href="https://platform.openai.com/api-keys">OpenAI</a>. '
+            f'Paste a key from <a {link} href="https://platform.claude.com/settings/keys">Claude</a> or '
+            f'<a {link} href="https://platform.openai.com/api-keys">OpenAI</a>. '
             f"{kept} It is sent only to that provider, which charges you for AI scans.")
         info.setWordWrap(True)
         info.setOpenExternalLinks(True)
@@ -439,6 +478,7 @@ class _Window(QMainWindow):
         self._engagement = None
         self._stop = threading.Event()
         self._scanning = False
+        self._steps = []
 
         split = QSplitter()
         split.addWidget(self._build_setup())
@@ -477,7 +517,8 @@ class _Window(QMainWindow):
         self.next.clicked.connect(self._continue)
         self.note = _label()
         self.note.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.note.setMinimumHeight(2 * self.note.fontMetrics().lineSpacing() + 10)  # so a message moves nothing
+        self.note.ensurePolished()  # measure with the app's font, not the default one
+        self.note.setMinimumHeight(2 * self.note.fontMetrics().lineSpacing() + 12)  # so a message moves nothing
 
         self.steps = _label()
         self.steps.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
@@ -532,8 +573,17 @@ class _Window(QMainWindow):
         self.shop_check = QPushButton("Shop check")
         self.shop_check.clicked.connect(lambda: self._start_scan(list(GENTLE)))
 
+        self.theme = QPushButton()
+        self.theme.setObjectName("quiet")
+        self.theme.clicked.connect(self._switch_theme)
+        self._name_theme_button()
+        head = QWidget()
+        head_row = QHBoxLayout(head)
+        head_row.setContentsMargins(0, 0, 0, 0)
+        head_row.addWidget(_label("WebScout", "title"), 1)
+        head_row.addWidget(self.theme)
         inside = _column(
-            _label("WebScout", "title"),
+            head,
             _label("Security checks for websites you own.", "hint"),
             _label("Website", "heading"), self.url, self.next, self.note, self.ownership, self.options)
         inside.setObjectName("setup")
@@ -589,7 +639,7 @@ class _Window(QMainWindow):
         tiles_row.setSpacing(28)
         for severity in SEVERITIES:
             number = _label(name="count")
-            number.setStyleSheet(f"color: {_COLOURS[severity]}")
+            number.setProperty("severity", severity)  # the style colours it by this
             self.counts[severity] = (_column(number, _label(severity, "heading")), number)
             self.counts[severity][0].layout().setSpacing(0)
             tiles_row.addWidget(self.counts[severity][0])
@@ -599,6 +649,8 @@ class _Window(QMainWindow):
         self.findings.setAccessibleName("Findings")
         self.findings.setIconSize(QSize(20, 20))
         for box in (self.plan, self.findings):
+            box.setItemDelegate(_Rows(box))
+            box.setResizeMode(QListWidget.ResizeMode.Adjust)
             box.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
             box.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.findings.currentRowChanged.connect(self._show_finding)
@@ -860,6 +912,7 @@ class _Window(QMainWindow):
 
     # --- results ---
     def _show_plan(self, steps) -> None:
+        self._steps = steps
         while self.plan.count() > len(steps):
             self.plan.takeItem(self.plan.count() - 1)
         for row, (status, title, result) in enumerate(steps):
@@ -867,7 +920,7 @@ class _Window(QMainWindow):
                 self.plan.addItem("")
             item = self.plan.item(row)  # changed in place, so the list does not flicker
             item.setText(f"{GLYPH[status]}  {title}" + (f"  ·  {result}" if result else ""))
-            item.setForeground(QColor(_COLOURS.get(status, _MUTED)))
+            item.setForeground(QColor(_C.get(status, _C["muted"])))
             if status == "running":
                 self.scanning_step.setText(f"Step {row + 1} of {len(steps)}" if len(steps) > 1 else "Starting")
                 self.plan.scrollToItem(item)
@@ -896,12 +949,6 @@ class _Window(QMainWindow):
         headline, meaning = verdict(engagement)
         self.verdict.setText(headline)
         self.meaning.setText(meaning)
-        fixes = [f'<tr><td style="color:{_ACCENT}; padding:5px 14px 5px 0"><b>{n:02}</b></td>'
-                 f'<td style="padding:5px 0"><b>{escape(harm, quote=False)}</b><br>{escape(todo, quote=False)} '
-                 f'<span style="color:{_MUTED}">Send this to {escape(who, quote=False)}.</span></td></tr>'
-                 for n, (harm, todo, who) in enumerate(top_fixes(engagement), 1)]
-        self.verdict_note.setText(f"<b>{fixes_heading(headline)}</b><table>{''.join(fixes)}</table>")
-        self.verdict_note.setVisible(bool(fixes))
         found = engagement.assessments
         counts = Counter(a.finding.severity for a in found)
         summary = " · ".join(f"{counts[s]} {s}" for s in SEVERITIES if counts[s])
@@ -917,12 +964,40 @@ class _Window(QMainWindow):
             number.setText(str(counts[severity]))
             tile.setVisible(counts[severity] > 0)
         for a in found:
-            self.findings.addItem(QListWidgetItem(_dot(_COLOURS.get(a.finding.severity, _INK)),
-                                                  f"{a.finding.title}\n{a.finding.severity.capitalize()}"))
+            self.findings.addItem(f"{a.finding.title}\n{a.finding.severity.capitalize()}")
         for title in (CHECKLIST_TITLE, STEPS_TITLE):  # always after the findings
-            self.findings.addItem(QListWidgetItem(_dot("#b6c2d1"), title))
+            self.findings.addItem(title)
+        self._colour_results()
         self.findings.setCurrentRow(0)
         self._go(self.results)
+
+    def _colour_results(self) -> None:
+        """The parts of the results that carry their own colours, for the theme in use."""
+        engagement, headline = self._engagement, self.verdict.text()
+        fixes = [f'<tr><td style="color:{_C["accent"]}; padding:5px 14px 5px 0"><b>{n:02}</b></td>'
+                 f'<td style="padding:5px 0"><b>{escape(harm, quote=False)}</b><br>{escape(todo, quote=False)} '
+                 f'<span style="color:{_C["muted"]}">Send this to {escape(who, quote=False)}.</span></td></tr>'
+                 for n, (harm, todo, who) in enumerate(top_fixes(engagement), 1)]
+        self.verdict_note.setText(f"<b>{fixes_heading(headline)}</b><table>{''.join(fixes)}</table>")
+        self.verdict_note.setVisible(bool(fixes))
+        for row in range(self.findings.count()):
+            found = engagement.assessments[row].finding.severity if row < len(engagement.assessments) else "edge"
+            self.findings.item(row).setIcon(_dot(_C.get(found, _C["ink"])))
+        self._show_finding(self.findings.currentRow())
+
+    def _switch_theme(self) -> None:
+        _fade_from(self)  # not the splitter: it would take the picture for a third pane
+        name = "light" if _C["page"] == _THEMES["dark"]["page"] else "dark"
+        _use_theme(name)
+        QSettings(_SETTINGS, QSettings.Format.IniFormat).setValue("theme", name)
+        self._name_theme_button()
+        self._show_plan(self._steps)
+        if self._engagement is not None:
+            self._colour_results()
+
+    def _name_theme_button(self) -> None:
+        dark = _C["page"] == _THEMES["dark"]["page"]
+        self.theme.setText("Light mode" if dark else "Dark mode")
 
     def _show_finding(self, row: int) -> None:
         if self._engagement and row >= 0:
@@ -992,12 +1067,23 @@ def _message_box(text: str) -> None:
     ctypes.windll.user32.MessageBoxW(None, text, "WebScout", 0x10)
 
 
+def _use_theme(name: str) -> None:
+    """Colour the whole app. What is drawn or written with a colour reads _C as it is made."""
+    _C.update(_THEMES[name])
+    app = QApplication.instance()
+    app.styleHints().setColorScheme(Qt.ColorScheme.Dark if name == "dark" else Qt.ColorScheme.Light)
+    counts = "".join(f'QLabel#count[severity="{s}"] {{ color: {_C[s]}; }}\n' for s in SEVERITIES)
+    app.setStyleSheet(Template(_STYLE).substitute(_C, tick=_TICK) + counts)
+
+
 def make_app() -> QApplication:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("WebScout")
     app.setStyle("Fusion")
-    app.styleHints().setColorScheme(Qt.ColorScheme.Light)
-    app.setStyleSheet(_STYLE.replace("TICK", _TICK))
+    theme = QSettings(_SETTINGS, QSettings.Format.IniFormat).value("theme")
+    if theme not in _THEMES:  # nothing chosen yet: do as Windows does
+        theme = "dark" if app.styleHints().colorScheme() == Qt.ColorScheme.Dark else "light"
+    _use_theme(theme)
     return app
 
 

@@ -49,11 +49,11 @@ def incomplete_note(engagement) -> str:
     missed = [o for o in engagement.objectives if o.status != "done"]
     skipped = len(engagement.untested())
     partial = (f"{skipped} step(s) had to skip some pages or inputs, so no findings there does "
-               "not mean they are safe. The plan shows how many.") if skipped else ""
+               "not mean they are safe. The list of steps shows how many.") if skipped else ""
     if not missed:
         return partial
     note = (f"{len(missed)} step(s) did not finish, so this scan is incomplete. "
-            "See the plan for which.")
+            "The list of steps shows which.")
     if any(w in (o.result or "").lower() for o in missed
            for w in ("timed out", "timeout", "connect", "read error", "temporarily")):
         note += (" The site may have been asleep — free hosts sleep when idle. Open it "
