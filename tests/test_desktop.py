@@ -36,7 +36,9 @@ def window(monkeypatch, tmp_path):
     w.show()
     yield w
     w.close()
+    w.deleteLater()  # or every later theme change restyles this window too
     app.processEvents()
+    app.sendPostedEvents(None, 52)  # DeferredDelete
 
 
 def enter(window, target):
@@ -238,3 +240,94 @@ def test_shop_check_runs_only_the_gentle_checks_and_shows_the_verdict(window, mo
     assert seen["checks"] == {"exposure", "leaks", "cookies"}
     assert window.verdict.text() == "Fix these first"
     assert "take over a customer's login" in window.verdict_note.text()
+
+
+def test_the_page_follows_the_scan_from_the_first_click(window, monkeypatch):
+    go = threading.Event()
+
+    def scan(target, *, on_update, **kw):
+        go.wait(5)
+        return engagement()
+    monkeypatch.setattr(desktop, "scan_site", scan)
+    assert window.pages.currentWidget() is window.start and not window.foot.isVisible()
+    enter(window, LOCAL)
+    assert window.start_title.text() == "Ready to check" and window.foot.isVisible()
+    window.scan.click()  # nothing has answered yet, and the page already shows it
+    assert window.pages.currentWidget() is window.scanning and window.plan.count() == 1
+    go.set()
+    wait(lambda: not window._scanning)
+    assert window.pages.currentWidget() is window.results
+    window.findings.setCurrentRow(window.findings.count() - 1)
+    assert "<img src=x>" in window.details.toPlainText()  # the steps, shown and not interpreted
+
+
+def test_a_scan_that_cannot_start_says_why(window, monkeypatch):
+    def scan(target, **kw):
+        raise RuntimeError("no such AI key")
+    monkeypatch.setattr(desktop, "scan_site", scan)
+    enter(window, LOCAL)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    assert window.pages.currentWidget() is window.start and window.start_text.isVisible()
+    assert window.start_text.text() == "no such AI key"
+
+
+def test_a_narrow_window_stacks_the_results(window, monkeypatch):
+    monkeypatch.setattr(desktop, "scan_site", lambda t, **kw: engagement())
+    enter(window, LOCAL)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    lists = window.findings.parentWidget()
+    for width, way in ((1180, "Horizontal"), (700, "Vertical"), (1180, "Horizontal")):
+        window.resize(width, 700)
+        wait(lambda way=way: lists.orientation().name == way)
+
+
+def test_messages_move_nothing_below_them(window, monkeypatch):
+    monkeypatch.setattr(desktop, "check_ownership", lambda *a, **kw: Ownership(False, "not there yet"))
+    enter(window, REMOTE)
+    wait(window.verify.isEnabled)
+    places = set()
+    settle = time.monotonic() + 0.3
+    wait(lambda: time.monotonic() > settle)  # the new section is still being laid out
+    for text in ("", "Short.", "The tag was not found on the home page of this site. Check it again."):
+        window._error(text)
+        for _ in range(20):
+            desktop.QApplication.processEvents()
+        places.add(window.ownership.y())
+    assert max(places) - min(places) <= 1  # a pixel of rounding is not a shift
+
+
+def test_the_dark_theme_recolours_open_results_and_is_remembered(window, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)  # the choice is saved in the folder the app runs in
+    desktop._use_theme("light")
+    bug = Finding("cookies", "high", "Session cookie readable by scripts", LOCAL, "", "x")
+    monkeypatch.setattr(desktop, "scan_site", lambda t, **kw: engagement(findings=[bug]))
+    enter(window, LOCAL)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    light, dark = (desktop._THEMES[name]["high"] for name in ("light", "dark"))
+    assert light in window.details.toHtml()
+    size = window.size()
+    window.theme.click()
+    for _ in range(20):
+        desktop.QApplication.processEvents()
+    assert window.size() == size
+    assert dark in window.details.toHtml() and light not in window.details.toHtml()
+    assert window.theme.text() == "Light mode" and window.verdict.text() == "Fix these first"
+    desktop._use_theme("light")
+    desktop.make_app()  # as on the next start
+    assert desktop._C["high"] == dark
+    desktop._use_theme("light")
+
+
+def test_a_long_title_keeps_its_severity_in_view(window, monkeypatch):
+    short, long = "Open redirect", "Session cookie sent on cross-site requests (SameSite=None) " * 2
+    bugs = [Finding("x", "high", title, LOCAL, "", "x") for title in (short, long)]
+    monkeypatch.setattr(desktop, "scan_site", lambda t, **kw: engagement(findings=bugs))
+    enter(window, LOCAL)
+    window.scan.click()
+    wait(lambda: not window._scanning)
+    line = window.findings.fontMetrics().lineSpacing()
+    one, several = (window.findings.visualItemRect(window.findings.item(n)).height() for n in (0, 1))
+    assert several >= one + line

@@ -6,6 +6,22 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-02
+
+### Added
+
+- The Windows app has a dark mode. It follows the Windows setting until you choose with the button at the top.
+
+### Changed
+
+- The Windows app has a new design: a guided start page, live progress while a scan runs, a count of problems by
+  severity, and a layout that adapts to small windows. Motion is off when Windows animations are off.
+
+### Fixed
+
+- API addresses written in a script after a host placeholder, such as `${host}/search?q=`, are now tested. Before,
+  they were skipped, so the SQL injection in Juice Shop 20.5.0 was missed.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

@@ -225,13 +225,13 @@ def test_discover_api_finds_query_endpoints_outside_rest_and_api():
 
     site = {
         "/": '<html><head><script src="/app.js"></script></head><body>x</body></html>',
-        "/app.js": 'fetch(`/search?term=${q}`); const u = "/products/list?page=1";',
+        "/app.js": 'fetch(`/search?term=${q}`); const u = "/products/list?page=1"; get(`${this.host}/items?id=${i}`);',
     }
     ctype = {"/": "text/html", "/app.js": "application/javascript"}
 
     def handler(request):
         path = request.url.path
-        if path in ("/search", "/products/list"):
+        if path in ("/search", "/products/list", "/items"):
             return httpx.Response(200, text="ok", headers={"content-type": "text/html"})
         if path not in site:
             return httpx.Response(404, text="missing")
@@ -242,6 +242,7 @@ def test_discover_api_finds_query_endpoints_outside_rest_and_api():
     urls = [u for u, _ in discover_api(client, pages)]
     assert URL + "search?term=" in urls          # a backtick template literal's prefix
     assert URL + "products/list?page=" in urls   # a plain path, outside /rest and /api
+    assert URL + "items?id=" in urls             # written after a ${host}
 
 
 def test_discover_api_returns_nothing_when_scripts_have_no_api_calls():
