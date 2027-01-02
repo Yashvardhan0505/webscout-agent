@@ -36,7 +36,9 @@ def _set_cookies(*responses):
 def cookies_check(client, base_url: str, extra=()) -> list[Finding]:
     https = urlsplit(base_url).scheme == "https"
     try:
-        first = client.get(base_url)  # the session cookie is usually set on first contact
+        # as a new visitor: a site sends its session cookie once, and a logged-in client has it already
+        with client.without_session() as visitor:
+            first = visitor.get(base_url)
     except (httpx.HTTPError, ScopeError):
         client.untested += 1
         return []

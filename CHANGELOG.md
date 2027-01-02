@@ -12,6 +12,10 @@ All notable changes to WebScout Agent are recorded here. The format follows
 - It follows up to 100 links to find pages, not 30. A scan of a larger site finds more and takes longer. Set `max_links` in the rules file to change it.
 - An answer that is not a web page, such as a data API, uses only half a link of that limit.
 
+### Fixed
+
+- A logged-in scan now sees how the session cookie is set. Before, the site had already sent it at login, so a session cookie that scripts can read was missed.
+
 ### Documentation
 
 - "What it misses" now states the link limit, and the weak result on a practice site WebScout had not seen before.

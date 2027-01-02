@@ -55,3 +55,15 @@ def test_samesite_lax_session_cookie_has_no_csrf_or_missing_samesite_finding():
 def test_the_cookie_value_never_appears_in_a_finding():
     found = cookies_check(_client(["token=SECRETVALUE; Path=/"]), URL)
     assert found and "SECRETVALUE" not in repr(found)
+
+
+def test_a_logged_in_scan_still_sees_how_the_session_cookie_is_set():
+    def handler(request):  # like PHP: the cookie is sent only to a visitor who has none
+        new = "PHPSESSID" not in request.headers.get("cookie", "")
+        return httpx.Response(200, headers={"set-cookie": "PHPSESSID=abc; path=/"} if new else {})
+
+    client = SafeClient("http://127.0.0.1:3000/", rate_per_second=1e6, transport=httpx.MockTransport(handler))
+    client._client.cookies.set("PHPSESSID", "mine")
+    found = cookies_check(client, "http://127.0.0.1:3000/")
+    assert "Session cookie readable by scripts" in [f.title for f in found]
+    assert client._client.cookies["PHPSESSID"] == "mine"  # our own session is untouched
