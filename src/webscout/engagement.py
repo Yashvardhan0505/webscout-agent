@@ -7,11 +7,12 @@ SafeClient it is given, so no objective can leave the approved scope.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from html import unescape
 from html.parser import HTMLParser
-from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urldefrag, urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -33,12 +34,13 @@ from .login import Login, LoginError, log_in, session_fixation_check, shows_logi
 from .pipeline import Assessment, investigate
 from .postforms import post_form_check
 from .redirectcheck import open_redirect_check
+from .roe import MAX_LINKS
 from .scope import page_url
 from .sqli import sqli_check
 from .ssti import ssti_check
 from .traversal import path_traversal_check
 from .websocket import websocket_check
-from .xss import prioritise, reflected_xss_check
+from .xss import ID, prioritise, reflected_xss_check
 
 
 @dataclass
@@ -97,22 +99,38 @@ def _sitemap(client, start: str) -> list[str]:
     return pages
 
 
+def _kind(url: str) -> tuple:
+    """Addresses that look like the same page with other content: /product/1 and /product/2,
+    or /search?q=a and /search?q=b. A page at the top, such as /about, is a kind of its own."""
+    parts = urlsplit(url)
+    path = [ID.sub("N", part) for part in parts.path.strip("/").split("/")]
+    if len(path) > 1:
+        path[-1] = "*"
+    return (*path, *sorted({name for name, _ in parse_qsl(parts.query, keep_blank_values=True)}))
+
+
 def map_site(
-    client, start: str, *, max_pages: int = 30
+    client, start: str, *, max_pages: int = MAX_LINKS
 ) -> tuple[list[tuple[str, httpx.Response]], str]:
     """Follow links from `start` and its sitemap. Returns the HTML pages that answered 200, and a
-    note about any links that were not opened. The request budget goes to real
-    feature pages first: non-HTML files are never fetched, and low-value pages
-    (source viewers, help, docs) are left until the feature pages are done.
+    note about any links that were not opened. The budget goes to the kinds of page
+    opened least so far, so two hundred products do not crowd out the search page.
+    Non-HTML files are never fetched, and low-value pages (source viewers, help,
+    docs) are left until the feature pages are done. An answer that is not a page,
+    such as a data API, costs half.
 
     shortcut: reads plain <a> links only, so pages a JavaScript app builds are
     missed; use a real browser (Playwright) when that matters.
     """
     queue, defer, seen, pages = [start], [], {start}, []
-    requests = risky = 0
-    while (queue or defer) and requests < max_pages:
-        url = queue.pop(0) if queue else defer.pop(0)
-        requests += 1
+    opened: Counter[tuple] = Counter()
+    spent, risky = 0.0, 0
+    while (queue or defer) and spent < max_pages:
+        waiting = queue or defer
+        url = min(waiting, key=lambda u: opened[_kind(u)])  # the first of them, so link order holds
+        waiting.remove(url)
+        opened[_kind(url)] += 1
+        spent += 1
         try:
             response = client.get(url)
         except httpx.HTTPError:
@@ -127,6 +145,8 @@ def map_site(
             parser = _Links()
             parser.feed(response.text)
             links = parser.found
+        elif response.status_code == 200:
+            spent -= 0.5
         if url == start:
             links = [*links, *_sitemap(client, start)]  # linked pages first
         for link in links:
@@ -150,7 +170,7 @@ def map_site(
     left = len(queue) + len(defer)
     if left:
         client.untested += left
-        note += f", stopped at the {max_pages}-request limit with {left} link(s) left"
+        note += f", stopped at the {max_pages}-link limit with {left} link(s) left"
     return pages, note
 
 
@@ -239,7 +259,7 @@ class Engagement:
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
         test_websocket: bool = False, test_cache: bool = False,
         test_post_write: bool = False, test_authz: bool = False, test_leaks: bool = False,
-        allow_state_changing: bool = False, private=(),
+        allow_state_changing: bool = False, private=(), max_links: int = MAX_LINKS,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
         self.target = target
@@ -267,6 +287,7 @@ class Engagement:
         self._test_leaks = test_leaks
         self._allow_state_changing = allow_state_changing
         self._private = private
+        self._max_links = max_links
         self._scripts: dict[str, str] = {}
         self._script_text = ""
         self.coverage = "no pages mapped"
@@ -383,7 +404,7 @@ class Engagement:
     def _map(self) -> str:
         if self.login and not self._home:
             raise LoginError("not logged in")
-        self._pages, note = map_site(self._client, self._start())
+        self._pages, note = map_site(self._client, self._start(), max_pages=self._max_links)
         if self.login and not self._still_logged_in():
             self._pages = []
             raise LoginError("the session ended while mapping, so the pages can't be trusted")

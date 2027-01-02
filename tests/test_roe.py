@@ -53,6 +53,15 @@ def test_private_paths_and_form_values(tmp_path):
     assert roe.private == ("/orders",) and roe.form_values == {"gst": "0123"}
 
 
+def test_max_links_is_a_whole_number(tmp_path):
+    base = "target: http://127.0.0.1\n"
+    assert load_roe(_write(tmp_path, base)).max_links == 100
+    assert load_roe(_write(tmp_path, base + "max_links: 30\n")).max_links == 30
+    for bad in ("0", "true", "lots", "2.5"):
+        with pytest.raises(ValueError, match="max_links"):
+            load_roe(_write(tmp_path, f"{base}max_links: {bad}\n"))
+
+
 @pytest.mark.parametrize("line", [
     "private: /orders", "private: [orders]", "private: [//evil.example]", "private: [5]",
     "form_values: [a]", "form_values: {pin: 0123}",  # without quotes YAML turns 0123 into 83

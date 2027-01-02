@@ -6,6 +6,16 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- WebScout opens different kinds of page first. On a simulated shop with 200 products, 30 links used to reach 3 of 15 kinds of page and now reach 14.
+- It follows up to 100 links to find pages, not 30. A scan of a larger site finds more and takes longer. Set `max_links` in the rules file to change it.
+- An answer that is not a web page, such as a data API, uses only half a link of that limit.
+
+### Documentation
+
+- "What it misses" now states the link limit, and the weak result on a practice site WebScout had not seen before.
+
 ## [0.9.0] - 2027-01-02
 
 ### Added

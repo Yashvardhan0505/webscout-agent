@@ -83,7 +83,7 @@ def big_site(links):
 
 
 def test_a_clean_result_with_skipped_pages_never_looks_complete():
-    e = scan(big_site(50))
+    e = scan(big_site(120))
     assert e.assessments == []
     assert "had to skip" in incomplete_note(e)
     assert step_statuses(e)["Map the site"] == "partial: 21 not tested"

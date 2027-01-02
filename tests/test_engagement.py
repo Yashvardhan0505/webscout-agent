@@ -77,7 +77,33 @@ def test_map_follows_in_scope_redirect_and_respects_the_page_limit():
     client = SafeClient(URL, rate_per_second=1000, transport=httpx.MockTransport(handler))
     pages, note = map_site(client, URL, max_pages=4)
     assert [u for u, _ in pages] == [URL + f"p{n}" for n in range(3)]
-    assert "stopped at the 4-request limit" in note
+    assert "stopped at the 4-link limit" in note
+
+
+def test_many_alike_pages_do_not_crowd_out_the_others():
+    def handler(request):
+        products = "".join(f'<a href="/product/{i}">p</a><a href="/list?page={i}">l</a>' for i in range(200))
+        return httpx.Response(200, html=products + '<a href="/contact">c</a><a href="/search?q=a">s</a>')
+
+    client = SafeClient(URL, rate_per_second=1e6, transport=httpx.MockTransport(handler))
+    pages, _ = map_site(client, URL, max_pages=8)
+    opened = [u.removeprefix(URL) for u, _ in pages]
+    assert {"contact", "search?q=a", "product/0", "list?page=0"} <= set(opened) and len(opened) == 8
+    assert client.untested == 403 - 8  # what was left is still counted
+
+
+def test_answers_that_are_not_pages_cost_half_but_never_run_on():
+    sent = []
+
+    def handler(request):
+        sent.append(request.url.path)
+        if request.url.path == "/":
+            return httpx.Response(200, html="".join(f'<a href="/api{i}x">a</a>' for i in range(100)))
+        return httpx.Response(200, json=[])
+
+    client = SafeClient(URL, rate_per_second=1e6, transport=httpx.MockTransport(handler))
+    map_site(client, URL, max_pages=11)
+    assert len([p for p in sent if p.startswith("/api")]) == 20
 
 
 def test_nothing_is_sent_before_the_plan_is_approved():

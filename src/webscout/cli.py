@@ -268,6 +268,7 @@ def _engage(args) -> int:
             test_post_write="post-write" in roe.checks,
             test_authz="access-control" in roe.checks,
             allow_state_changing=roe.allow_state_changing,
+            max_links=roe.max_links,
             private=roe.private if "access-control" in roe.checks else (),
         )
         run_app(engagement, roe)
@@ -312,7 +313,7 @@ def _scan(args) -> int:
             engagement = scan_site(
                 target, verified=verified, checks=[c for c in GENTLE if c in roe.checks],
                 rate_per_second=rate,
-                audit_path=args.audit, allowed_ports=allowed_ports,
+                audit_path=args.audit, allowed_ports=allowed_ports, max_links=roe.max_links,
             )
             findings = engagement.findings
             unfinished = any(o.status != "done" for o in engagement.objectives)
