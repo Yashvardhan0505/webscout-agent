@@ -122,14 +122,14 @@ def map_site(
     shortcut: reads plain <a> links only, so pages a JavaScript app builds are
     missed; use a real browser (Playwright) when that matters.
     """
-    queue, defer, seen, pages = [start], [], {start}, []
+    queue, defer, seen, pages = [(start, _kind(start))], [], {start}, []
     opened: Counter[tuple] = Counter()
     spent, risky = 0.0, 0
     while (queue or defer) and spent < max_pages:
         waiting = queue or defer
-        url = min(waiting, key=lambda u: opened[_kind(u)])  # the first of them, so link order holds
-        waiting.remove(url)
-        opened[_kind(url)] += 1
+        # the first of the least opened kind, so link order holds
+        url, kind = waiting.pop(min(range(len(waiting)), key=lambda i: opened[waiting[i][1]]))
+        opened[kind] += 1
         spent += 1
         try:
             response = client.get(url)
@@ -163,9 +163,9 @@ def map_site(
             elif _ASSET.search(urlsplit(absolute).path):
                 pass  # a stylesheet, image, document or archive: not a page to test
             elif _LOW_VALUE.search(absolute):
-                defer.append(absolute)
+                defer.append((absolute, _kind(absolute)))
             else:
-                queue.append(absolute)
+                queue.append((absolute, _kind(absolute)))
     note = f", {risky} risky link(s) skipped" if risky else ""
     left = len(queue) + len(defer)
     if left:
