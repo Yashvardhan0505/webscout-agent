@@ -264,6 +264,7 @@ def _engage(args) -> int:
             test_cookies="cookies" in roe.checks,
             test_websocket="websocket" in roe.checks,
             test_cache="cache" in roe.checks,
+            test_browser="browser" in roe.checks,
             test_auth_post="auth-post" in roe.checks,
             test_post_write="post-write" in roe.checks,
             test_authz="access-control" in roe.checks,

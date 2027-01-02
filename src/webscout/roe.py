@@ -36,7 +36,7 @@ class RoE:
     allow_state_changing: bool = False
 
 
-OPT_IN_CHECKS = ("auth-post", "post-write", "idor")
+OPT_IN_CHECKS = ("auth-post", "post-write", "idor", "browser")
 
 
 def load_roe(path: str) -> RoE:

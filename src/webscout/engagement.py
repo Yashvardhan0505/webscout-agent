@@ -25,6 +25,7 @@ from .checks import evaluate_headers
 from .claude import BrainError
 from .cookies import cookies_check
 from .cors import cors_check
+from .csrf import csrf_check
 from .errors import ScopeError
 from .exposure import error_page_check, exposure_check
 from .findings import DOUBT, Finding
@@ -110,7 +111,7 @@ def _kind(url: str) -> tuple:
 
 
 def map_site(
-    client, start: str, *, max_pages: int = MAX_LINKS
+    client, start: str, *, max_pages: int = MAX_LINKS, more=()
 ) -> tuple[list[tuple[str, httpx.Response]], str]:
     """Follow links from `start` and its sitemap. Returns the HTML pages that answered 200, and a
     note about any links that were not opened. The budget goes to the kinds of page
@@ -120,7 +121,7 @@ def map_site(
     such as a data API, costs half.
 
     shortcut: reads plain <a> links only, so pages a JavaScript app builds are
-    missed; use a real browser (Playwright) when that matters.
+    missed; `more` takes the links that browser.py found in them.
     """
     queue, defer, seen, pages = [(start, _kind(start))], [], {start}, []
     opened: Counter[tuple] = Counter()
@@ -148,7 +149,7 @@ def map_site(
         elif response.status_code == 200:
             spent -= 0.5
         if url == start:
-            links = [*links, *_sitemap(client, start)]  # linked pages first
+            links = [*links, *more, *_sitemap(client, start)]  # linked pages first
         for link in links:
             try:
                 absolute = urldefrag(urljoin(url, link)).url
@@ -259,6 +260,7 @@ class Engagement:
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
         test_websocket: bool = False, test_cache: bool = False,
         test_post_write: bool = False, test_authz: bool = False, test_leaks: bool = False,
+        test_browser: bool = False,
         allow_state_changing: bool = False, private=(), max_links: int = MAX_LINKS,
     ):
         """`scanners` maps a name to a function that returns findings (ZAP, Nuclei)."""
@@ -270,6 +272,8 @@ class Engagement:
         self._max_cost_usd = max_cost_usd
         self._pages: list[tuple[str, httpx.Response]] = []
         self._api: list[tuple[str, httpx.Response]] = []
+        self._browsed: list[tuple[str, httpx.Response]] = []  # what only a browser shows
+        self._links: list[str] = []
         self._confirms_planned = False
         self.login = login
         self._password = password
@@ -298,6 +302,8 @@ class Engagement:
             *([Objective("Look for exposed files and folders", self._exposure)]
               if test_exposure else []),
             *([Objective(f"Log in as {login.username}", self._log_in)] if login else []),
+            *([Objective("Open the site in a browser (runs JavaScript)", self._browse)]
+              if test_browser else []),
             Objective("Map the site", self._map),
             Objective("Check security headers on every page", self._check_headers),
             Objective("Check the CORS policy", self._cors),
@@ -334,6 +340,8 @@ class Engagement:
               if test_cache else []),
             *([Objective("Check how cookies are set", self._cookies)]
               if test_cookies else []),
+            *([Objective("Look for forms without a CSRF token", self._csrf)]
+              if test_cookies and login else []),
         ]
         for name, scan in (scanners or {}).items():
             title = f"Run {name}" + (" (not logged in)" if login else "")
@@ -401,10 +409,21 @@ class Engagement:
             raise LoginError("not logged in")
         return shows_login(self._client.get(self._home), self.login)
 
+    def _browse(self) -> str:
+        if self.login and not self._home:
+            raise LoginError("not logged in")
+        try:
+            from .browser import explore
+        except ImportError:
+            raise RuntimeError('this needs an extra: pip install "webscout-agent[browser]"') from None
+        self._browsed, self._links, note = explore(self._client, self._home or self._start())
+        return note
+
     def _map(self) -> str:
         if self.login and not self._home:
             raise LoginError("not logged in")
-        self._pages, note = map_site(self._client, self._start(), max_pages=self._max_links)
+        self._pages, note = map_site(self._client, self._start(), max_pages=self._max_links,
+                                     more=self._links)
         if self.login and not self._still_logged_in():
             self._pages = []
             raise LoginError("the session ended while mapping, so the pages can't be trusted")
@@ -418,6 +437,7 @@ class Engagement:
             self._api = discover_api(self._client, self._pages, script_text=self._script_text)
             if self._api:
                 note += f", {len(self._api)} API endpoint(s) from scripts"
+            self._api += self._browsed
             # with a live model, let it spend the probe budget on the most promising
             # pages first; it can only reorder what was discovered, never widen scope
             self._pages = prioritise(self.brain, self.target, self._pages)
@@ -550,6 +570,15 @@ class Engagement:
         found = cookies_check(self._client, self._start(), extra=self._pages)
         self.findings += found
         return f"{len(found)} cookie finding(s)"
+
+    def _csrf(self) -> str:
+        if not self._home:
+            raise LoginError("not logged in")
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found = csrf_check(self._client, self._pages + self._browsed)
+        self.findings += found
+        return f"{len(found)} form(s) without a token"
 
     def _scan(self, scan: Callable[[], list[Finding]]) -> str:
         found = scan()

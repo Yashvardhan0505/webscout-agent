@@ -6,6 +6,11 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A `browser` check, off unless you turn it on in the rules file. It opens the site in the Edge or Chrome already on your computer, so pages and addresses that JavaScript builds are tested too. Every request still goes through the scope lock, and only GET requests are sent. Install it with `pip install "webscout-agent[browser]"`. The Windows app and the web app do not have it yet.
+- A logged-in scan looks for forms without a CSRF token. It only reads the pages.
+
 ### Changed
 
 - WebScout opens different kinds of page first. On a simulated shop with 200 products, 30 links used to reach 3 of 15 kinds of page and now reach 14.

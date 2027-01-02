@@ -11,6 +11,8 @@ checks: [security-headers, nuclei, zap, xss, sqli, traversal, exposure, leaks, r
                                         # cookies also run in `scan --gentle`
                                         # add "auth-post" to test a login for SQL injection
                                         # (a POST, but a failed login changes nothing); engage only
+                                        # add "browser" to open the site in Edge or Chrome, for sites built
+                                        # with JavaScript; needs: pip install "webscout-agent[browser]"
                                         # add "post-write" to submit POST forms for stored XSS, SQL errors
                                         # and SQL errors - needs allow_state_changing below
 

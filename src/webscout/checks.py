@@ -359,6 +359,16 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): the same test gave the same result again. "
                 f"Fix: {GUIDANCE[finding.title]}.")
+    if finding.check == "csrf":
+        from .csrf import csrf_check
+        try:
+            again = csrf_check(client, [(finding.url, client.get(finding.url))])
+        except (httpx.HTTPError, ScopeError):
+            return None
+        if finding.evidence not in [f.evidence for f in again]:
+            return None
+        return ("INCONCLUSIVE (checked in code): the form still has no token. Whether the site checks "
+                f"something else, such as the Origin header, can't be seen from outside. Fix: {GUIDANCE[finding.title]}.")
     if finding.check == "leaks":
         from .leaks import leak_verdict  # looks again without a session
         return leak_verdict(client, finding, GUIDANCE[finding.title])

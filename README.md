@@ -160,7 +160,7 @@ The scanning and the proof are plain code; the AI is optional and bounded. Every
 
 ## What it misses
 
-A clean result does not mean a site is safe. WebScout follows at most 100 links to find pages (you can change this) and says how many it left. It does not run JavaScript, so it misses XSS that happens only in the browser and some of what single-page apps do. It does not test file uploads or business logic. Run ZAP as well (`--zap`), and have a person test anything that matters. [Every known gap](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/results.md#what-it-misses)
+A clean result does not mean a site is safe. WebScout follows at most 100 links to find pages (you can change this) and says how many it left. It runs a site's JavaScript only with the optional `browser` check, so without it some of what single-page apps do is missed. XSS that happens only in the browser is always missed. It does not test file uploads or business logic. Run ZAP as well (`--zap`), and have a person test anything that matters. [Every known gap](https://github.com/Yashvardhan0505/webscout-agent/blob/main/docs/results.md#what-it-misses)
 
 ## Safety
 

@@ -93,7 +93,7 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
             test_traversal="traversal" in checks,
             test_exposure="exposure" in checks, test_leaks="leaks" in checks, test_redirect="redirect" in checks,
             test_websocket="websocket" in checks, test_cache="cache" in checks,
-            test_cookies="cookies" in checks, test_authz=login is not None, max_links=max_links,
+            test_browser="browser" in checks, test_cookies="cookies" in checks, test_authz=login is not None, max_links=max_links,
         )
         while (objective := engagement.next_objective()) is not None:
             objective.status = "running"  # so the update shows which step is active
