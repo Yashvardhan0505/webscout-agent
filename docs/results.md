@@ -4,6 +4,7 @@ What WebScout was tested on, how well its AI judges findings, and what it still 
 
 - [Proven over the internet](#proven-over-the-internet)
 - [Single-page apps](#single-page-apps)
+- [Compared with ZAP](#compared-with-zap)
 - [What it misses](#what-it-misses)
 - [Does the AI help?](#does-the-ai-help)
 - [What I learned](#what-i-learned)
@@ -29,6 +30,25 @@ webscout> /run
 ```
 
 It started with one page, and reading the scripts led it to a real SQL injection in 7 seconds. It finds any address with a parameter written out in the script, but not one put together while the page runs, and it does not test forms that submit with POST unless you turn that on in the rules file.
+
+## Compared with ZAP
+
+Both tools scanned DVWA at its "low" level, logged in. ZAP 2.17.1 ran on 21 December 2026 with its active scan capped at 10 minutes, and it reached the cap. WebScout ran on 2 January 2027 and took 25 seconds.
+
+| Found | ZAP | WebScout |
+|---|---|---|
+| SQL injection | 3 pages | 2 pages |
+| Reflected XSS | 3 pages | 1 page |
+| Remote file inclusion | Yes | Yes |
+| Open redirect | Yes | Yes |
+| Session ID not changed at login | No | Yes |
+| Forms without a CSRF token | Yes | Not checked |
+| Error messages that show debug details | Yes | No |
+| Command injection, stored XSS, DOM XSS | No | No |
+
+ZAP found more. The third SQL injection is in a form that looks like a login, which WebScout skips on purpose and counts as not tested. The other two XSS pages use POST forms, which WebScout leaves alone unless you allow it in the rules file.
+
+Read this with care: it is one site, which was also used while building WebScout, and the two scans ran at different speeds and on different days. A comparison on a site new to both tools was started but not finished.
 
 ## What it misses
 
