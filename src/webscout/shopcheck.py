@@ -130,6 +130,9 @@ _PLAIN = {
     "Cookie has no SameSite setting": (
         "Another website could make a visitor's browser use your site without them noticing.",
         "Add the missing cookie setting.", _DEV),
+    "Form without a CSRF token": (
+        "Another website may be able to send this form as a logged-in customer.",
+        "Add a secret token to each form that changes something.", _DEV),
     "Permissive CORS policy (any origin reflected)": _CORS,
     "CORS allows any origin with credentials": _CORS,
     "WebSocket hijacking (session accepted from any website)": (

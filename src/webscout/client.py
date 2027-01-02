@@ -72,6 +72,10 @@ class SafeClient:
         jar, to test whether a page is served to a visitor who is not logged in."""
         return SafeClient(**self._config)
 
+    @property
+    def cookies(self) -> httpx.Cookies:
+        return self._client.cookies
+
     def is_risky(self, url: str) -> bool:
         """True for a URL the owner excluded, or one that looks like it changes
         something. Being logged out does not make such a link safe.

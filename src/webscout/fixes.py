@@ -59,6 +59,9 @@ GUIDANCE = {
         "add the Secure flag, and serve the site over HTTPS only",
     "Cookie has no SameSite setting":
         "set SameSite=Lax (or Strict) when you set this cookie",
+    "Form without a CSRF token":
+        "put a secret, per-session token in every form that changes something and check it on the server, "
+        "and set the session cookie SameSite=Lax or Strict",
     "Open redirect":
         "only redirect to a fixed list of your own paths, never to a whole URL from the request",
     "Permissive CORS policy (any origin reflected)":

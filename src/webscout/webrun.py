@@ -11,6 +11,7 @@ from .audit import AuditLog
 from .client import SafeClient
 from .engagement import Engagement
 from .login import Login
+from .roe import MAX_LINKS
 
 CHECKS = {
     "xss": "Reflected XSS", "sqli": "SQL injection", "ssti": "Template injection",
@@ -72,6 +73,7 @@ def step_statuses(engagement: Engagement) -> dict[str, str]:
 def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5.0,
               brain=None, transport=None, audit_path: str = "scans/audit.jsonl",
               timeout: float = 10.0, login: Login | None = None, password: str = "", allowed_ports=(),
+              max_links: int = MAX_LINKS,
               on_update=lambda engagement: None) -> Engagement:
     """Scan a target we are allowed to touch (ownership-verified or local). Headers
     are always checked; `checks` picks the active GET checks. With a `login`, it
@@ -91,7 +93,7 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
             test_traversal="traversal" in checks,
             test_exposure="exposure" in checks, test_leaks="leaks" in checks, test_redirect="redirect" in checks,
             test_websocket="websocket" in checks, test_cache="cache" in checks,
-            test_cookies="cookies" in checks, test_authz=login is not None,
+            test_browser="browser" in checks, test_cookies="cookies" in checks, test_authz=login is not None, max_links=max_links,
         )
         while (objective := engagement.next_objective()) is not None:
             objective.status = "running"  # so the update shows which step is active

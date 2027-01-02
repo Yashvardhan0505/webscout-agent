@@ -29,9 +29,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.17"]
+dev = ["pytest>=8.0", "ruff>=0.17", "playwright>=1.48"]
 live = ["anthropic>=2.0"]  # only for `scan --live` (Claude)
 openai = ["openai>=1.0"]   # only for `scan --openai`
+browser = ["playwright>=1.48"]  # only for the "browser" check; uses the Edge or Chrome already installed
 app = ["streamlit>=1.50"]  # only for `webscout serve`, the web UI
 desktop = ["PySide6-Essentials>=6.8"]  # only for the Windows app
 

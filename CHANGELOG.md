@@ -6,6 +6,25 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A `browser` check, off unless you turn it on in the rules file. It opens the site in the Edge or Chrome already on your computer, so pages and addresses that JavaScript builds are tested too. Every request still goes through the scope lock, and only GET requests are sent. Install it with `pip install "webscout-agent[browser]"`. The Windows app and the web app do not have it yet.
+- A logged-in scan looks for forms without a CSRF token. It only reads the pages.
+
+### Changed
+
+- WebScout opens different kinds of page first. On a simulated shop with 200 products, 30 links used to reach 3 of 15 kinds of page and now reach 14.
+- It follows up to 100 links to find pages, not 30. A scan of a larger site finds more and takes longer. Set `max_links` in the rules file to change it.
+- An answer that is not a web page, such as a data API, uses only half a link of that limit.
+
+### Fixed
+
+- A logged-in scan now sees how the session cookie is set. Before, the site had already sent it at login, so a session cookie that scripts can read was missed.
+
+### Documentation
+
+- "What it misses" now states the link limit, and the weak result on a practice site WebScout had not seen before.
+
 ## [0.9.0] - 2027-01-02
 
 ### Added

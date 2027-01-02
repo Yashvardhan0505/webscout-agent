@@ -13,6 +13,8 @@ import yaml
 
 from .login import Login
 
+MAX_LINKS = 100  # followed to find pages: about 20 seconds at the default rate
+
 
 @dataclass(frozen=True)
 class RoE:
@@ -20,6 +22,7 @@ class RoE:
     allowed_ports: tuple[int, ...] = ()  # empty = any port on the host
     rate_per_second: float = 5.0
     max_cost_usd: float = 0.50  # per-scan AI budget (enforced in the agent stage)
+    max_links: int = MAX_LINKS  # links followed to find pages
     checks: tuple[str, ...] = (
         "security-headers", "nuclei", "zap", "xss", "sqli", "ssti", "traversal", "exposure", "leaks",
         "redirect", "cookies", "websocket", "cache", "access-control")
@@ -33,7 +36,7 @@ class RoE:
     allow_state_changing: bool = False
 
 
-OPT_IN_CHECKS = ("auth-post", "post-write", "idor")
+OPT_IN_CHECKS = ("auth-post", "post-write", "idor", "browser")
 
 
 def load_roe(path: str) -> RoE:
@@ -79,11 +82,15 @@ def load_roe(path: str) -> RoE:
         if not isinstance(login2, dict) or not all(login2.get(k) for k in needed):
             raise ValueError(f"roe: 'login2' needs {', '.join(needed)}")
         login2 = Login(**{k: str(login2[k]) for k in needed})
+    max_links = data.get("max_links", MAX_LINKS)
+    if type(max_links) is not int or max_links < 1:  # true would count as 1
+        raise ValueError("roe: 'max_links' must be a whole number, 1 or more")
     return RoE(
         target=str(data["target"]),
         allowed_ports=tuple(int(p) for p in (data.get("allowed_ports") or [])),
         rate_per_second=float(data.get("rate_per_second", 5.0)),
         max_cost_usd=float(data.get("max_cost_usd", 0.50)),
+        max_links=max_links,
         checks=tuple(checks),
         avoid=tuple(avoid),
         private=tuple(private),

@@ -4,6 +4,7 @@ What WebScout was tested on, how well its AI judges findings, and what it still 
 
 - [Proven over the internet](#proven-over-the-internet)
 - [Single-page apps](#single-page-apps)
+- [Compared with ZAP](#compared-with-zap)
 - [What it misses](#what-it-misses)
 - [Does the AI help?](#does-the-ai-help)
 - [What I learned](#what-i-learned)
@@ -30,6 +31,25 @@ webscout> /run
 
 It started with one page, and reading the scripts led it to a real SQL injection in 7 seconds. It finds any address with a parameter written out in the script, but not one put together while the page runs, and it does not test forms that submit with POST unless you turn that on in the rules file.
 
+## Compared with ZAP
+
+Both tools scanned DVWA at its "low" level, logged in. ZAP 2.17.1 ran on 21 December 2026 with its active scan capped at 10 minutes, and it reached the cap. WebScout ran on 2 January 2027: 25 seconds on its own, and about 65 seconds with the optional `browser` check.
+
+| Found | ZAP | WebScout | WebScout with `browser` |
+|---|---|---|---|
+| SQL injection | 3 pages | 2 pages | 2 pages |
+| Reflected XSS | 3 pages | 1 page | 2 pages, 3 inputs |
+| Remote file inclusion | Yes | Yes | Yes |
+| Open redirect | Yes | Yes | Yes |
+| Session ID not changed at login | No | Yes | Yes |
+| Forms without a CSRF token | 5 pages | 7 pages | 7 pages |
+| Error messages that show debug details | Yes | No | No |
+| Command injection, stored XSS, DOM XSS | No | No | No |
+
+ZAP found more SQL injection and debug details. The browser check found two XSS inputs that ZAP did not report, on a page opened by a JavaScript button. On Juice Shop the browser check opened 6 pages and not 1, but found no new issues. The third SQL injection is in a form that looks like a login, which WebScout skips on purpose and counts as not tested. ZAP's other two XSS pages use POST forms, which WebScout leaves alone unless you allow it in the rules file.
+
+Read this with care: it is one site, which was also used while building WebScout, and the two scans ran at different speeds and on different days. A comparison on a site new to both tools was started but not finished.
+
 ## What it misses
 
 A clean result does not mean a site is safe. These are known gaps, checked against small test pages:
@@ -38,7 +58,10 @@ A clean result does not mean a site is safe. These are known gaps, checked again
 - **Login SQL injection** (opt-in) is still missed on a form that returns the same status *and* the same redirect for both a failed and a successful login, differing only in the page body.
 - **XSS** that happens only in the browser (DOM XSS) is missed, because WebScout does not run the page. Input the server puts inside a script or an event handler is now checked.
 - **Stored XSS** (opt-in) can still be missed when a required field has an unusual format. Dropdowns, dates, numbers, lengths and common patterns are filled in; for anything else, give a valid value under `form_values` in the rules file. A dropdown form on DVWA's medium level, with a known SQL injection hole, still gave no finding.
-- **JavaScript apps** are only partly covered: WebScout reads the app's own scripts for the query addresses it calls (any path, not just `/rest` and `/api`), but with no real browser a URL assembled from pieces as the page runs is still not found.
+- **Large sites:** WebScout follows at most 100 links to find pages, and the report says how many links were left. It opens different kinds of page first, so many products do not crowd out the search page. Set `max_links` in the rules file to change the limit.
+- **A site it had not seen before:** on [OWASP VulnerableApp](https://github.com/SasanLabs/VulnerableApp) 2.3.46, which lists 191 test pages and builds its menus with JavaScript, version 0.9.0 mapped 2 pages, left 162 links untested and reported only missing security headers. It found none of the listed injection bugs, because it never reached the pages that take input. The limit was 30 links then; the site has not been tested again since. Juice Shop and DVWA, used elsewhere on this page, were also used while building WebScout, so expect results on a new site to be lower.
+- **Forms without a CSRF token** are looked for only when you log in. The site may check something else, such as the `Origin` header, so each one is a lead to look at, not proof.
+- **JavaScript apps** are only partly covered: unless you turn on the `browser` check, WebScout reads the app's own scripts for the query addresses it calls (any path, not just `/rest` and `/api`), but with no real browser a URL assembled from pieces as the page runs is still not found.
 - **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the query or the path (not in a header, and missed on pages with a per-request token). WebScout cannot know that `/orders/5` is private and `/product/5` is not, so list private paths under `private` in the rules file (this works without a login too).
 - **WebSockets** are found only when the address is written in the page or its scripts, plus Socket.IO's usual one.
 - **Cache poisoning** is tried with one header, `X-Forwarded-Host`. Pages whose cache ignores the query are left alone.
