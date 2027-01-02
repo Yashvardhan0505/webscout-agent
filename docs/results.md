@@ -40,7 +40,9 @@ A clean result does not mean a site is safe. These are known gaps, checked again
 - **Stored XSS** (opt-in) can still be missed when a required field has an unusual format. Dropdowns, dates, numbers, lengths and common patterns are filled in; for anything else, give a valid value under `form_values` in the rules file. A dropdown form on DVWA's medium level, with a known SQL injection hole, still gave no finding.
 - **JavaScript apps** are only partly covered: WebScout reads the app's own scripts for the query addresses it calls (any path, not just `/rest` and `/api`), but with no real browser a URL assembled from pieces as the page runs is still not found.
 - **Access control** is checked only when you log in (opt-in): a page open with no session, and — with two test accounts — one user reaching another's object by changing an id in the query or the path (not in a header, and missed on pages with a per-request token). WebScout cannot know that `/orders/5` is private and `/product/5` is not, so list private paths under `private` in the rules file (this works without a login too).
-- **Not tested at all:** business logic and file uploads.
+- **WebSockets** are found only when the address is written in the page or its scripts, plus Socket.IO's usual one.
+- **Cache poisoning** is tried with one header, `X-Forwarded-Host`. Pages whose cache ignores the query are left alone.
+- **Not tested at all:** business logic, file uploads, and the attacks under "Attacks to prevent" in the report, which gives advice only.
 
 Run ZAP as well (`--zap`), and have a person test anything that matters.
 

@@ -8,7 +8,7 @@ WebScout checks **websites you own** for security problems from your terminal. I
 
 > A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
 
-![The WebScout app after scanning OWASP Juice Shop, a practice site. It lists 5 findings, with a confirmed SQL injection opened to show its proof and fix.](https://raw.githubusercontent.com/Yashvardhan0505/webscout-agent/main/docs/app.png)
+![The WebScout app after scanning OWASP Juice Shop, a practice site. It lists 6 findings, with a confirmed SQL injection opened to show its proof and fix.](https://raw.githubusercontent.com/Yashvardhan0505/webscout-agent/main/docs/app.png)
 
 *The app after scanning [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), a practice site. [Get it for Windows](#windows-app).*
 
@@ -85,7 +85,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: Yashvardhan0505/webscout-agent@v0.8.0
+      - uses: Yashvardhan0505/webscout-agent@v0.9.0
         with:
           url: https://yoursite.com
           token: ${{ secrets.WEBSCOUT_TOKEN }}
@@ -99,7 +99,7 @@ The Action runs only the gentle checks: security headers, CORS, cookies, exposed
 | Area | What WebScout looks for |
 |---|---|
 | Injection | Reflected XSS, SQL injection, template injection, path traversal |
-| Settings | Missing security headers, unsafe cookies, permissive CORS, open redirects |
+| Settings | Missing security headers, unsafe cookies, permissive CORS, open redirects, WebSockets open to other sites, cache poisoning |
 | Exposed data | `.env`, `.git`, config backups, private keys, leaked API keys, open AI endpoints |
 | Known bugs | Software on CISA's list of bugs used in real attacks |
 | Logged in (optional) | Session fixation, pages missing a login check, one user reading another's data |
@@ -135,7 +135,7 @@ flowchart TD
     U(["You — a site you own"]) --> GATE{"Ownership gate: a DNS record, a file or a home-page tag<br/>(local targets exempt)"}
     GATE -- "not proven" --> STOP(["Refused — won't scan"])
     GATE -- "proven" --> MAP["Map the site<br/>follow links + read JS for API paths"]
-    MAP --> CHK["Run the checks — plain code<br/>passive: headers, CORS, cookies / CSRF, KEV, exposed files<br/>active GET probes: XSS, SQL injection, SSTI, open redirect, path traversal<br/>authed, opt-in: session fixation, missing auth, IDOR"]
+    MAP --> CHK["Run the checks — plain code<br/>passive: headers, CORS, cookies / CSRF, KEV, exposed files<br/>active GET probes: XSS, SQL injection, SSTI, open redirect, path traversal, WebSocket origin, cache poisoning<br/>authed, opt-in: session fixation, missing auth, IDOR"]
     CHK --> CONF{"Confirm in code<br/>re-fetch the evidence"}
     CONF -- "proof reproduced" --> OUT["Confirmed finding + fix"]
     CONF -- "code can't decide" --> AI["Optional AI brain — bounded<br/>Stub / Claude / OpenAI / Ollama<br/>judges only the leftovers · writes the summary · ranks pages"]

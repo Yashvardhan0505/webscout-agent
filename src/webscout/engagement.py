@@ -19,6 +19,7 @@ from .agent import rank
 from .agentloop import BudgetExceeded
 from .authsqli import auth_sqli_check
 from .authz import missing_auth_check, private_pages_check
+from .cachepoison import cache_check
 from .checks import evaluate_headers
 from .claude import BrainError
 from .cookies import cookies_check
@@ -36,6 +37,7 @@ from .scope import page_url
 from .sqli import sqli_check
 from .ssti import ssti_check
 from .traversal import path_traversal_check
+from .websocket import websocket_check
 from .xss import prioritise, reflected_xss_check
 
 
@@ -235,6 +237,7 @@ class Engagement:
         test_sqli: bool = False, test_ssti: bool = False,
         test_exposure: bool = False, test_redirect: bool = False,
         test_cookies: bool = False, test_traversal: bool = False, test_auth_post: bool = False,
+        test_websocket: bool = False, test_cache: bool = False,
         test_post_write: bool = False, test_authz: bool = False, test_leaks: bool = False,
         allow_state_changing: bool = False, private=(),
     ):
@@ -257,6 +260,7 @@ class Engagement:
         self._test_ssti = test_ssti
         self._test_traversal = test_traversal
         self._test_redirect = test_redirect
+        self._test_websocket, self._test_cache = test_websocket, test_cache
         self._test_auth_post = test_auth_post
         self._test_post_write = test_post_write
         self._test_authz = test_authz
@@ -303,6 +307,10 @@ class Engagement:
               if test_idor and login and login2 else []),
             *([Objective("Look for open redirects (safe GET probes)", self._redirect)]
               if test_redirect else []),
+            *([Objective("Look for WebSockets that other websites can open", self._websocket)]
+              if test_websocket else []),
+            *([Objective("Look for cache poisoning (on made-up addresses only)", self._cache)]
+              if test_cache else []),
             *([Objective("Check how cookies are set", self._cookies)]
               if test_cookies else []),
         ]
@@ -382,7 +390,7 @@ class Engagement:
         if not self._pages:
             raise RuntimeError("the target returned no HTML page")
         if (self._test_xss or self._test_sqli or self._test_ssti or self._test_auth_post
-                or self._test_leaks):
+                or self._test_leaks or self._test_websocket):
             self._scripts = _read_scripts(self._client, self._pages)
             self._script_text = "".join(self._scripts.values())
         if self._test_xss or self._test_sqli or self._test_ssti:
@@ -499,6 +507,23 @@ class Engagement:
         found = open_redirect_check(self._client, self._pages + self._api)
         self.findings += found
         return f"{len(found)} open-redirect finding(s)"
+
+    def _websocket(self) -> str:
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        text = "\n".join([*(r.text for _, r in self._pages), self._script_text])
+        found, tested = websocket_check(self._client, self._start(), text)
+        self.findings += found
+        return f"{len(found)} finding(s), {tested} WebSocket address(es) tested"
+
+    def _cache(self) -> str:
+        if not self._pages:
+            raise RuntimeError("no pages to test")
+        found, tested, left_alone = cache_check(self._client, self._pages)
+        self.findings += found
+        return (f"{len(found)} finding(s), {tested} page(s) tested"
+                + (f", {left_alone} left alone because their cache could pass a test on to visitors"
+                   if left_alone else ""))
 
     def _cookies(self) -> str:
         found = cookies_check(self._client, self._start(), extra=self._pages)

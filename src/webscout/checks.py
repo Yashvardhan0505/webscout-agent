@@ -346,6 +346,19 @@ def proof_verdict(client: SafeClient, finding: Finding) -> str | None:
             return None
         return ("CONFIRMED (checked in code): the same test gave the same result again. "
                 f"Fix: {GUIDANCE[finding.title]}.") if again else None
+    if finding.check in ("websocket", "cache"):
+        from .cachepoison import (
+            poison_finding,  # both repeat the whole test, not a re-fetch
+        )
+        from .websocket import socket_finding
+        try:
+            again = (socket_finding if finding.check == "websocket" else poison_finding)(client, finding.url)
+        except (httpx.HTTPError, ScopeError):
+            return None
+        if not again or again.title != finding.title:
+            return None
+        return ("CONFIRMED (checked in code): the same test gave the same result again. "
+                f"Fix: {GUIDANCE[finding.title]}.")
     if finding.check == "leaks":
         from .leaks import leak_verdict  # looks again without a session
         return leak_verdict(client, finding, GUIDANCE[finding.title])

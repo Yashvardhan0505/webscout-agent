@@ -14,6 +14,7 @@ from webscout.shopcheck import (
     FIX_FIRST,
     NOT_ALL_CHECKED,
     NOTHING_SERIOUS,
+    PREVENT,
     plain,
     top_fixes,
     verdict,
@@ -78,6 +79,8 @@ def test_every_report_ends_with_the_owner_checklist():
     for question, todo in CHECKLIST:
         assert question in html and todo in html
         assert f"- [ ] {question} If not: {todo}" in text
+    for attack, todo in PREVENT:
+        assert attack in html and todo in html and f"- {attack}: {todo}" in text
 
 
 @pytest.mark.parametrize("status", [429, 503, 403])

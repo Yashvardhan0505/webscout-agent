@@ -22,7 +22,7 @@ class RoE:
     max_cost_usd: float = 0.50  # per-scan AI budget (enforced in the agent stage)
     checks: tuple[str, ...] = (
         "security-headers", "nuclei", "zap", "xss", "sqli", "ssti", "traversal", "exposure", "leaks",
-        "redirect", "cookies", "access-control")
+        "redirect", "cookies", "websocket", "cache", "access-control")
     avoid: tuple[str, ...] = ()  # never request a URL whose path contains one of these
     private: tuple[str, ...] = ()  # pages under these paths must not open without a login
     form_values: dict[str, str] = field(default_factory=dict)  # field name -> a valid value

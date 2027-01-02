@@ -8,7 +8,14 @@ from .claude import BrainError
 from .engagement import Engagement
 from .report import html_report
 from .roe import RoE
-from .shopcheck import CHECKLIST, CHECKLIST_INTRO, CHECKLIST_TITLE
+from .shopcheck import (
+    CHECKLIST,
+    CHECKLIST_INTRO,
+    CHECKLIST_TITLE,
+    PREVENT,
+    PREVENT_INTRO,
+    PREVENT_TITLE,
+)
 
 HELP = """/plan            show the rules and every objective
 /run             approve the plan and start, or continue after a pause (Ctrl+C pauses)
@@ -71,7 +78,9 @@ def _report(engagement: Engagement) -> str:
             lines += ["Also reported, not checked one by one:",
                       *(f"- {url}" for url in others), ""]
     lines += [f"## {CHECKLIST_TITLE}", "", CHECKLIST_INTRO, "",
-              *(f"- [ ] {question} If not: {todo}" for question, todo in CHECKLIST), ""]
+              *(f"- [ ] {question} If not: {todo}" for question, todo in CHECKLIST), "",
+              f"## {PREVENT_TITLE}", "", PREVENT_INTRO, "",
+              *(f"- {attack}: {todo}" for attack, todo in PREVENT), ""]
     lines.append(f"AI cost: ${engagement.brain.cost_usd:.4f}")
     return "\n".join(lines)
 

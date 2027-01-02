@@ -46,8 +46,8 @@ CHECKLIST = (
      "Make them random, short-lived and useless after the first use."),
     ("Are uploaded files limited to the types you need, and stored where they cannot run?",
      "Check the type on the server and keep uploads away from the site's code."),
-    ("If your site uses Supabase or Firebase, does every table have access rules?",
-     "Turn the rules on for every table, and test them with two ordinary accounts."),
+    ("If your site uses Supabase or Firebase, does every table and view have access rules?",
+     "Turn the rules on for every table, make views follow them too, and test them with two ordinary accounts."),
     ("If your site has an AI assistant, can it reach only what the current user may see?",
      "Check permissions in code. Instructions to the AI are not enough."),
     ("Can each customer open only their own orders, files and messages?",
@@ -58,6 +58,38 @@ CHECKLIST = (
      "Allow only the sites you need, and refuse addresses inside your own network."),
     ("Are the packages your site is built with checked for known security problems?",
      "Turn on automatic alerts, such as GitHub's Dependabot, and install the updates."),
+    ("Does your server fully check every login token, including company sign-in (SAML)?",
+     "Use a well-known library, fix the signing method it accepts, and refuse anything unsigned."),
+    ("Are very long and look-alike usernames refused at sign-up?",
+     "Set a length limit, and turn names into one standard form before saving or comparing them."),
+    ("Are reset links and login tokens made with a secure random generator?",
+     "Use the one meant for security, such as crypto.randomUUID(), and never Math.random()."),
+    ("Do your limits still hold when someone fakes their IP address?",
+     "Believe the X-Forwarded-For header only when your own proxy set it."),
+)
+
+PREVENT_TITLE = "Attacks to prevent"
+PREVENT_INTRO = ("WebScout does not test for these. Testing some of them could slow your site down or "
+                 "disturb visitors, and others are only visible in the code. This is how to prevent them. "
+                 "A code scanner such as GitHub's CodeQL can find some of them in your source code.")
+# (attack, how to prevent it)
+PREVENT = (
+    ("Traffic floods, such as HTTP/2 Rapid Reset",
+     "Use a host or CDN with flood protection, and keep the web server updated."),
+    ("Text that makes a search pattern run for minutes (ReDoS)",
+     "Limit how long input can be, and avoid patterns with a repeat inside a repeat."),
+    ("Request smuggling",
+     "Keep the proxy and the web server updated, and refuse requests that state their length in two ways."),
+    ("Timing attacks",
+     "Compare keys and tokens with your language's constant-time function, not ==."),
+    ("Padding oracle attacks on encryption",
+     "Use a well-known library with AES-GCM, and give the same error for every failure."),
+    ("Prototype pollution in JavaScript",
+     "Refuse the keys __proto__, constructor and prototype in input, and keep packages updated."),
+    ("Many tries hidden in one GraphQL request (aliases)",
+     "Limit aliases and query depth, and count every login try inside a request."),
+    ("Files read through uploaded XML (XXE)",
+     "Turn off external entities and DTDs in your XML reader."),
 )
 
 # finding title -> (what could happen, what to do, who can do it)
@@ -100,6 +132,15 @@ _PLAIN = {
         "Add the missing cookie setting.", _DEV),
     "Permissive CORS policy (any origin reflected)": _CORS,
     "CORS allows any origin with credentials": _CORS,
+    "WebSocket hijacking (session accepted from any website)": (
+        "Another website could use your site's live connection as one of your customers.",
+        "Accept live connections only from your own site.", _DEV),
+    "WebSocket accepts connections from any website": (
+        "Any website can connect to your site's live updates.",
+        "Accept live connections only from your own site, unless the data is public.", _DEV),
+    "Web cache poisoning (X-Forwarded-Host)": (
+        "One person could change the links or code that all your visitors get.",
+        "Use a fixed address for your site's own links, then clear the cache.", _HOST),
     "Open redirect": (
         "Someone could send your customers a link that starts with your address but opens a fake site.",
         "Let this link lead only to pages on your own site.", _DEV),

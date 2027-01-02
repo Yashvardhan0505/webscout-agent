@@ -67,6 +67,15 @@ GUIDANCE = {
     "CORS allows any origin with credentials":
         "never combine Access-Control-Allow-Origin: * with Access-Control-Allow-Credentials; "
         "name the specific trusted origins instead",
+    "WebSocket hijacking (session accepted from any website)":
+        "compare the Origin header with a fixed list of your own sites before accepting the connection, "
+        "and set the session cookie SameSite=Lax or Strict",
+    "WebSocket accepts connections from any website":
+        "compare the Origin header with a fixed list of your own sites before accepting the connection, "
+        "unless the data is meant to be public",
+    "Web cache poisoning (X-Forwarded-Host)":
+        "build links from a fixed site address, never from X-Forwarded-Host, and have the proxy drop or "
+        "overwrite that header; then clear the cache",
     "Server-side template injection":
         "never render user input as a template; pass it as data to a fixed template and keep "
         "the template engine in a sandbox",
