@@ -6,6 +6,13 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A check for WebSockets that any other website can open, and whether they rely on the visitor's session.
+- A check for cache poisoning through `X-Forwarded-Host`. It uses made-up addresses, so real visitors should not get a test page.
+- Four more questions in "Check these yourself": login tokens, usernames, random generators and fake IP addresses.
+- "Attacks to prevent": how to prevent eight attacks WebScout does not test, such as traffic floods and request smuggling.
+
 ## [0.8.0] - 2027-01-02
 
 ### Added

@@ -59,6 +59,11 @@ Before any login it also looks for **exposed files and folders**: config backups
 
 It also looks for **what bots hunt for now**: secret keys (Claude, OpenAI, Stripe, Supabase admin, GitHub and others) in the site's own pages and scripts, AI model endpoints and MCP servers that answer without a login, a Vite development server left public, and frameworks on CISA's list of bugs used in real attacks (Next.js, WordPress, Drupal, Livewire). A key is never written to the report, the log or an AI prompt, and keys that are meant to be public are not reported. A framework is an information note, because the page does not show whether it is patched. Based on [SANS](https://isc.sans.edu/diary/33150) honeypot logs and [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog). Runs under `engage` when `leaks` is in the RoE `checks` (it is by default).
 
+It also checks two things that depend on how the site is run:
+
+- **WebSockets that other websites can open:** it finds WebSocket addresses in the pages and scripts, and opens each one with a made-up `Origin`. It sends nothing after that. A connection that needs the session cookie is medium; one open to everybody is low, because it may be meant to be public. Runs when `websocket` is in the RoE `checks` (it is by default).
+- **Cache poisoning:** it sends a made-up `X-Forwarded-Host` and then asks again without it. If the made-up host comes back, the cache gives one visitor's page to others. It only uses addresses with a random query value, and an ordinary request always goes first, so real visitors should not get a test page. A page whose cache ignores the query is left alone, and the step says so. One small risk remains: if such a cache drops its copy between two requests, a visitor could see a broken link until it refreshes. Leave `cache` out of the `checks` if that matters. Runs when `cache` is in the RoE `checks` (it is by default).
+
 **Shop check** is for owners who are not technical. It runs only the gentle checks (headers, CORS, cookies, exposed files, leaked keys), so it suits a site with customers on it. Every scan, gentle or full, opens with a plain verdict ("Fix these first", "Couldn't check everything" or "No serious problems found") and the top 3 fixes in everyday words. The wording is fixed text, so it needs no AI, and it never claims a site is safe.
 
 ## AI verdicts

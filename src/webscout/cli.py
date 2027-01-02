@@ -262,6 +262,8 @@ def _engage(args) -> int:
             test_leaks="leaks" in roe.checks,
             test_redirect="redirect" in roe.checks,
             test_cookies="cookies" in roe.checks,
+            test_websocket="websocket" in roe.checks,
+            test_cache="cache" in roe.checks,
             test_auth_post="auth-post" in roe.checks,
             test_post_write="post-write" in roe.checks,
             test_authz="access-control" in roe.checks,

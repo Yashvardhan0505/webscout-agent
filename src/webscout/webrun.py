@@ -16,6 +16,7 @@ CHECKS = {
     "xss": "Reflected XSS", "sqli": "SQL injection", "ssti": "Template injection",
     "exposure": "Exposed files", "leaks": "Leaked keys and AI tools",
     "traversal": "Path traversal", "redirect": "Open redirects", "cookies": "Cookie flags",
+    "websocket": "WebSocket origins", "cache": "Cache poisoning",
 }
 # Shop check: no attack-style tests, so it suits a live shop
 GENTLE = ("exposure", "leaks", "cookies")
@@ -89,6 +90,7 @@ def scan_site(target: str, *, verified: bool, checks, rate_per_second: float = 5
             test_ssti="ssti" in checks,
             test_traversal="traversal" in checks,
             test_exposure="exposure" in checks, test_leaks="leaks" in checks, test_redirect="redirect" in checks,
+            test_websocket="websocket" in checks, test_cache="cache" in checks,
             test_cookies="cookies" in checks, test_authz=login is not None,
         )
         while (objective := engagement.next_objective()) is not None:

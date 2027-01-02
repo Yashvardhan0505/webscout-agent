@@ -15,6 +15,9 @@ from .shopcheck import (
     CHECKLIST,
     CHECKLIST_INTRO,
     CHECKLIST_TITLE,
+    PREVENT,
+    PREVENT_INTRO,
+    PREVENT_TITLE,
     fixes_heading,
     top_fixes,
     verdict,
@@ -121,11 +124,14 @@ def _verdict_class(verdict: str) -> str:
 
 
 def checklist_html() -> str:
-    """The questions a scan cannot answer, for the report and both apps."""
+    """What a scan cannot answer or does not test, for the report and both apps."""
     return (f"<p>{_esc(CHECKLIST_INTRO)}</p>"
             '<ul class="checklist">'
             + "".join(f"<li><strong>{_esc(question)}</strong><br>If not: {_esc(todo)}</li>"
-                      for question, todo in CHECKLIST) + "</ul>")
+                      for question, todo in CHECKLIST) + "</ul>"
+            f"<h3>{_esc(PREVENT_TITLE)}</h3><p>{_esc(PREVENT_INTRO)}</p><ul>"
+            + "".join(f"<li><strong>{_esc(attack)}</strong><br>{_esc(todo)}</li>"
+                      for attack, todo in PREVENT) + "</ul>")
 
 
 def html_report(engagement, *, prepared_by: str = "", ai_summary: bool = False) -> str:
