@@ -6,6 +6,8 @@ All notable changes to WebScout Agent are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-02
+
 ### Added
 
 - A check for WebSockets that any other website can open, and whether they rely on the visitor's session.

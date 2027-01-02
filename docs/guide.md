@@ -131,7 +131,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: Yashvardhan0505/webscout-agent@v0.8.0
+      - uses: Yashvardhan0505/webscout-agent@v0.9.0
         with:
           url: https://your-site.example
           token: ${{ secrets.WEBSCOUT_TOKEN }}   # the webscout-verify=... line

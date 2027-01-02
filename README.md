@@ -8,7 +8,7 @@ WebScout checks **websites you own** for security problems from your terminal. I
 
 > A portfolio project, tested on deliberately vulnerable practice sites. Not a replacement for a professional security test.
 
-![The WebScout app after scanning OWASP Juice Shop, a practice site. It lists 5 findings, with a confirmed SQL injection opened to show its proof and fix.](https://raw.githubusercontent.com/Yashvardhan0505/webscout-agent/main/docs/app.png)
+![The WebScout app after scanning OWASP Juice Shop, a practice site. It lists 6 findings, with a confirmed SQL injection opened to show its proof and fix.](https://raw.githubusercontent.com/Yashvardhan0505/webscout-agent/main/docs/app.png)
 
 *The app after scanning [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), a practice site. [Get it for Windows](#windows-app).*
 
@@ -85,7 +85,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: Yashvardhan0505/webscout-agent@v0.8.0
+      - uses: Yashvardhan0505/webscout-agent@v0.9.0
         with:
           url: https://yoursite.com
           token: ${{ secrets.WEBSCOUT_TOKEN }}
